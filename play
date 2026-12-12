@@ -14,7 +14,7 @@ game_ready() {
   curl -fsS --max-time 2 "${url}app.plan" 2>/dev/null | cmp -s - "$site/app.plan"
 }
 if game_ready; then
-  echo "Toronto Drive is already running at $url"
+  echo "GTA: The 6ix is already running at $url"
   if [[ "${1:-}" != --no-open ]]; then open "$url"; fi
   exit 0
 fi

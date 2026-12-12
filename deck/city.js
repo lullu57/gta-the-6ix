@@ -71,7 +71,7 @@ function mount(world) {
     <div class="tach" aria-hidden="true"><b>1</b><i></i></div>
     <div class="notice" role="status"></div>
     <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
-    <div class="loading" role="status">Loading downtown Toronto</div>`;
+    <div class="loading" role="status">Loading GTA: The 6ix</div>`;
   world.append(view);
   const el = (selector) => view.querySelector(selector);
   const status = el(".loading"),

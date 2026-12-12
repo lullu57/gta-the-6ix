@@ -152,7 +152,7 @@ export function createRaces(view, scene, car, district, controls) {
     <div class="timing"><span class="course-title"></span><strong></strong><small></small></div>
     <div class="event-picker" hidden>
       <div class="event-list" role="dialog" aria-label="Choose a race">
-        <div class="event-header"><div><small>TORONTO</small><h2>Driving events</h2></div><button type="button" aria-label="Close races">×</button></div>
+        <div class="event-header"><div><small>GTA: THE 6IX</small><h2>Driving events</h2></div><button type="button" aria-label="Close races">×</button></div>
         <div class="courses">
           <button class="stunt" type="button">
             <svg viewBox="0 0 160 104" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round">

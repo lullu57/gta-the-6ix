@@ -1,4 +1,6 @@
 {
+  "name": "GTA: The 6ix",
+  "app": { "id": "com.exact.toronto-drive", "name": "GTA: The 6ix" },
   "version": "0.1.0",
   "launch": ["observe"],
   "moduleConfig": {
