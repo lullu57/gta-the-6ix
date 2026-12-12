@@ -68,6 +68,29 @@ async function perf(page) {
     return { fps: Math.round(renders / duration), refresh: Math.round(frames / duration) };
   });
 }
+// a fast frame can still show lake ontario through the ground. sample the
+// rendered scene without the hud, including both sides of the aircraft.
+async function waterCoverage(page, frames) {
+  return page.evaluate(async (count) => {
+    const view = document.querySelector(".road-view > canvas");
+    const sample = document.createElement("canvas");
+    sample.width = 160;
+    sample.height = 100;
+    const ctx = sample.getContext("2d", { willReadFrequently: true });
+    let peak = 0;
+    for (let i = 0; i < count; i++) {
+      await new Promise(requestAnimationFrame);
+      ctx.drawImage(view, 0, 0, sample.width, sample.height);
+      const { data } = ctx.getImageData(0, 38, sample.width, 60);
+      let water = 0;
+      for (let j = 0; j < data.length; j += 4) {
+        if (data[j + 2] - data[j] > 46 && data[j + 1] - data[j] > 32) water++;
+      }
+      peak = Math.max(peak, water / (data.length / 4));
+    }
+    return peak;
+  }, frames);
+}
 async function pearson() {
   const page = await openGame({ viewport: { width: 1440, height: 900 } });
   const key = page.keyboard;
@@ -100,6 +123,24 @@ async function pearson() {
   await key.press("c");
   await camera(page, "chase");
   console.log("Five seconds over Pearson", await perf(page));
+  await page.waitForFunction(
+    () => Number(document.querySelector("[data-testid=flight]").textContent.split(",")[1]) > 420,
+    null,
+    { timeout: 35000 },
+  );
+  await page.mouse.move(850, 250);
+  await page.mouse.down();
+  await page.mouse.move(850, 510, { steps: 10 });
+  await page.mouse.up();
+  await camera(page, "free");
+  await shot(page, "jet-overhead");
+  const overhead = await waterCoverage(page, 60);
+  await key.press("Escape");
+  await camera(page, "chase");
+  const chase = await waterCoverage(page, 120);
+  await shot(page, "jet-inland");
+  console.log("Peak inland water coverage", { overhead, chase });
+  assert.ok(Math.max(overhead, chase) < 0.05, "water flashed through the ground north of Pearson");
   await key.press("l");
   await phase(page, 2);
   await key.down("Space");
@@ -166,6 +207,7 @@ try {
       { timeout: 35000 },
     );
     await shot(page, "harbour");
+    assert.ok((await waterCoverage(page, 5)) > 0.2, "the harbour should still show open water");
     const sample = await perf(page);
     console.log("Five seconds over the waterfront", sample);
     assert.ok(sample.fps >= Math.min(60, sample.refresh) * 0.75);
@@ -249,9 +291,9 @@ try {
     assert.equal((await page.getByTestId("city-pose").textContent()).split(",")[6], "1");
     await key.press("e");
     await page.locator("[data-walking=false]").waitFor();
-    await key.press("r");
-    await page.locator(".event-picker").waitFor();
-    await page.locator(".courses .eaton").click();
+    await key.press("m");
+    await page.locator('.series-panel [data-event="queen"]').click();
+    await page.locator(".series-panel .play-event").click();
     await page.locator('.timing[data-phase="ready"]').waitFor();
     await key.down("w");
     await page.locator('.timing[data-phase="racing"]').waitFor();

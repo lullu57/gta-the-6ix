@@ -17,7 +17,7 @@ export async function loadRegion(signal) {
   ]);
   return { airports, ...region, tiles };
 }
-function water(group) {
+function water(group, sky) {
   const random = randomStream(72);
   const waves = canvasMap(512, 512, (ctx) => {
     ctx.fillStyle = "#8080ff";
@@ -38,8 +38,19 @@ function water(group) {
     envMapIntensity: 1.34,
     normalMap: waves,
     normalScale: new T.Vector2(0.75, 1.1),
+    depthWrite: false,
   });
+  // the lake spans the entire region. draw it over open sky pixels only, so
+  // rounding the depth of a distant triangle can never put water over land.
+  // keep the real view position for reflections, wave texture and distance fog.
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <project_vertex>",
+      "#include <project_vertex>\n gl_Position.z = gl_Position.w;",
+    );
+  };
   const lake = new T.Mesh(new T.PlaneGeometry(82000, 82000).rotateX(-Math.PI / 2), material);
+  lake.renderOrder = sky.renderOrder + 1;
   lake.position.set(0, -1.22, 0);
   group.add(lake);
   return (dt) => {
@@ -56,7 +67,10 @@ export function horizon(group, scene, { region }) {
     map.colorSpace = T.SRGBColorSpace;
     map.anisotropy = 4;
     const land = new T.Mesh(
-      new T.PlaneGeometry(w, h).rotateX(-Math.PI / 2).rotateY(Math.PI / 2),
+      // keep triangles local instead of clipping a single 37 km face against the camera.
+      new T.PlaneGeometry(w, h, Math.ceil(w / 512), Math.ceil(h / 512))
+        .rotateX(-Math.PI / 2)
+        .rotateY(Math.PI / 2),
       new T.MeshStandardMaterial({
         map,
         alphaTest: 0.5,
@@ -106,5 +120,5 @@ export function horizon(group, scene, { region }) {
     });
     group.add(walls, roofs);
   }
-  return water(group);
+  return water(group, scene.getObjectByName("toronto-sky"));
 }

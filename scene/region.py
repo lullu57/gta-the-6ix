@@ -13,8 +13,9 @@ from pathlib import Path
 
 import numpy as np
 import osmium
+import shapely
 from area import BOUNDS
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import linemerge
 
@@ -54,8 +55,6 @@ airports = [
     for s in json.loads((root / "airports.json").read_text())
 ]
 for p in airports:
-    import shapely
-
     shapely.prepare(p)
 
 
@@ -185,11 +184,29 @@ for way, pts in sorted(paths, key=lambda row: roads[row[0]]):
     )
     if w > 2:
         ctx.line(pts, "#655f59", width=w - 2)
+# leave land underneath the outer two texels of the precise airport mesh.
+# filtering the coarse mask right at the fence exposed slivers of lake inland.
 for airport in airports:
-    shore.polygon([uv(p) for p in airport.exterior.coords], 0)
+    inset = airport.buffer(-2 * step)
+    for part in shapely.get_parts(inset):
+        shore.polygon([uv(p) for p in part.exterior.coords], 0)
 shore.rectangle([uv((BOUNDS[0], -BOUNDS[1])), uv((BOUNDS[2], -BOUNDS[3]))], 0)
 assert alpha.getpixel(tuple(map(int, uv((2800, 2100))))) == 0
 assert alpha.getpixel(tuple(map(int, uv((-3930, 9300))))) == 255
+
+# bake soft contact shading into the ground beneath the regional buildings.
+# the flight view extends well beyond the moving street shadow map.
+contact = Image.new("L", size)
+footprints = ImageDraw.Draw(contact)
+for x, z, w, h, d, angle in structures:
+    s, c = math.sin(angle), math.cos(angle)
+    footprint = [
+        uv((x + a * c + b * s, z - a * s + b * c))
+        for a, b in ((-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2))
+    ]
+    footprints.polygon(footprint, min(130, 72 + round(h)))
+land.paste((25, 29, 34), mask=contact.filter(ImageFilter.GaussianBlur(1.1)))
+
 # split into two tiles for mobile gpus with smaller texture limits.
 for index in range(2):
     box = (3072 * index, 0, 3072 * (index + 1), size[1])

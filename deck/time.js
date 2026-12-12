@@ -470,8 +470,10 @@ export function createTime(scene, renderer, sky, street, district) {
       scene.fog.density = flight ? 0.000235 : 0.00115;
       desired.set(s.x, Math.max(0.06, s.y), s.z).normalize();
     }
+    // fade the small street shadow map before its moving edges are visible from above.
+    sun.shadow.intensity = flight ? 1 - smooth(70, 210, flight.y) : 1;
     if (
-      Math.hypot(x - sun.target.position.x, z - sun.target.position.z) > 125 ||
+      (sun.shadow.intensity > 0 && Math.hypot(x - sun.target.position.x, z - sun.target.position.z) > 125) ||
       (sun.intensity > 0 && shadowDirection.distanceToSquared(desired) > 0.00022)
     ) {
       shadowDirection.copy(desired);

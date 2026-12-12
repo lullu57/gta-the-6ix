@@ -79,7 +79,7 @@ export function createAircraft(scene, camera) {
       const v = pearson ? 17752 : 312;
       camera.position.set(u + Math.cos(angle) * distance, pearson ? 151 : 54, v + Math.sin(angle) * distance);
       camera.lookAt(u, 10, v);
-      camera.near = 1;
+      camera.near = 8;
       camera.fov = 56 + portrait * 20;
     } else if (inside) {
       seat
@@ -123,16 +123,19 @@ export function createAircraft(scene, camera) {
       roll = damp(roll, targetRoll, 5, dt);
       tilt = damp(tilt, targetElev, ease, dt);
       camera.fov = damp(camera.fov, fov, 6, dt);
-      camera.near = 0.55;
       const halfHeight = Math.tan((camera.fov * Math.PI) / 360);
       const reach = Math.max(
         spec.length * (cinema ? 1.22 : 1.196 + fast * 0.082),
         (spec.span * 0.68) / (aspect * halfHeight),
+        (spec.length * 0.75 * Math.abs(Math.sin(tilt))) / halfHeight,
       );
       const center = y + spec.center + 0.755;
       const arm = Math.cos(tilt) * reach;
       const rise = Math.max(1.08 - center, reach * Math.sin(tilt));
       camera.position.set(x - Math.sin(pan) * arm, center + rise, z + Math.cos(pan) * arm);
+      // preserve nearby pavement on the runway, then use the available depth
+      // precision for distant roads as the external camera climbs.
+      camera.near = clamp(Math.min(y, camera.position.y) * 0.06, 0.55, 12);
       const offset = mode === "chase" && !glance ? 0.132 - 0.145 * portrait : mode === "tower" ? 0.14 : 0.08;
       camera.rotation.set(-Math.atan2(rise, arm) + Math.atan(offset * halfHeight), -pan, roll, "YXZ");
     }
