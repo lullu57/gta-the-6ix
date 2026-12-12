@@ -10,6 +10,8 @@ import { createRaces } from "./race.js";
 import { createAircraft } from "./aircraft.js";
 import { createAirfield } from "./airfield.js";
 import { flightPose, createInstruments } from "./flight-deck.js";
+import { crowdActivity } from "./activity.js";
+import { createPedestrians } from "./pedestrians.js";
 import { cityClock } from "./clock.js";
 import { createTime } from "./time.js";
 import { createAudio } from "./audio.js";
@@ -54,6 +56,7 @@ function mount(world) {
   const events = new AbortController();
   const { signal } = events;
   const sound = createAudio(el(".sound"), signal);
+  let walkers;
   let renderer, rig, drag, frame, timer, lighting, drawMap, bounds, trees, races, props, parking, parked;
   let broken = "",
     lastBroken,
@@ -112,6 +115,8 @@ function mount(world) {
       );
     }
     const hour = clock.update(now);
+    const peopleMoving = walkers.update(pose, dt, flight, hour);
+    if (view.dataset.pedestrians !== String(walkers.count)) view.dataset.pedestrians = String(walkers.count);
     lighting.update(pose, hour, flight, broken);
     trees?.(subject);
     if (lastBroken !== broken) {
@@ -132,7 +137,15 @@ function mount(world) {
     }
     if (flight) drawMap.flight(flight);
     else drawMap(pose, races.state);
-    if (animating || racing || flying || subject.speed || subject.impact || (flight && flight.state !== 5))
+    if (
+      peopleMoving ||
+      animating ||
+      racing ||
+      flying ||
+      subject.speed ||
+      subject.impact ||
+      (flight && flight.state !== 5)
+    )
       schedule();
     else if (clock.active) timer = setTimeout(schedule, 500);
   }
@@ -425,6 +438,7 @@ function mount(world) {
   size.observe(view);
 
   function dispose() {
+    walkers?.dispose();
     const maps = new Set([scene.environment, scene.background]);
     scene.traverse((obj) => {
       if (obj.isMesh) {
@@ -445,13 +459,15 @@ function mount(world) {
     renderer = new T.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
     view.prepend(renderer.domElement);
-    const [asset, maps, sky, street, cars, district, pace] = await Promise.all([
+    const [asset, maps, sky, street, cars, district, activity, footways, pace] = await Promise.all([
       new T.GLTFLoader().loadAsync(new URL("bremner.glb", import.meta.url).href),
       textures(),
       environment("kloofendal_48d_partly_cloudy_puresky"),
       environment("urban_street_01"),
       loadCars(),
       fetch(new URL("district.json", import.meta.url), { signal }).then((response) => response.json()),
+      fetch(new URL("activity.json", import.meta.url), { signal }).then((response) => response.json()),
+      fetch(new URL("footways.json", import.meta.url), { signal }).then((response) => response.json()),
       fetch(new URL("pace.json", import.meta.url), { signal })
         .then((response) => response.json())
         .catch(() => ({})),
@@ -478,6 +494,7 @@ function mount(world) {
     drawMap = navigation(map, district);
     roadRig = rig = createCameraRig(scene, camera, cars, district, parking);
     airfield = createAirfield(scene, district, maps);
+    walkers = createPedestrians(scene, district, renderer, crowdActivity(activity.sites), footways);
     lighting = createTime(scene, renderer, sky, street, district);
     resize();
     readPose();
