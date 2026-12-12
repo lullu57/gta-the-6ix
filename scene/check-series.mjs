@@ -104,10 +104,13 @@ async function drive() {
   }
   if (steering) await page.keyboard.up(steering);
   await page.keyboard.up("w");
-  await page.keyboard.down("Space");
   await result.waitFor({ timeout: 3500 });
+  await page.waitForFunction(
+    () => Number(document.querySelector("[data-testid=speed]").textContent) === 0,
+    null,
+    { timeout: 1200 },
+  );
   await shot("result");
-  await page.keyboard.up("Space");
   assert.ok(along >= route.length - 12);
   const place = await result.locator("h2").textContent();
   const stars = await result.locator(".medal .earned").count();
@@ -117,13 +120,65 @@ async function drive() {
   return stars;
 }
 
+async function replay(stars) {
+  const panel = page.locator(".replay");
+  const scrub = panel.getByRole("slider");
+  const final = await page.getByTestId("city-pose").textContent();
+  await result.locator(".watch-run").click();
+  await panel.waitFor();
+  await page.waitForFunction(() => Number(document.querySelector(".replay input").value) > 170);
+  await panel.locator(".playback").click();
+  await shot("replay");
+  await scrub.evaluate((input) => {
+    input.value = "750";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await page.keyboard.press("c");
+  await page.locator(".road-view[data-camera=driver]").waitFor();
+  await page.keyboard.press("ArrowLeft");
+  await page.waitForFunction(() => document.querySelector(".replay input").value === "450");
+  await shot("rewound");
+  await page.keyboard.press("ArrowRight");
+  await page.waitForFunction(() => document.querySelector(".replay input").value === "750");
+  for (const rate of ["2×", "4×", "8×"]) {
+    await panel.locator(".speed-up").click();
+    assert.equal(await panel.locator(".speed-up").textContent(), rate);
+  }
+  await page.waitForFunction(
+    () => {
+      const i = document.querySelector(".replay input");
+      return i.value === i.max;
+    },
+    null,
+    { timeout: 9500 },
+  );
+  await page.keyboard.press("Escape");
+  await result.waitFor();
+  assert.equal(await page.getByTestId("city-pose").textContent(), final);
+  assert.equal(await result.locator(".medal .earned").count(), stars);
+  await result.locator(".leave-event").click();
+  await page.keyboard.down("w");
+  await page.waitForFunction(
+    () => Number(document.querySelector("[data-testid=speed]").textContent) > 3,
+    null,
+    { timeout: 1800 },
+  );
+  await page.keyboard.up("w");
+}
+
 try {
   await page.goto(process.argv[2] || "http://127.0.0.1:8765/");
   await openMap();
   assert.equal(await panel.locator("[data-event]").count(), events.length);
   await shot("map");
+  await panel.locator('[data-event="crown"]').click();
+  assert.equal(await panel.locator(".play-event").isDisabled(), true);
+  await panel.locator(".route-event").click();
+  await page.locator(".guide").waitFor();
+  await page.keyboard.press("m");
   await start(queen);
   const stars = await drive();
+  await replay(stars);
   await page.reload();
   await openMap();
   assert.equal(await panel.locator('[data-event="queen"] .earned').count(), stars);
@@ -149,6 +204,21 @@ try {
   assert.equal(await snow.getAttribute("aria-pressed"), "true");
   assert.equal(await page.getByTestId("road-weather").inputValue(), "snow");
   await shot("snow");
+  await page.route("https://api.open-meteo.com/**", (r) =>
+    r.fulfill({
+      json: {
+        current: { time: Math.floor(Date.now() / 1000), temperature_2m: 9, weather_code: 61, snowfall: 0 },
+      },
+    }),
+  );
+  await page.locator("[data-sky=live]").click();
+  await page.locator('.road-view[data-weather="rain"]').waitFor({ timeout: 5000 });
+  assert.equal(await page.getByTestId("road-weather").inputValue(), "rain");
+  await page.locator("[data-sky=clear]").click();
+  await page.route("https://api.open-meteo.com/**", (r) => r.fulfill({ status: 503 }));
+  await page.locator("[data-sky=live]").click();
+  await page.locator(".forecast").filter({ hasText: "unavailable" }).waitFor({ timeout: 5000 });
+  assert.equal(await page.getByTestId("road-weather").inputValue(), "clear");
   assert.deepEqual(errors, []);
 } catch (e) {
   await shot("failed");
