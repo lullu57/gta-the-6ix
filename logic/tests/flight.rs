@@ -100,6 +100,23 @@ fn approach_and_brake_land_on_runway_36() {
 }
 
 #[test]
+fn power_can_change_while_the_pilot_pitches_up_or_down() {
+    let mut g = game();
+    tap(&mut g, "KeyF");
+    tap(&mut g, "KeyL");
+    g.key_down("ArrowUp");
+    g.hold("KeyW", 700.);
+    g.key_up("ArrowUp");
+    let climb = flight(&g);
+    assert!(climb[4] > 0.2 && climb[7] > 0.75, "{climb:?}");
+    g.key_down("ArrowDown");
+    g.hold("KeyS", 700.);
+    g.key_up("ArrowDown");
+    let descent = flight(&g);
+    assert!(descent[4] < -0.2 && descent[7] < 0.35, "{descent:?}");
+}
+
+#[test]
 fn pitch_and_bank_can_be_combined_without_changing_engine_power() {
     let mut g = game();
     tap(&mut g, "KeyF");

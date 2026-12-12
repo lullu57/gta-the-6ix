@@ -128,6 +128,12 @@ impl Game for TorontoDrive {
     fn actions() -> Actions {
         Actions::new()
             .stick("drive", Stick::wasd().or_arrows().or_pad(Pad::Left))
+            .stick(
+                "yoke",
+                Stick::wasd()
+                    .or_keys("KeyW", "KeyS", "ArrowLeft", "ArrowRight")
+                    .or_pad(Pad::Left),
+            )
             .button("brake", &["Space"])
             .button("interact", &["KeyE"])
             .button("plane", &["KeyF"])

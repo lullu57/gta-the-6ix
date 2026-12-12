@@ -4,6 +4,8 @@
 
 Start beside Rogers Centre on Bremner Boulevard. Follow the teal route along Bremner, Lower Simcoe, Front and Yonge to the Eaton Centre entrance by Dundas. Look up at the pedestrian bridge where it crosses Queen, or get out at the mall and walk around the square. For the waterfront, turn right on Rees Street and right again under the Gardiner onto Queens Quay West.
 
+For a first flight, press **F** or click **Fly**. Hold **W** until the plane lifts off, then release it. Stay on the initial heading to cross the harbour and pass the CN Tower. Press **T** as you approach for a view looking back at the plane and the tower.
+
 The playable web district spans 4.53 km², from the waterfront to north of Dundas. It contains 1,538 building footprints and 116 named streets covering 61.5 km when both sides of a divided road are counted separately. The roads and footprints come from local map extracts. The skyline, glass atrium, storefronts, props and road widths are artistic reconstructions. Four Queen Street blocks marked for construction use their open alignment in the game. The Gardiner is overhead scenery. Driving and walking are at street level. There is no ambient traffic, access to building interiors or multiplayer.
 
 ## Play locally
@@ -31,6 +33,7 @@ Open [the local game](http://127.0.0.1:8765/). All city geometry, textures, ligh
 | A / D or left / right | Steer. You control the car through curves and intersections. |
 | Space | Hold the handbrake. Steer while braking to slide. |
 | E | Get out below about 5 km/h. Get back in within 3.5 m of your car. |
+| F or Fly | Switch from driving or walking to the island runway. F or Street brings you back. |
 | W / S and A / D on foot | Walk forward or backward and turn. The gold dot marks the parked car. |
 | C | Cycle through chase, driver and cinematic cameras. |
 | Hold Q | Look behind the car in a driving camera. Release to return. |
@@ -41,6 +44,23 @@ Open [the local game](http://127.0.0.1:8765/). All city geometry, textures, ligh
 | Restart | Reset the car, parked vehicles and street furniture, then return to Bremner in chase view. |
 
 On a touchscreen, drag the drive stick up or down for speed and sideways for steering. The Brake button applies the handbrake. After getting out, the stick controls walking. The speaker button toggles synthesized engine, tyre and impact sounds, which begin on the first driving input.
+
+## Flying
+
+Runway 36/18 is a fictional 760 m airstrip on Lake Ontario. It faces downtown and is separate from the real Billy Bishop airport. The plane lifts off at 83 km/h and climbs toward 320 m until you take over pitch or cut power. Keep the wings level on the runway. Once airborne, you can climb to 720 m. The plane banks back toward the centre as it approaches the edge of the 4.9 by 3.15 km flight area. The outlying skyline is scenery.
+
+| Flight control | What it does |
+| --- | --- |
+| W / S | Increase or decrease throttle. Releasing the key holds the current setting. Add power to recover from a stall. |
+| A / D or left / right | Steer on the ground or bank in the air. Release to level the wings. |
+| Up / down | Pitch up to climb or down to descend. |
+| L or Practice landing | Start on final approach, already lined up with runway 36. Hold Space through touchdown until stopped. |
+| Space | Set a gentle glide and approach speed in the air. Brake on the runway. |
+| X or Reset | Return to the start of the runway, including after a crash. |
+| C / Q / T | Cycle chase, cockpit and cinematic views, hold to look behind, or toggle the CN Tower view. Drag to look around and press Escape to recenter. |
+| M | Open the flight chart. The small map shows the bearing and distance to the runway. |
+
+On touchscreens, move the stick up or down for throttle and sideways to bank. Use Climb, Descend and Brake on the left. Switching to the plane ends any unfinished event and pauses the street simulation. Returning to the street resumes the car or walker where you left them.
 
 ## Driving and events
 
@@ -65,6 +85,8 @@ Exact runs the Rust simulation at 60 ticks per second. The driver in `logic/src/
 
 The web renderer uses the impact velocity to spin each broken object into the air, then settles it against the street and sidewalks. Debris can pass through walls or other vehicles, and downed props no longer block driving. A wheel can briefly intersect a curb because the car follows the surface height at its centre. The native fallback is the earlier simplified environment.
 
+`logic/src/flight.rs` simulates the plane, including lift-off assistance, banking, stalls, landing and collisions. The web aircraft, cockpit and airfield are built locally in `deck/`. The aircraft samples heights at the nose and across the wings against a 3 m grid generated from the downtown meshes, plus simplified boxes at the airport. The grid records the highest surface in each cell, so there is no flying under overhangs.
+
 The simulation publishes speed and pose through `app.contract`. The web renderer in `deck/city.js` uses this pose to update the camera, vehicle, sound, moving minimap and street name. Street geometry, collision locations and the map use one coordinate system. Local X points south and Z points west, with the origin at 43.6407061, -79.3915229. Nearby trees use the full crown mesh. More distant blocks use fewer leaves or are culled. Static shadows refresh as the player crosses the district.
 
 ## Rebuilding
@@ -74,6 +96,7 @@ The simulation publishes speed and pose through `app.contract`. The web renderer
 ```sh
 uv run scene/build.py
 bun scene/collisions.mjs
+bun scene/airspace.mjs
 bun install --cwd scene --frozen-lockfile
 bun run --cwd scene build
 bun exact.mjs web-build
@@ -83,12 +106,14 @@ bun exact.mjs web-build
 
 ```sh
 bun scene/collisions.mjs --check
+bun scene/airspace.mjs --check
 bun test scene/
 bun exact.mjs test-rust
 bun exact.mjs contract build app.contract --json
 bun exact.mjs test web
 # run against the local game with the checkout's playwright chromium installed
 bun scene/check.mjs
+bun scene/check-plane.mjs
 bun scene/check-handling.mjs
 bun scene/check-events.mjs
 bun scene/check-race.mjs quay
@@ -102,7 +127,7 @@ To refresh the starter ghosts, export `RECORDS` pointing to a scratch directory 
 
 ## Data and assets
 
-The road, building footprints, height data and tree locations are derived from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The extracted data in `scene/toronto.json`, `scene/neighbourhood.json`, `deck/district.json`, `logic/src/district.rs` and `logic/src/route.rs` are available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Some building heights use storey estimates. The landmark profiles, façade patterns, widths, parking pockets and other details are artistic reconstructions.
+The road, building footprints, height data and tree locations are derived from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The extracted data in `scene/toronto.json`, `scene/neighbourhood.json`, `deck/district.json`, `logic/src/district.rs`, `logic/src/route.rs`, `logic/src/airspace.rs` and `logic/src/skyline.bin` are available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Some building heights use storey estimates. The landmark profiles, façade patterns, widths, parking pockets and other details are artistic reconstructions.
 
 [Poly Haven](https://polyhaven.com/license) provides the CC0 photographs and HDR environments. The assets are [Asphalt 02](https://polyhaven.com/a/asphalt_02), [Concrete Pavement 02](https://polyhaven.com/a/concrete_pavement_02), [Concrete Wall 004](https://polyhaven.com/a/concrete_wall_004), [Red Brick 03](https://polyhaven.com/a/red_brick_03), [Grass Path 2](https://polyhaven.com/a/grass_path_2), [Tree Small 02](https://polyhaven.com/a/tree_small_02), [Kloofendal 48d Partly Cloudy Pure Sky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) and [Urban Street 01](https://polyhaven.com/a/urban_street_01). The sky and reflection photographs were taken outside this simulated street.
 

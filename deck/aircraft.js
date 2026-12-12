@@ -253,7 +253,7 @@ export function createAircraft(scene, camera) {
       const arm = Math.cos(tilt) * reach;
       const rise = Math.max(1.08 - center, reach * Math.sin(tilt));
       camera.position.set(x - Math.sin(pan) * arm, center + rise, z + Math.cos(pan) * arm);
-      const offset = mode === "chase" && !glance ? 0.255 : mode === "tower" ? 0.14 : 0.08;
+      const offset = mode === "chase" && !glance ? 0.255 - 0.16 * portrait : mode === "tower" ? 0.14 : 0.08;
       camera.rotation.set(-Math.atan2(rise, arm) + Math.atan(offset * halfHeight), -pan, roll, "YXZ");
     }
     camera.updateProjectionMatrix();

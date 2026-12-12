@@ -267,7 +267,7 @@ export function createCameraRig(scene, camera, cars, district, parking) {
     park(pose) {
       rearView(false);
       hood.visible = false;
-      vehicle.update({ ...pose, speed:0, slip:0 },0,true);
+      vehicle.update({ ...pose, speed: 0, slip: 0 }, 0, true);
     },
     rearView,
     setMode,

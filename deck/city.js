@@ -219,6 +219,9 @@ function mount(world) {
     return true;
   }
   function readPose() {
+    // exact reconciles the canvas children when the flight controls mount or unmount.
+    // keep the same renderer and its loaded scene through that transition.
+    if (view.parentNode !== world) world.append(view);
     readFlight();
     const raw = world.querySelector("[data-testid=city-pose]")?.textContent;
     const nextParked = world.querySelector("[data-testid=parked]")?.textContent || "";

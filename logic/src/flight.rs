@@ -100,13 +100,9 @@ pub(super) fn tick(w: &mut World, input: &Input) -> bool {
             ..Flight::default()
         };
     } else {
-        let mut drive = input.stick("drive");
+        let drive = input.stick("yoke");
         let climb = input.held("climb");
         let descend = input.held("descend");
-        // arrows also feed the driving stick. pitch must not change throttle.
-        if climb || descend {
-            drive.y = 0.;
-        }
         let pitch = u8::from(climb) as f32 - u8::from(descend) as f32;
         if flight.phase == Phase::Crashed
             || (flight.speed == 0. && flight.throttle == 0. && drive.y <= 0.)

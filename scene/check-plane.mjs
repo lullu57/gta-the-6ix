@@ -4,7 +4,10 @@ import { join } from "node:path";
 import assert from "node:assert/strict";
 const url = process.argv[2] || "http://127.0.0.1:8765/";
 const out = process.env.SHOTS;
-const browser = await chromium.launch({ headless: false });
+const browser = await chromium.launch({
+  channel: "chromium",
+  headless: process.env.HEADED !== "1",
+});
 const errors = [];
 async function openGame(options) {
   const page = await browser.newPage(options);
@@ -69,6 +72,7 @@ try {
   const page = await openGame({ viewport: { width: 1440, height: 900 } });
   const key = page.keyboard;
   const ground = await page.getByTestId("city-pose").textContent();
+  const canvas = await page.locator(".road-view > canvas").elementHandle();
   await shot(page, "street");
   await key.press("f");
   await phase(page, 0);
@@ -116,6 +120,8 @@ try {
     { timeout: 15000 },
   );
   await shot(page, "stadium");
+  const straight = await pose(page);
+  assert.ok(Math.abs(straight[2] + 155) < 1 && straight[1] > 300);
   await key.down("a");
   await key.down("ArrowUp");
   await page.waitForTimeout(1250);
@@ -123,7 +129,7 @@ try {
   await key.up("ArrowUp");
   const turning = await pose(page);
   assert.ok(
-    turning[4] > 0.2 && turning[5] < -0.32 && turning[3] < -1.62 && turning[1] > 300,
+    turning[4] > 0.2 && turning[5] < -0.32 && turning[3] < straight[3] - 0.08 && turning[1] > straight[1],
     JSON.stringify(turning),
   );
   console.log("Bank and climb", turning);
@@ -154,6 +160,15 @@ try {
   await phase(page, 0);
   await page.getByTestId("approach").click();
   await phase(page, 2);
+  await key.down("w");
+  await key.down("ArrowUp");
+  await page.waitForTimeout(650);
+  const power = await pose(page);
+  await key.up("ArrowUp");
+  await key.up("w");
+  assert.ok(power[4] > 0.2 && power[7] > 0.6, JSON.stringify(power));
+  await key.press("l");
+  await phase(page, 2);
   await key.down("ArrowDown");
   await phase(page, 5, 16000);
   await key.up("ArrowDown");
@@ -162,6 +177,7 @@ try {
   await phase(page, 0);
   await page.getByTestId("plane").click();
   await phase(page, -1);
+  assert.ok(await canvas.evaluate((el) => el.isConnected));
   assert.equal(await page.getByTestId("city-pose").textContent(), ground);
   await key.press("e");
   await page.locator("[data-walking=true]").waitFor();
@@ -174,7 +190,17 @@ try {
   await page.locator("[data-walking=false]").waitFor();
   await key.press("r");
   await page.locator(".event-picker").waitFor();
-  await key.press("Escape");
+  await page.locator(".courses .eaton").click();
+  await page.locator('.timing[data-phase="ready"]').waitFor();
+  await key.down("w");
+  await page.locator('.timing[data-phase="racing"]').waitFor();
+  await key.up("w");
+  await key.press("f");
+  await phase(page, 0);
+  await key.press("f");
+  await phase(page, -1);
+  await page.locator(".timing").waitFor({ state: "hidden", timeout: 2000 });
+  assert.ok(await page.locator(".events").isVisible());
   await page.close();
   const phone = await openGame({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await shot(phone, "mobile-street");
@@ -194,7 +220,11 @@ try {
   await touch("touchEnd");
   await phone.waitForTimeout(950);
   await shot(phone, "mobile-takeoff");
+  await phone.locator(".camera").tap();
+  await camera(phone, "driver");
+  await shot(phone, "mobile-cockpit");
   await phone.getByTestId("approach").tap();
+  await camera(phone, "chase");
   await phone.setViewportSize({ width: 844, height: 390 });
   await phone.waitForTimeout(600);
   await shot(phone, "landscape");
