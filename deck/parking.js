@@ -1,3 +1,4 @@
+import { surfaceHeight } from "./spatial.js";
 import * as T from "./three.js";
 import { canvasMap } from "./surfaces.js";
 
@@ -125,8 +126,7 @@ export function parkCars(scene, cars, positions) {
   });
   const models = cars.map((car, i) => parkedModel(car, i === 1, licence, light, shade));
   const colours = [0xf5f7ff, 0x53687a, 0xffffff, 0x1f2b37, 0xbac2c5, 0xeddfcc];
-  const path = scene.getObjectByName("path");
-  const ray = new T.Raycaster(new T.Vector3(), new T.Vector3(0, -1, 0), 0, 0.25);
+  const groundAt = surfaceHeight(scene);
   const circles = [];
   const fleet = positions.map(([x, z, angle], id) => {
     const suv = id % 4 === 0;
@@ -154,11 +154,10 @@ export function parkCars(scene, cars, positions) {
     let groundX = x,
       groundZ = z;
     function move(u, v, heading) {
-      if (path && Math.hypot(u - groundX, v - groundZ) > 0.25) {
+      if (Math.hypot(u - groundX, v - groundZ) > 0.25) {
         groundX = u;
         groundZ = v;
-        ray.ray.origin.set(u, 0.25, v);
-        group.position.y = ray.intersectObject(path, false)[0]?.point.y ?? 0;
+        group.position.y = groundAt(u, v, 0.25);
       }
       group.position.x = u;
       group.position.z = v;
@@ -203,7 +202,7 @@ export function parkCars(scene, cars, positions) {
     const fixed = obstacles.filter(
       ([x, z, r]) => r !== 0.99 || !positions.some(([u, v]) => Math.hypot(x - u, z - v) < 1.29),
     );
-    return fixed.concat(circles);
+    return { fixed, moving: circles };
   }
   return { sync, cameraObstacles };
 }

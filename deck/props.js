@@ -1,3 +1,4 @@
+import { surfaceHeight } from "./spatial.js";
 import * as T from "./three.js";
 import { canvasMap, randomStream } from "./surfaces.js";
 
@@ -203,8 +204,7 @@ function dislodge(item, vx, vz, random) {
 // impulse at an end of the pole changes both its linear and angular velocity.
 // short fixed-size substeps keep the rotating lamp head from tunnelling through the road.
 function motion(scene, burst) {
-  const path = scene.getObjectByName("path");
-  const ray = new T.Raycaster(new T.Vector3(), new T.Vector3(0, -1, 0), 0, 0.2);
+  const groundAt = surfaceHeight(scene);
   const r = new T.Vector3(),
     axis = new T.Vector3(),
     tangent = new T.Vector3(),
@@ -229,11 +229,10 @@ function motion(scene, burst) {
       if (floor > 0.16) continue;
       const x = position.x + r.x,
         z = position.z + r.z;
-      if (path && Math.hypot(x - point.x, z - point.z) > 0.4) {
+      if (Math.hypot(x - point.x, z - point.z) > 0.4) {
         point.x = x;
         point.z = z;
-        ray.ray.origin.set(x, 0.2, z);
-        point.ground = ray.intersectObject(path, false)[0]?.point.y || 0;
+        point.ground = groundAt(x, z);
       }
       if (floor >= point.ground) continue;
       grounded = true;

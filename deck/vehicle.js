@@ -1,3 +1,4 @@
+import { surfaceHeight } from "./spatial.js";
 import * as T from "./three.js";
 import { canvasMap, randomStream } from "./surfaces.js";
 
@@ -148,17 +149,15 @@ function contactShadow() {
 // the path mesh contains the raised sidewalks as well as the low park trails.
 // only probe it after a quarter metre of travel, even when the camera is orbiting.
 function curbHeight(scene) {
-  const path = scene.getObjectByName("path");
-  const ray = new T.Raycaster(new T.Vector3(), new T.Vector3(0, -1, 0), 0, 0.2);
+  const groundAt = surfaceHeight(scene);
   let lastX = Infinity,
     lastZ = Infinity,
     height = 0;
   return (x, z) => {
-    if (path && Math.hypot(x - lastX, z - lastZ) > 0.25) {
+    if (Math.hypot(x - lastX, z - lastZ) > 0.25) {
       lastX = x;
       lastZ = z;
-      ray.ray.origin.set(x, 0.2, z);
-      height = ray.intersectObject(path, false)[0]?.point.y || 0;
+      height = groundAt(x, z);
     }
     return height;
   };
