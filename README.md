@@ -25,6 +25,12 @@ Run `bun exact.mjs web-build` from the same environment after making changes to 
 
 Open [the local game](http://127.0.0.1:8765/). All city geometry, textures, lighting and renderer code are in `deck/`. The scene loads without a map provider account or token.
 
+### New York
+
+Run `./play-new-york` for [Midtown Drive](http://127.0.0.1:8775/). The first launch builds a separate Exact web app on the SSD. Subsequent launches use that build. Toronto can stay open on port 8765. See the [Midtown map and build notes](scene/nyc/README.md).
+
+You start on Seventh Avenue facing Times Square. Hold **W** to drive through the plaza district or follow the teal route to the Empire State Building. Press **M** to choose a race, a job or a landmark and **E** to get out and walk. Click the clock for time and weather. The New York edition covers ground travel. The flight and rail experiences are specific to Toronto.
+
 ## Controls
 
 | Control | What it does |

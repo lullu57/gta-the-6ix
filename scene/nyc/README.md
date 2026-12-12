@@ -9,3 +9,28 @@ The district covers a 2.72 km north-south by 2.60 km east-west rectangle around 
 To update the extract, run `uv run scene/nyc/collect.py /path/to/NewYork.osm.pbf` from the project root. The normal build uses the checked-in snapshot. When refreshing it, check the landmark identifiers, start positions and event paths against the rebuilt streets before publishing.
 
 The extract includes a 320 m buffer for the skyline. The playable area intersects 5,874 source building outlines. The exporter trims buildings away from drivable space and writes 5,823 building shapes to the collision map. Building and part tags supply most heights. Remaining heights use storeys or estimates. The 116.6 km of street centerlines count divided carriageways separately. Street widths use lane counts, and the ground is flat. Pavement details, interiors behind glass, custom landmarks and billboards are artistic reconstructions.
+
+## Build and play
+
+Run these from the project root after mounting the SSD. The first build needs Bun, uv and the same Exact toolchain as Toronto. The default output is `/Volumes/Exact/cache/build/midtown-drive`. On other machines, set `EXACT` to the engine checkout and `MIDTOWN_OUTPUT` to an absolute directory ending in `/midtown-drive`.
+
+```sh
+./play-new-york                         # build if missing and open port 8775
+./play-new-york --rebuild --build-only  # refresh all geometry and simulation data
+./play-new-york --refresh --build-only  # reuse geometry after code changes
+./play-new-york --no-open               # serve without opening a browser
+```
+
+The launcher stages shared source files and a New York location profile in a separate app directory. It builds the scene and sidewalks from the snapshot, then generates Rust collision data and the Exact web bundle. The GLB retains the shared internal filename `bremner.glb`. The car models, renderer, physics and UI are shared. The start grid, landmarks, routes, local time, optional live weather coordinates, cab fleet and local records use the New York profile. Traffic and crowd density are simulated. This district has no rail services or aviation.
+
+The map has six races, six jobs and ten landmark destinations. Choose Seventh Sprint to race south toward Penn Station. Last Train is a timed job ending at Grand Central. The driving events menu also has three solo trials. The city finale unlocks at eight stars.
+
+## Verify
+
+```sh
+bun test scene/nyc/courses.test.mjs
+MIDTOWN_OUTPUT=/Volumes/Exact/cache/build/midtown-drive bun test scene/nyc/courses.test.mjs
+bun scene/nyc/check.mjs
+```
+
+The first command tests the source street graph. The second uses the built collision map. The last command exercises the running game on port 8775 in Chromium. Set `SHOTS` to a screenshot directory to record desktop and mobile views.
