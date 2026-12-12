@@ -1,0 +1,5 @@
+test "drive opens in midtown"
+  expect tree has "world"
+  expect tree has "restart"
+  expect tree has "interact"
+  expect tree has "speed"

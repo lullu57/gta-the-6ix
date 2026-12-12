@@ -1,0 +1,28 @@
+import * as courses from "./courses.js";
+import { citySigns } from "./signs.js";
+
+export const place = {
+  ...courses,
+  title: "Midtown Drive",
+  city: "New York",
+  plate: "NEW YORK",
+  prefixes: ["NYC", "KBT", "JRX", "HMP", "JFK", "MTH", "LGA", "BKL"],
+  slogan: "EXCELSIOR",
+  district: "Midtown Manhattan",
+  key: "midtown-drive",
+  latitude: 40.7579,
+  longitude: -73.9855,
+  timeZone: "America/New_York",
+  startHour: 17.5,
+  routeLabel: "Empire State",
+  intro: [-0.065, 0.19],
+  portraitYaw: -0.135,
+  tower: [1053, 17, 443],
+  towerName: "Empire State",
+  taxis: true,
+  flight: false,
+  rail: false,
+  surveys: false,
+  ghosts: false,
+  citySigns,
+};

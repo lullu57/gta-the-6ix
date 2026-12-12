@@ -182,6 +182,7 @@ export function createCameraRig(scene, camera, cars, district, parking) {
     if (mode !== "free") {
       if (intro) {
         [yaw, pitch] = place.intro;
+        yaw += (place.portraitYaw ?? 0) * portrait;
       } else if (tower) {
         yaw = wrap(Math.atan2(tx - x, z - tz) - heading);
         pitch = angleToTip * 0.53;

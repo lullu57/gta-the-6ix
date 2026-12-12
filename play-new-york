@@ -1,0 +1,52 @@
+#!/bin/bash
+set -eu
+cd -P "$(dirname "$0")"
+if [[ -f /Volumes/Exact/env.sh ]]; then
+  source /Volumes/Exact/env.sh
+  export EXACT="$EXACT2"
+  export TMPDIR=/Volumes/Exact/cache/tmp UV_CACHE_DIR=/Volumes/Exact/cache/uv
+fi
+export MIDTOWN_OUTPUT="${MIDTOWN_OUTPUT:-${EXACT_ROOT:-$PWD/target}/cache/build/midtown-drive}"
+export CARGO_INCREMENTAL=0
+unset EXACT_APP_DIR EXACT_WEB_DIST
+build=auto
+launch=yes
+for flag in "$@"; do
+  case "$flag" in
+    --rebuild) build=full ;;
+    --refresh) build=code ;;
+    --no-open) launch=no ;;
+    --build-only) launch=build ;;
+    *) echo "usage: ./play-new-york [--rebuild|--refresh] [--no-open|--build-only]" >&2; exit 1 ;;
+  esac
+done
+site="$MIDTOWN_OUTPUT/target/web-dist"
+if [[ "$build" != auto || ! -f "$site/index.html" || ! -f "$site/deck/bremner.glb" ]]; then
+  bun scene/nyc/stage.mjs
+  if [[ "$build" != code || ! -f "$MIDTOWN_OUTPUT/deck/footways.json" ]]; then
+    uv run scene/build.py
+    uv run scene/footways.py
+  fi
+  (cd "$MIDTOWN_OUTPUT" && bun scene/collisions.mjs && bun exact.mjs web-build)
+fi
+if [[ "$launch" == build ]]; then exit 0; fi
+cd "$MIDTOWN_OUTPUT"
+url=http://127.0.0.1:8775/
+game_ready() {
+  curl -fsS --max-time 2 "${url}deck/location.js" 2>/dev/null | cmp -s - target/web-dist/deck/location.js
+}
+if game_ready; then
+  echo "Midtown Drive is running at $url"
+  if [[ "$launch" == yes ]]; then open "$url"; fi
+  exit 0
+fi
+if [[ "$launch" == yes ]]; then
+  (
+    for attempt in {1..80}; do
+      if game_ready; then open "$url"; exit 0; fi
+      sleep .25
+    done
+  ) &
+fi
+echo "Midtown Drive at $url. Keep this terminal open while playing."
+bun .exact/checkout/host/web/serve.mjs "$PWD/target/web-dist" --port 8775 --loopback
