@@ -13,6 +13,9 @@ export function createAudio(button, signal) {
     road,
     tyres,
     bump,
+    hum,
+    electric,
+    rolling,
     lastImpact = 0;
   let enabled = true;
   function init() {
@@ -69,6 +72,12 @@ export function createAudio(button, signal) {
     metal = noiseBand("bandpass", 1720, 2.4);
     shatter = noiseBand("highpass", 3600, 0.8);
     intake = noiseBand("bandpass", 430, 1);
+    rolling = noiseBand("bandpass", 730, 1.4);
+    hum = gain();
+    electric = audio.createOscillator();
+    electric.type = "triangle";
+    electric.connect(hum);
+    electric.start();
     noise.start();
   }
   function update(p) {
@@ -166,5 +175,28 @@ export function createAudio(button, signal) {
       tone(hz * 1.3, (0.042 * energy) / (i + 1), now + 0.32, 0.36);
     }
   }
-  return { activate, update, toggle, crash, beep };
+  function bell(distance) {
+    if (!enabled || !audio) return;
+    const gain = 0.046 / (1 + distance / 14);
+    for (const delay of [0, 0.235]) {
+      const at = audio.currentTime + delay;
+      for (const [frequency, multiplier] of [
+        [835, 1],
+        [1247, 0.38],
+        [1950, 0.26],
+        [2917, 0.16],
+      ]) {
+        tone(frequency, gain * multiplier, at, 0.89);
+      }
+    }
+  }
+  function rail(speed, distance) {
+    if (!audio || !enabled) return;
+    const now = audio.currentTime;
+    const proximity = Math.max(0, 1 - distance / 105) ** 2;
+    electric.frequency.setTargetAtTime(108 + speed * 23, now, 0.22);
+    hum.gain.setTargetAtTime(proximity * (0.002 + speed * 0.0014), now, 0.13);
+    rolling.setTargetAtTime(proximity * speed * 0.009, now, 0.16);
+  }
+  return { activate, update, toggle, crash, beep, bell, rail };
 }

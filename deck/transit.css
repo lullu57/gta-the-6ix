@@ -1,0 +1,247 @@
+.road-view .transit {
+  position: absolute;
+  top: 20px;
+  left: 342px;
+  gap: 7px;
+  transition: left 0.18s;
+}
+[data-near="false"] .transit {
+  left: 226px;
+}
+.transit svg {
+  color: #ff847f;
+  fill: none;
+  stroke: currentColor;
+}
+.transit svg * {
+  fill: none;
+}
+[data-flight="true"] .transit,
+[data-transit]
+  :is(
+    .transit,
+    .events,
+    .notice,
+    .guide,
+    .timing,
+    .atlas,
+    .road-help,
+    .tach,
+    .tools .camera,
+    .tools .look,
+    [data-testid="plane"],
+    [data-testid="interact"],
+    [data-testid="restart"],
+    [data-testid="dashboard"],
+    [data-action]
+  ),
+.road-view:has(.event-picker:not([hidden]), .atlas[aria-expanded="true"], .timing:not([hidden])) .transit,
+[data-transit="metro"] .daylight {
+  display: none !important;
+}
+[data-transit] .tools {
+  right: 20px;
+}
+[data-transit] .time-panel {
+  right: 20px;
+}
+.rail-switch {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  gap: 10px;
+  top: 20px;
+  left: 20px;
+}
+.rail-switch > div {
+  display: flex;
+  align-items: center;
+  background: #0a1526ef;
+  box-shadow: var(--rim);
+  border-radius: 26px;
+  padding: 4px;
+}
+[data-testid="world"] .rail-switch > div button {
+  height: 34px;
+  background: transparent !important;
+  border-radius: 19px;
+  box-shadow: none;
+  color: #c3d0dc;
+}
+[data-testid="world"] .rail-switch button[aria-pressed="true"] {
+  background: #f6f8fa !important;
+  color: #0c1b2a;
+  font-weight: 600;
+}
+.rail-ticket {
+  position: absolute;
+  bottom: max(35px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 15px;
+  padding: 13px 15px;
+  align-items: center;
+  box-sizing: border-box;
+  width: min(512px, calc(100% - 24px));
+  border-radius: 21px;
+  background: #091623f2;
+  box-shadow:
+    var(--rim),
+    0 7px 26px #01132636;
+  cursor: default;
+}
+.rail-info {
+  flex: 1;
+  min-width: 0;
+}
+.rail-info label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rail-info select {
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  cursor: pointer;
+}
+.rail-info label:has(:focus-visible) {
+  outline: 2px solid #93ffdc;
+  outline-offset: 3px;
+}
+.rail-info strong,
+.rail-status {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rail-info svg {
+  flex: none;
+  color: #b2c7dc;
+}
+.rail-info strong {
+  font: 600 16px/1.4 system-ui;
+}
+.rail-status {
+  font: 500 12px/1.5 system-ui;
+  color: #c4d4e3;
+  margin-top: 2px;
+}
+.rail-badge {
+  display: grid;
+  place-items: center;
+  background: #d92235;
+  border-radius: 10px;
+  min-width: 51px;
+  height: 39px;
+  font: 750 20px system-ui;
+  letter-spacing: -0.5px;
+}
+[data-transit="metro"] .rail-badge {
+  min-width: 39px;
+  border-radius: 50%;
+  color: #132335;
+  background: #f9ca35;
+}
+[data-testid="world"] .rail-ticket .rail-angle {
+  height: 38px;
+  white-space: nowrap;
+  border-radius: 13px;
+  color: #f2f7ff;
+  background: #ffffff18 !important;
+  font-size: 13px !important;
+  box-shadow: none;
+}
+[data-testid="world"] .rail-ticket .rail-angle:hover {
+  background: #ffffff29 !important;
+}
+@media (pointer: coarse), (max-width: 1030px), (max-height: 520px) {
+  .road-view .transit {
+    left: 20px;
+    top: 72px;
+    transition: none;
+  }
+  [data-transit] .tools {
+    right: 12px;
+  }
+}
+@media (pointer: coarse), (max-width: 800px), (max-height: 520px) {
+  .road-view .transit {
+    left: 10px;
+    top: 59px;
+  }
+  .rail-switch {
+    top: 12px;
+    left: 10px;
+    gap: 5px;
+  }
+  [data-testid="world"] .rail-switch > div button {
+    height: 30px;
+  }
+  .rail-ticket {
+    padding: 11px;
+    gap: 10px;
+    bottom: 26px;
+  }
+}
+@media (max-width: 560px) {
+  .road-view .transit {
+    left: 86px;
+  }
+  .rail-ticket {
+    gap: 9px;
+    bottom: max(24px, env(safe-area-inset-bottom));
+    width: calc(100% - 18px);
+    border-radius: 16px;
+  }
+  .rail-info strong {
+    font-size: 14px;
+  }
+  .rail-status {
+    font-size: 11px;
+  }
+  .rail-badge {
+    min-width: 41px;
+    height: 33px;
+    font-size: 16px;
+  }
+  [data-transit="metro"] .rail-badge {
+    min-width: 33px;
+  }
+  [data-testid="world"] .rail-ticket .rail-angle {
+    font-size: 12px !important;
+    padding: 0 9px !important;
+  }
+}
+@media (max-width: 378px) {
+  [data-testid="world"] .rail-switch button {
+    font-size: 12px !important;
+    padding: 0 8px !important;
+  }
+  .back-street svg {
+    display: none;
+  }
+  .rail-ticket {
+    flex-wrap: wrap;
+  }
+  .rail-info {
+    min-width: calc(100% - 60px);
+  }
+  .rail-ticket .rail-angle {
+    width: 100%;
+  }
+}
+@media (max-height: 480px) {
+  .rail-ticket {
+    bottom: 19px;
+    padding: 6px 12px;
+  }
+  .rail-status {
+    margin: 0;
+  }
+}
