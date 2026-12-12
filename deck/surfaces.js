@@ -62,8 +62,8 @@ for (const [name, label] of Object.entries({
   signs[name] = [label, "#fff", "#13558b", 4.6];
 for (let i = 5; i <= 9; i++) signs["gate" + i] = ["GATE   " + i, "#fff", "#0d326c", 4.6];
 
-function lettering([text, ink, background, ratio]) {
-  return canvasMap(Math.round(256 * ratio), 256, (ctx, w, h) => {
+function lettering([text, ink, background, ratio], height = 256) {
+  return canvasMap(Math.round(height * ratio), height, (ctx, w, h) => {
     ctx.fillStyle = background;
     ctx.fillRect(0, 0, w, h);
     if (text === "TORONTO") {
@@ -90,7 +90,7 @@ function lettering([text, ink, background, ratio]) {
     }
     ctx.fillStyle = ink;
     ctx.textAlign = "center";
-    ctx.font = "bold " + (text === "ROGERS CENTRE" ? 242 : 172) + "px Arial";
+    ctx.font = "bold " + (text === "ROGERS CENTRE" ? 242 : h * 0.672) + "px Arial";
     if (text === "CF" || text.startsWith("CF  ") || text === "ENTRANCE") {
       ctx.textBaseline = "middle";
       ctx.font = (text === "CF" ? "bold 164px" : "bold 120px") + " Arial";
@@ -106,8 +106,9 @@ function lettering([text, ink, background, ratio]) {
       ctx.fillText(text, w * 0.5, h * 0.82, w * 0.96);
     } else {
       ctx.strokeStyle = ink;
-      ctx.lineWidth = 5;
-      ctx.strokeRect(9, 9, w - 18, h - 18);
+      const border = h * 0.035;
+      ctx.lineWidth = h * 0.02;
+      ctx.strokeRect(border, border, w - 2 * border, h - 2 * border);
       ctx.fillText(text, w * 0.5, h * 0.72, w * 0.89);
     }
   });
@@ -289,7 +290,7 @@ export async function textures() {
   return entries;
 }
 
-export function applyMaterials(model, maps) {
+export function applyMaterials(model, maps, citySigns) {
   function surface(map, colour, amount = 0.55) {
     return {
       color: colour,
@@ -347,27 +348,40 @@ export function applyMaterials(model, maps) {
   for (const key of ["entryglass", "stadiumglass", "door", "balcony", "facade", "sand", "slate"]) {
     settings[key] = { map: windows(key), metalness: 0.65, roughness: 0.115, envMapIntensity: 1.15 };
   }
-  for (const [key, design] of Object.entries(signs)) settings[key] = { map: lettering(design) };
-  for (const key of ["eaton", "eatoncf", "eatonentry", "square"]) {
-    const map = settings[key].map;
-    Object.assign(settings[key], { emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.65 });
-  }
-  const display = displayWindow();
-  settings.mallwindow = {
-    map: display,
-    emissiveMap: display,
-    emissive: 0xffeee0,
-    emissiveIntensity: 0.52,
-    roughness: 0.24,
-    metalness: 0.18,
-  };
-  for (const key of ["led", "ledportrait"]) {
-    const map = billboard(key === "ledportrait");
-    settings[key] = { map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 1.35 };
+  if (citySigns) citySigns(settings);
+  else {
+    for (const [key, design] of Object.entries(signs)) settings[key] = { map: lettering(design) };
+    for (const key of ["eaton", "eatoncf", "eatonentry", "square"]) {
+      const map = settings[key].map;
+      Object.assign(settings[key], { emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.65 });
+    }
+    const display = displayWindow();
+    settings.mallwindow = {
+      map: display,
+      emissiveMap: display,
+      emissive: 0xffeee0,
+      emissiveIntensity: 0.52,
+      roughness: 0.24,
+      metalness: 0.18,
+    };
+    for (const key of ["led", "ledportrait"]) {
+      const map = billboard(key === "ledportrait");
+      settings[key] = { map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 1.35 };
+    }
   }
   model.traverse((mesh) => {
     if (!mesh.isMesh) return;
     const name = mesh.material.name;
+    if (name.startsWith("nyroad_")) {
+      const label = name
+        .slice(7)
+        .replace(/^West /, "W ")
+        .replace(/^East /, "E ")
+        .replace("Street", "St")
+        .replace("Avenue", "Av")
+        .replace(/(\d+)(th|rd|nd|st) /, "$1 ");
+      settings[name] = { map: lettering([label, "#fff", "#006344", 4.6], 96) };
+    }
     if (!settings[name]) throw new Error("Missing surface " + name);
     mesh.material.dispose();
     mesh.material = new T.MeshStandardMaterial({

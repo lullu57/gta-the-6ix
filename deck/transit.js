@@ -17,7 +17,23 @@ const front =
 function label(el, value) {
   if (el.textContent !== value) el.textContent = value;
 }
-export function cityTransit(view, scene, renderer, cars, district, [routes, metro, volumes], controls) {
+export function cityTransit(view, scene, renderer, cars, district, assets, controls) {
+  if (!assets) {
+    const traffic = createTraffic(scene, district, cars, { sites: [] }, []);
+    return {
+      active: false,
+      underground: () => false,
+      dispose: () => traffic.dispose(),
+      update(pose, dt, flight, hour, camera, walkers, closedRoad) {
+        const moving = walkers.update(pose, dt, flight, hour, closedRoad);
+        const driving = traffic.update(pose, dt, flight, hour, walkers.people, [], closedRoad);
+        view.dataset.traffic = String(traffic.count);
+        view.dataset.pedestrians = String(walkers.count);
+        return { eye: pose, active: moving || driving };
+      },
+    };
+  }
+  const [routes, metro, volumes] = assets;
   const { signal, focus, schedule, clock, sound, home, rig } = controls;
   const rail = createTrams(scene, renderer, routes, sound);
   const subway = createSubway(scene, metro);

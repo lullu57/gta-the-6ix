@@ -1,7 +1,8 @@
+import { place } from "./location.js";
 // use the same 60 hz clock as the driving simulation and sprint events.
 const duration = 90 * 60;
 const comboWindow = 3 * 60;
-const storageKey = "toronto-drive/v1/stunt-90";
+const storageKey = place.key + "/v1/stunt-90";
 
 export function stuntBest() {
   try {

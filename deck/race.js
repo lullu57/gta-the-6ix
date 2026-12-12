@@ -1,3 +1,4 @@
+import { place } from "./location.js";
 import { createRivals } from "./rivals.js";
 import { cityEvents, eventRun, career } from "./events.js";
 import { eventBoard, objective } from "./event-board.js";
@@ -157,7 +158,7 @@ export function createRaces(view, scene, car, district, controls) {
     <div class="timing"><span class="course-title"></span><strong></strong><small></small></div>
     <div class="event-picker" hidden>
       <div class="event-list" role="dialog" aria-label="Choose a race">
-        <div class="event-header"><div><small>GTA: THE 6IX</small><h2>Driving events</h2></div><button type="button" aria-label="Close races">×</button></div>
+        <div class="event-header"><div><small>${place.title.toUpperCase()}</small><h2>Driving events</h2></div><button type="button" aria-label="Close races">×</button></div>
         <button class="open-series" type="button">City events <small>6 street races · 6 jobs</small> <b>›</b></button>
         <div class="courses">
           <button class="stunt" type="button">
@@ -183,7 +184,7 @@ export function createRaces(view, scene, car, district, controls) {
     highScore = stuntBest(),
     race = null,
     target = eaton,
-    targetName = "Eaton Centre",
+    targetName = place.destinationName,
     route = courses[0].route,
     along = 0,
     off = 0,
@@ -238,7 +239,7 @@ export function createRaces(view, scene, car, district, controls) {
         const record = records.get(c.id);
         text(el("." + c.id + " .best"), record ? clock(record.ticks) : "Race");
       }
-      text(el(".directions"), target && !race ? "Hide route" : "Route to Eaton");
+      text(el(".directions"), target && !race ? "Hide route" : "Route to " + place.routeLabel);
       el(".event-header button").focus({ preventScroll: true });
     } else controls.focus();
     controls.schedule();
@@ -248,7 +249,7 @@ export function createRaces(view, scene, car, district, controls) {
     challenge = pending?.id === "stunt" ? stunt(controls.positions) : null;
     race = pending && !challenge ? sprint(pending, records.get(pending.id), controls.pace[pending.id]) : null;
     target = race || challenge ? null : eaton;
-    targetName = "Eaton Centre";
+    targetName = place.destinationName;
     route = challenge ? null : race ? race.course.route : courses[0].route;
     along = 0;
     lastPoint = null;
@@ -292,7 +293,7 @@ export function createRaces(view, scene, car, district, controls) {
   };
   el(".event-header button").onclick = () => toggle(false);
   el(".cruise").onclick = () => navigate(null, "");
-  el(".directions").onclick = () => navigate(target && !race ? null : eaton, "Eaton Centre");
+  el(".directions").onclick = () => navigate(target && !race ? null : eaton, place.destinationName);
 
   function updateChallenge(pose, now, broken, parked) {
     const c = challenge;

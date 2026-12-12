@@ -1,7 +1,8 @@
-// all simulation time is in decimal hours. the lighting model uses a toronto summer day.
-const storageKey = "toronto-drive/v1/clock";
-const toronto = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "America/Toronto",
+import { place } from "./location.js";
+// all simulation time is in decimal hours. the lighting model uses a summer day.
+const storageKey = place.key + "/v1/clock";
+const localClock = new Intl.DateTimeFormat("en-CA", {
+  timeZone: place.timeZone,
   hourCycle: "h23",
   hour: "2-digit",
   minute: "2-digit",
@@ -15,7 +16,7 @@ const presets = [
 ];
 const wrap = (h) => ((h % 24) + 24) % 24;
 export function torontoHour(date) {
-  const [hour, minute, second] = toronto.format(date).split(":").map(Number);
+  const [hour, minute, second] = localClock.format(date).split(":").map(Number);
   return hour + minute / 60 + second / 3600;
 }
 
@@ -35,7 +36,7 @@ function readSetting() {
   } catch {
     /* allow private browsing */
   }
-  return { mode: "cycle", hour: 15 };
+  return { mode: "cycle", hour: place.startHour };
 }
 
 const day =
@@ -57,9 +58,9 @@ export function cityClock(view, { schedule, focus, signal }) {
   panel.setAttribute("aria-label", "Time of day");
   panel.innerHTML = `
     <header><strong>Time of day</strong><time></time></header>
-    <input type="range" min="0" max="1439" step="1" aria-label="Time in Toronto" />
+    <input type="range" min="0" max="1439" step="1" aria-label="Time in ${place.city}" />
     <div class="time-presets">${presets.map(([name]) => '<button type="button">' + name + "</button>").join("")}</div>
-    <div class="clock-modes"><button type="button">Fixed</button><button type="button">Cycle</button><button type="button">Toronto</button></div>
+    <div class="clock-modes"><button type="button">Fixed</button><button type="button">Cycle</button><button type="button">${place.city}</button></div>
     <small></small>`;
   view.append(panel);
   const slider = panel.querySelector("input"),
@@ -103,7 +104,7 @@ export function cityClock(view, { schedule, focus, signal }) {
       help.textContent = {
         fixed: "Hold this time while you explore.",
         cycle: "A full day lasts 24 minutes.",
-        local: "Follows the local clock in Toronto.",
+        local: "Follows the local clock in " + place.city + ".",
       }[setting.mode];
       lastText = text;
     }

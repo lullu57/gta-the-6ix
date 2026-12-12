@@ -3,6 +3,7 @@ mod airports;
 mod airspace;
 mod district;
 mod flight;
+mod location;
 mod physics;
 mod route;
 use physics::Driver;
@@ -179,7 +180,7 @@ impl Game for TorontoDrive {
             }
             return;
         }
-        if flight::tick(w, input) {
+        if location::FLIGHT && flight::tick(w, input) {
             return;
         }
         let dt = w.dt();

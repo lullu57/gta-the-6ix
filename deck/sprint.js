@@ -1,3 +1,4 @@
+import { place } from "./location.js";
 // races are timed in simulation ticks. a replay is just a sampled trajectory,
 // so it never takes part in physics or knocks down the player's street furniture.
 import { distance } from "./routes.js";
@@ -27,7 +28,7 @@ export function readRecord(course) {
 }
 
 function storageKey(course) {
-  return "toronto-drive/v1/" + course.id + "/" + Math.round(course.route.length);
+  return place.key + "/v1/" + course.id + "/" + Math.round(course.route.length);
 }
 
 export function sprint(course, previous, pace) {

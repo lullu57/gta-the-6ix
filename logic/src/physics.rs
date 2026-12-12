@@ -1,11 +1,9 @@
 use super::district::{BOUNDS, BUILDINGS, OBSTACLES, PARKING, PROPS, ROADS};
+use super::location::{HEADING, START};
 use exact_game::*;
 use std::fmt::Write;
 use std::sync::LazyLock;
 
-// bremner, 275 m along the original route in the right-hand lane.
-const START: Vec2 = Vec2::new(21.745, -268.604);
-const HEADING: f32 = -0.47884;
 const CAR_RADIUS: f32 = 0.98;
 const AXLE: f32 = 1.26;
 const WALK_RADIUS: f32 = 0.35;

@@ -1,5 +1,6 @@
+import { place } from "./location.js";
 // ordered control points on the downtown street graph. race grids face the first gate.
-const entries = [
+const entries = place.entries ?? [
   {
     id: "queen",
     name: "Queen East Dash",
@@ -177,8 +178,8 @@ const entries = [
   },
 ];
 
-export function cityEvents(directions) {
-  return entries.map((entry) => {
+export function cityEvents(directions, catalog = entries) {
+  return catalog.map((entry) => {
     const { points, laps = 1 } = entry;
     const route = directions(...(laps === 2 ? [...points, ...points.slice(1)] : points));
     if (!route) throw new Error("Disconnected event: " + entry.id);
@@ -220,7 +221,7 @@ export const eventColor = ({ type, unlock }) =>
       : type === "speed" || type === "drift"
         ? "#f99ac9"
         : "#ffb975";
-const key = "toronto-drive/v1/city-events";
+const key = place.key + "/v1/city-events";
 
 export function career(events, storage) {
   const results = new Map();

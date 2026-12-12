@@ -1,4 +1,5 @@
 import * as T from "./three.js";
+import { place } from "./location.js";
 import { canvasMap } from "./surfaces.js";
 import { sunlight } from "./time.js";
 import { trafficFlow } from "./traffic-flow.js";
@@ -86,6 +87,22 @@ function wheelSet(car, suv) {
       `,
       );
     };
+  } else if (place.taxis) {
+    // bright reflections on the sedan's glass share the body atlas, but are glossier.
+    paint.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <color_fragment>",
+        `
+        #ifdef USE_COLOR
+          float painted = smoothstep(.04,.16,min(diffuseColor.g,diffuseColor.b));
+          #ifdef USE_ROUGHNESSMAP
+            painted *= smoothstep(.275,.34,texture2D(roughnessMap,vRoughnessMapUv).g);
+          #endif
+          diffuseColor.rgb *= mix(vec3(1.),vColor.rgb,painted);
+        #endif
+      `,
+      );
+    };
   }
   return { parts, paint, scale, floor, axles, radius };
 }
@@ -116,6 +133,55 @@ function lenses(suv, front) {
   return geometry.setIndex(ids);
 }
 
+// the low roof light and both front door decals share a single instanced draw.
+function taxiTrim(batch) {
+  const map = canvasMap(512, 256, (ctx) => {
+    ctx.fillStyle = "#181b20";
+    ctx.fillRect(0, 0, 512, 128);
+    ctx.fillStyle = "#fff5cd";
+    ctx.fillRect(87, 9, 338, 90);
+    ctx.fillStyle = "#ffbb38";
+    for (const x of [11, 437]) ctx.fillRect(x, 9, 64, 90);
+    ctx.fillStyle = "#10151c";
+    ctx.textAlign = "center";
+    ctx.font = "900 93px Arial";
+    ctx.fillText("TAXI", 256, 87);
+    ctx.font = "900 79px Arial";
+    ctx.fillText("NYC", 203, 221);
+    ctx.beginPath();
+    ctx.arc(353, 192, 55, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.clearRect(321, 159, 64, 16);
+    ctx.clearRect(344, 174, 18, 52);
+  });
+  map.flipY = true;
+  const light = new T.BoxGeometry(0.78, 0.21, 0.36);
+  const { position, uv } = light.attributes;
+  for (let i = 0; i < position.count; i++) {
+    if (position.getY(i) > 0) {
+      position.setX(i, position.getX(i) * 0.85);
+      position.setZ(i, position.getZ(i) * 0.62);
+    }
+    // only the front and rear faces carry lettering. sample black for the casing.
+    if (Math.abs(light.attributes.normal.getZ(i))) uv.setY(i, 0.51 + uv.getY(i) * 0.48);
+    else uv.setXY(i, 0.5, 0.55);
+  }
+  light.translate(0, 1.54, -0.24);
+  const doors = [-1, 1].map((side) => {
+    const decal = new T.PlaneGeometry(0.94, 0.235);
+    const tex = decal.attributes.uv;
+    for (let i = 0; i < tex.count; i++) tex.setY(i, 0.025 + tex.getY(i) * 0.45);
+    return decal
+      .rotateX(-0.06)
+      .rotateY((side * Math.PI) / 2)
+      .translate(side * 0.875, 0.63, 0.32);
+  });
+  return batch(
+    T.mergeGeometries([light, ...doors]),
+    new T.MeshBasicMaterial({ map, alphaTest: 0.5, toneMapped: false }),
+  );
+}
+
 function plates() {
   const map = canvasMap(2048, 128, (ctx) => {
     for (let i = 0; i < 8; i++) {
@@ -128,14 +194,9 @@ function plates() {
       ctx.fillStyle = "#163364";
       ctx.textAlign = "center";
       ctx.font = "bold 22px Arial";
-      ctx.fillText("ONTARIO", 128, 30);
+      ctx.fillText(place.plate, 128, 30);
       ctx.font = "bold 58px Arial";
-      ctx.fillText(
-        ["CN", "YYZ", "TO", "GTA", "ON", "WST", "EAS", "TOR"][i] + " " + (239 + 83 * i),
-        128,
-        95,
-        220,
-      );
+      ctx.fillText(place.prefixes[i] + " " + (239 + 83 * i), 128, 95, 220);
       ctx.restore();
     }
   });
@@ -223,6 +284,8 @@ export function createTraffic(scene, district, cars, trafficData, services) {
     return model;
   });
   const tag = batch(new T.PlaneGeometry(0.33, 0.165).rotateY(Math.PI), plates());
+  const taxis = place.taxis && taxiTrim(batch);
+  const yellow = taxis && new T.Color(0xffbe0a).multiplyScalar(1.22);
   const patch = batch(new T.PlaneGeometry(3.05, 6.1).rotateX(-Math.PI / 2), pavement(true));
   const spill = batch(new T.PlaneGeometry(5.7, 12).rotateX(-Math.PI / 2), pavement(false));
   const signalMesh = batch(
@@ -280,13 +343,14 @@ export function createTraffic(scene, district, cars, trafficData, services) {
     }
     for (const c of fleet) {
       const suv = c.style % 4 === 3;
+      const taxi = taxis && !suv && c.style % 3 === 0;
       const m = models[Number(suv)];
       obj.position.set(c.x, 0.018, c.z);
       obj.rotation.y = Math.atan2(c.dx, c.dz);
       obj.updateMatrix();
       add(
         m.shapes[0],
-        suv ? crossover[Math.floor(c.style / 4)] : paints[c.style % paints.length],
+        suv ? crossover[Math.floor(c.style / 4)] : taxi ? yellow : paints[c.style % paints.length],
         0,
         m.floor,
         0,
@@ -304,6 +368,7 @@ export function createTraffic(scene, district, cars, trafficData, services) {
         wheels.setMatrixAt(wheels.count++, matrix);
       }
       add(patch, null, 0, 0.017, 0);
+      if (taxi) add(taxis, null, 0, 0, 0);
       add(tag, null, 0, suv ? 0.99 : 0.59, suv ? -1.99 : -2.274);
       add(m.front, frontColor, 0, 0, 0);
       backColor.setRGB(c.braking ? 1 : 0.34 + 0.27 * lights, c.braking ? 0.027 : 0.004, 0.006);

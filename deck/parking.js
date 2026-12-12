@@ -1,3 +1,4 @@
+import { place } from "./location.js";
 import { surfaceHeight } from "./spatial.js";
 import * as T from "./three.js";
 import { canvasMap } from "./surfaces.js";
@@ -94,9 +95,9 @@ export function parkCars(scene, cars, positions) {
       ctx.fillStyle = "#22457b";
       ctx.font = "bold 22px Arial";
       ctx.textAlign = "center";
-      ctx.fillText("ONTARIO", 128, 30);
+      ctx.fillText(place.plate, 128, 30);
       ctx.font = "bold 60px Arial";
-      const prefix = ["TO", "YYZ", "ON", "GTA", "CN"][i % 5];
+      const prefix = place.prefixes[i % place.prefixes.length];
       ctx.fillText(prefix + "  " + (100 + ((316 + 173 * i) % 900)), 128, 97, 226);
       ctx.restore();
     }

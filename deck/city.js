@@ -1,3 +1,4 @@
+import { place } from "./location.js";
 // exact owns the simulation. this camera reads the published local pose in metres.
 import { createLiveAir } from "./live-air.js";
 import { createWeather } from "./weather.js";
@@ -33,6 +34,7 @@ async function environment(name) {
 function mount(world) {
   const view = document.createElement("div");
   view.className = "road-view";
+  world.dataset.city = place.key;
   view.innerHTML = `
     <div class="tools">
       <button class="sound" type="button" title="Mute sound" aria-label="Sound" aria-pressed="true">
@@ -42,7 +44,7 @@ function mount(world) {
         <svg viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3q2 0 2 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>
         <span>Camera</span>
       </button>
-      <button class="look" type="button" title="Look at the CN Tower (T)">CN Tower</button>
+      <button class="look" type="button" title="Look at ${place.towerName} (T)">${place.towerName}</button>
     </div>
     <button class="atlas" type="button" aria-label="District map" aria-expanded="false" title="Open map (M)">
       <canvas aria-hidden="true"></canvas>
@@ -52,7 +54,7 @@ function mount(world) {
     <div class="tach" aria-hidden="true"><b>1</b><i></i></div>
     <div class="notice" role="status"></div>
     <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
-    <div class="loading" role="status">Loading GTA: The 6ix</div>`;
+    <div class="loading" role="status">Loading ${place.title}</div>`;
   world.append(view);
   const el = (selector) => view.querySelector(selector);
   const status = el(".loading"),
@@ -122,8 +124,10 @@ function mount(world) {
     if (flight && !airRig) airRig = createAircraft(scene, camera);
     rig = flight ? airRig : roadRig;
     const hour = replay?.hour ?? clock.update(now);
-    airfield(flight, dt, hour);
-    airTraffic(flight, dt, liveAir(flight, dt, conditions.planes));
+    if (place.flight) {
+      airfield(flight, dt, hour);
+      airTraffic(flight, dt, liveAir(flight, dt, conditions.planes));
+    }
     const animating = !transit.active && rig.update(subject, dt);
     if (view.dataset.camera !== rig.mode) {
       view.dataset.camera = rig.mode;
@@ -142,7 +146,7 @@ function mount(world) {
           : "Road view"
         : flight
           ? rig.landmark
-          : "CN Tower";
+          : place.towerName;
     if (look.textContent !== viewName) {
       label(look, viewName);
       look.title = viewName + " (T)";
@@ -432,7 +436,7 @@ function mount(world) {
       }
       if (e.code === "Enter" && e.target === world && !flight && races.board.approachKey()) return;
       if (e.code === "KeyN" && map.ariaExpanded !== "true") clock.next();
-      if (e.code === "KeyB" && !flight) transit.toggle();
+      if (e.code === "KeyB" && !flight && place.rail) transit.toggle();
       if (e.code === "KeyT") look.click();
       if (e.code === "KeyC") el(".camera").click();
       if (e.code === "KeyQ" && rig.rearView(true)) schedule();
@@ -529,24 +533,28 @@ function mount(world) {
     view.prepend(renderer.domElement);
     const [region, asset, maps, sky, street, cars, district, activity, footways, transitAssets, pace] =
       await Promise.all([
-        loadRegion(signal),
+        place.flight ? loadRegion(signal) : null,
         new T.GLTFLoader().loadAsync(new URL("bremner.glb", import.meta.url).href),
         textures(),
         environment("kloofendal_48d_partly_cloudy_puresky"),
         environment("urban_street_01"),
         loadCars(),
         fetch(new URL("district.json", import.meta.url), { signal }).then((response) => response.json()),
-        fetch(new URL("activity.json", import.meta.url), { signal }).then((response) => response.json()),
+        place.surveys
+          ? fetch(new URL("activity.json", import.meta.url), { signal }).then((response) => response.json())
+          : { sites: [] },
         fetch(new URL("footways.json", import.meta.url), { signal }).then((response) => response.json()),
-        transitData(signal),
-        fetch(new URL("pace.json", import.meta.url), { signal })
-          .then((response) => response.json())
-          .catch(() => ({})),
+        place.rail ? transitData(signal) : null,
+        place.ghosts
+          ? fetch(new URL("pace.json", import.meta.url), { signal })
+              .then((response) => response.json())
+              .catch(() => ({}))
+          : {},
       ]);
     if (signal.aborted) return;
     scene.background = sky;
     scene.environment = street;
-    applyMaterials(asset.scene, maps);
+    applyMaterials(asset.scene, maps, place.citySigns);
     scene.add(asset.scene);
     const scenery = asset.scene.getObjectByName("grass").userData;
     trees = plantTrees(scene, JSON.parse(scenery.trees), maps);
@@ -583,10 +591,12 @@ function mount(world) {
     });
     drawMap = navigation(map, district, region);
     roadRig = rig = createCameraRig(scene, camera, cars, district, parking);
-    airfield = createAirfield(scene, { ...district, region }, maps, region.airports);
-    airTraffic = createAirTraffic(scene, region.airports);
-    liveAir = createLiveAir(scene, signal, conditions.notify);
-    instruments.setAirports(region.airports);
+    if (place.flight) {
+      airfield = createAirfield(scene, { ...district, region }, maps, region.airports);
+      airTraffic = createAirTraffic(scene, region.airports);
+      liveAir = createLiveAir(scene, signal, conditions.notify);
+      instruments.setAirports(region.airports);
+    }
     walkers = createPedestrians(scene, district, renderer, crowdActivity(activity.sites), footways);
     transit = cityTransit(view, scene, renderer, cars, district, transitAssets, {
       signal,
@@ -615,7 +625,7 @@ function mount(world) {
     if (signal.aborted) return;
     console.error(error);
     ready = false;
-    status.textContent = "Toronto couldn’t load. Check WebGL and the local scene files.";
+    status.textContent = place.city + " couldn’t load. Check WebGL and the local scene files.";
     const retry = document.createElement("button");
     retry.textContent = "Reload";
     retry.onclick = () => location.reload();

@@ -1,16 +1,17 @@
+import { place } from "./location.js";
 import * as T from "./three.js";
 import { canvasMap, randomStream } from "./surfaces.js";
 
 const radians = Math.PI / 180;
-const latitude = 43.6407061 * radians;
-const longitude = -79.3915229;
+const latitude = place.latitude * radians;
+const longitude = place.longitude;
 const mix = (a, b, t) => a + (b - a) * t;
 function smooth(a, b, x) {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 }
 
-// a repeating june 21 in toronto (edt). noaa solar position equations,
+// a repeating june 21 (edt). noaa solar position equations,
 // https://gml.noaa.gov/grad/solcalc/solareqns.PDF . x south, y up, z west.
 export function sunlight(hour) {
   const declination = 23.452 * radians;
@@ -86,7 +87,7 @@ function atmosphere(scene, sky, sunDirection, daylight, twilight) {
   const dome = new T.Mesh(new T.BoxGeometry(), material);
   dome.frustumCulled = false;
   dome.renderOrder = 10000;
-  dome.name = "toronto-sky";
+  dome.name = place.key + "-sky";
   material.addEventListener("dispose", () => sky.dispose());
   scene.background = null;
   scene.add(dome);
@@ -376,7 +377,7 @@ function cityLights(scene, district) {
       m.emissive.setHex(0xffffff);
       lit.set(m, 0.65);
     }
-    if (tower.includes(name)) streetShader(m, uniforms, true);
+    if (place.key === "toronto-drive" && tower.includes(name)) streetShader(m, uniforms, true);
     else if (
       base.includes(name) ||
       node.parent?.name.startsWith("parked-") ||

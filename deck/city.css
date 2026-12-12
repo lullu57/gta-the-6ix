@@ -1648,3 +1648,8 @@ body:has(a[href^="/__dev/open"]) [data-testid="dashboard"] {
     font-size: 10px;
   }
 }
+
+[data-city="midtown-drive"] [data-testid="plane"],
+[data-city="midtown-drive"] .conditions .air-toggle[hidden] {
+  display: none !important;
+}

@@ -1,3 +1,4 @@
+import { place } from "./location.js";
 import { spatialGrid } from "./spatial.js";
 import { driverHood } from "./parking.js";
 import { createVehicle } from "./vehicle.js";
@@ -86,8 +87,7 @@ export function createCameraRig(scene, camera, cars, district, parking) {
   let mode = "intro",
     perspective = "intro",
     drivingMode = "chase";
-  let yaw = -0.54,
-    pitch = 0.545,
+  let [yaw, pitch] = place.intro,
     orbit = 0,
     stride = 0;
   let pan,
@@ -176,14 +176,14 @@ export function createCameraRig(scene, camera, cars, district, parking) {
       camera.updateProjectionMatrix();
       return settling || safe - distance > 0.001;
     }
-    const angleToTip = Math.atan2(551, Math.hypot(-209 - x, -357 - z));
+    const [tx, tz, heightToTip] = place.tower;
+    const angleToTip = Math.atan2(heightToTip, Math.hypot(tx - x, tz - z));
 
     if (mode !== "free") {
       if (intro) {
-        yaw = -0.54;
-        pitch = 0.545;
+        [yaw, pitch] = place.intro;
       } else if (tower) {
-        yaw = wrap(Math.atan2(-209 - x, 357 + z) - heading);
+        yaw = wrap(Math.atan2(tx - x, z - tz) - heading);
         pitch = angleToTip * 0.53;
       } else if (cinematic) {
         orbit = wrap(orbit + 0.205 * dt);

@@ -1,3 +1,4 @@
+import { place } from "./location.js";
 import { surfaceHeight } from "./spatial.js";
 import * as T from "./three.js";
 import { canvasMap, randomStream } from "./surfaces.js";
@@ -66,11 +67,11 @@ function plate() {
     ctx.fillStyle = "#143362";
     ctx.textAlign = "center";
     ctx.font = "bold 42px Arial";
-    ctx.fillText("ONTARIO", 256, 57);
+    ctx.fillText(place.plate, 256, 57);
     ctx.font = "bold 138px Arial";
     ctx.fillText("EXACT", 256, 184, 426);
     ctx.font = "27px Arial";
-    ctx.fillText("YOURS TO DISCOVER", 256, 227);
+    ctx.fillText(place.slogan, 256, 227);
   });
   map.flipY = true;
   const panel = new T.Mesh(

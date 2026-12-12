@@ -1,9 +1,10 @@
+import { place } from "./location.js";
 // local x is south, local z is west. every view of the map faces north.
 import { eventColor } from "./events.js";
 import { spatialGrid } from "./spatial.js";
 import { flightChart } from "./flight-deck.js";
 import { shortName as abbreviate, eaton } from "./routes.js";
-const landmarks = [
+const landmarks = place.landmarks ?? [
   [...eaton, "Eaton Centre"],
   [-209, -357, "CN Tower"],
   [-92, -192, "Rogers Centre"],
@@ -74,7 +75,7 @@ export function navigation(button, district, region) {
   }
   function street(pose) {
     let best = Infinity,
-      label = "Downtown Toronto";
+      label = place.district;
     for (const { x, z, dx, dz, square, name } of nearby.at(pose.x, pose.z)) {
       const t = Math.max(0, Math.min(1, ((pose.x - x) * dx + (pose.z - z) * dz) / square));
       const d = (x + t * dx - pose.x) ** 2 + (z + t * dz - pose.z) ** 2;
@@ -190,7 +191,7 @@ export function navigation(button, district, region) {
     const avoid = [];
     if (full && w > 490 && h > 390) {
       ctx.font = "500 12px system-ui";
-      for (const name of [
+      for (const name of place.streets ?? [
         "Bloor St W",
         "College St",
         "Bathurst St",

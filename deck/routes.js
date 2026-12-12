@@ -1,6 +1,7 @@
+import { place } from "./location.js";
 // all distances are metres. local x points south, and local z points west.
-export const start = [21.745, -268.604];
-export const eaton = [-1696.5, -866.4];
+export const start = place.start;
+export const eaton = place.destination;
 export const harbour = [228, -298];
 export const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export const shortName = (name) =>
@@ -158,9 +159,9 @@ function route(line) {
   return { points, lengths, turns, gates, length, at, closest, heading: (m) => angle(at(m - 4), at(m + 4)) };
 }
 
-export function makeCourses(roads) {
+export function makeCourses(roads, trials = place.trials) {
   const directions = streetGraph(roads);
-  const tracks = [
+  const tracks = trials ?? [
     ["eaton", "Eaton Centre", [start, eaton]],
     ["quay", "Harbourfront", [start, harbour]],
     [

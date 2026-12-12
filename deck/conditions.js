@@ -1,8 +1,8 @@
+import { place } from "./location.js";
 import { setRoadWeather } from "./drive-controls.js";
 
-const url =
-  "https://api.open-meteo.com/v1/forecast?latitude=43.65&longitude=-79.39&current=temperature_2m,weather_code,snowfall&timeformat=unixtime";
-const settingsKey = "toronto-drive/v1/conditions";
+const url = `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude.toFixed(2)}&longitude=${place.longitude.toFixed(2)}&current=temperature_2m,weather_code,snowfall&timeformat=unixtime`;
+const settingsKey = place.key + "/v1/conditions";
 const presets = ["clear", "overcast", "rain", "snow", "live"];
 const title = (s) => s[0].toUpperCase() + s.slice(1);
 export function conditionsAt(current, now = Date.now()) {
@@ -31,6 +31,10 @@ export function cityConditions(view, { schedule, signal }) {
  <div class="air-toggle"><button type="button" aria-pressed="false">Live aircraft</button><span>Simulated</span></div>
  <small class="credits">Data from <a target="_blank" rel="noopener" href="https://open-meteo.com/">Open-Meteo</a> and <a target="_blank" rel="noopener" href="https://www.adsb.lol/">adsb.lol</a> · <a target="_blank" rel="noopener" href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a></small>`;
   panel.append(menu);
+  if (!place.flight) {
+    menu.querySelector(".air-toggle").hidden = true;
+    menu.querySelector(".credits").replaceChildren("Data from ", menu.querySelector(".credits a"));
+  }
   const el = (s) => menu.querySelector(s);
   const airButton = el(".air-toggle button"),
     reading = el(".reading"),
@@ -46,7 +50,7 @@ export function cityConditions(view, { schedule, signal }) {
   try {
     const value = JSON.parse(localStorage.getItem(settingsKey));
     if (presets.includes(value?.option)) option = value.option;
-    planes = value?.planes === true;
+    planes = place.flight && value?.planes === true;
   } catch {
     /* defaults */
   }
@@ -91,9 +95,9 @@ export function cityConditions(view, { schedule, signal }) {
         hour: "2-digit",
         minute: "2-digit",
         hourCycle: "h23",
-        timeZone: "America/Toronto",
+        timeZone: place.timeZone,
       });
-      apply(next, "Toronto · " + time + " local · updates every 15 min", current.temperature_2m);
+      apply(next, place.city + " · " + time + " local · updates every 15 min", current.temperature_2m);
     } catch {
       if (pending === req) apply(kind, "Feed unavailable. Using " + kind + " until the next update.");
     } finally {
@@ -114,7 +118,7 @@ export function cityConditions(view, { schedule, signal }) {
     option = name;
     for (const b of buttons) b.setAttribute("aria-pressed", String(b.dataset.sky === option));
     if (option === "live") {
-      apply(kind, "Checking Toronto weather…");
+      apply(kind, "Checking " + place.city + " weather…");
       if (started) sync();
     } else
       apply(
