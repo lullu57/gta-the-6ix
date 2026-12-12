@@ -98,7 +98,7 @@ async function pearson() {
   await phase(page, 0);
   await camera(page, "chase");
   const start = await pose(page);
-  assert.deepEqual(start.slice(11), [1, 2]);
+  assert.deepEqual(start.slice(11, 13), [1, 2]);
   assert.ok(start[0] < -3700 && start[2] > 21700);
   assert.match(await page.locator(".service").innerText(), /AC 402/);
   await shot(page, "pearson");
@@ -157,7 +157,7 @@ async function pearson() {
   console.log("A220 landed", await pose(page));
   await key.press("y");
   await phase(page, 0);
-  assert.deepEqual((await pose(page)).slice(11), [0, 0]);
+  assert.deepEqual((await pose(page)).slice(11, 13), [0, 0]);
   await page.close();
 }
 try {
@@ -178,7 +178,7 @@ try {
     await shot(page, "terminal-ytz");
     await key.press("t");
     await camera(page, "chase");
-    assert.deepEqual((await pose(page)).slice(11), [0, 0]);
+    assert.deepEqual((await pose(page)).slice(11, 13), [0, 0]);
     assert.match(await page.locator(".service").innerText(), /PD 2457/);
     await key.press("m");
     await page.locator(".atlas[aria-expanded=true]").waitFor();

@@ -10,6 +10,10 @@ export function setRoadWeather(kind) {
   input("road-weather", kind);
 }
 
+export function setController(frame) {
+  input("controller-input", frame);
+}
+
 export function startGrid(pose, hold = false) {
   const grid = pose ? [pose.x, pose.z, pose.heading].join(",") : "";
   input(hold ? "race-grid-held" : "race-grid", grid);

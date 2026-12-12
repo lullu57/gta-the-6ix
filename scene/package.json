@@ -6,6 +6,7 @@
     "build": "bun build vendor.js --target browser --minify --outfile ../deck/three.js"
   },
   "dependencies": {
+    "qrcode": "1.5.4",
     "three": "0.184.0"
   }
 }

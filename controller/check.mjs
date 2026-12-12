@@ -1,0 +1,211 @@
+// exercise the real controller page and local relay with a simulated mac and two thumbs.
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
+import { startPhoneRelay } from "../scene/phone-relay.mjs";
+
+const browser = await chromium.launch({ channel: "chromium" });
+const relay = startPhoneRelay({ hostPort: 0, phonePort: 0, address: "127.0.0.1" });
+const host = new WebSocket("ws://127.0.0.1:" + relay.port + "/host", {
+  headers: { Origin: "http://127.0.0.1:8765" },
+});
+const frames = [];
+const errors = [];
+let paired = false;
+
+async function eventually(test) {
+  for (let i = 0; i < 150; i++) {
+    if (test()) return;
+    await Bun.sleep(20);
+  }
+  assert.fail("timed out awaiting " + test + ", last input " + JSON.stringify(frames.at(-1)));
+}
+
+try {
+  const invite = await new Promise((resolve, reject) => {
+    host.onopen = () => host.send(JSON.stringify({ type: "invite" }));
+    host.onerror = reject;
+    host.onmessage = (event) => resolve(JSON.parse(event.data));
+  });
+  host.onmessage = (event) => {
+    const message = JSON.parse(event.data);
+    if (message.type === "connected") paired = true;
+    if (message.type === "input") frames.push(message.frame);
+    if (message.type === "disconnected") paired = false;
+  };
+  function send(mode, extra = {}) {
+    const state = {
+      mode,
+      flightEnabled: true,
+      railEnabled: true,
+      near: true,
+      location: "Bremner Boulevard",
+      speed: 92,
+      gear: "4",
+      RPM: 4800,
+      heading: 228,
+      aircraft: "Dash 8-400",
+      airport: "YTZ",
+      altitude: 1423,
+      pitch: 0.12,
+      bank: 0.4,
+      throttle: 0.8,
+      verticalSpeed: 11,
+      gearDown: true,
+      ...extra,
+    };
+    host.send(JSON.stringify({ type: "state", state }));
+  }
+
+  const page = await browser.newPage({
+    viewport: { width: 844, height: 390 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  page.setDefaultTimeout(4500);
+  page.on("pageerror", (error) => errors.push(error.message));
+  const dev = await page.context().newCDPSession(page);
+  const touch = (type, ...touchPoints) => dev.send("Input.dispatchTouchEvent", { type, touchPoints });
+  const center = async (selector, id = 1) => {
+    const box = await page.locator(selector).boundingBox();
+    assert(box, selector + " should be visible");
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2, id };
+  };
+  const shot = async (name) => {
+    if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, "phone-" + name + ".png") });
+  };
+  const action = async (selector, action) => {
+    frames.length = 0;
+    await page.tap(selector);
+    await eventually(() => frames.some((f) => f.action === action));
+  };
+  const mode = async (name) => page.locator('body[data-mode="' + name + '"]').waitFor();
+  await page.goto(invite.url);
+  await page.locator("#code").waitFor();
+  await shot("pair");
+  await page.fill("#code", invite.code === "000000" ? "111111" : "000000");
+  await page.tap("#pair-form button");
+  await page.locator("#code").waitFor();
+  assert(!paired);
+  await shot("wrong-code");
+  await page.fill("#code", invite.code);
+  await page.tap("#pair-form button");
+  await eventually(() => paired);
+  send("drive");
+  await mode("drive");
+  await shot("drive");
+  const gas = await center("#gas");
+  const wheel = await center("#wheel", 2);
+  await touch("touchStart", gas);
+  await touch("touchStart", gas, wheel);
+  await touch("touchMove", gas, { ...wheel, x: wheel.x + 62 });
+  await eventually(() => frames.filter((f) => f.y === 1 && f.x > 0.5 && f.x < 1).length >= 3);
+  await shot("steer");
+  await touch("touchCancel");
+  await eventually(() => frames.at(-1).x === 0 && frames.at(-1).y === 0);
+  await touch("touchStart", await center("#reverse"));
+  await eventually(() => frames.at(-1).y === -1);
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await eventually(() => frames.at(-1).y === 0);
+  await touch("touchEnd");
+
+  await page.tap("#options");
+  await page.evaluate(() => {
+    DeviceOrientationEvent.requestPermission = async () => "granted";
+  });
+  await page.tap("#tilt");
+  const tilt = (gamma) =>
+    page.evaluate(
+      (gamma) =>
+        window.dispatchEvent(
+          new DeviceOrientationEvent("deviceorientation", {
+            beta: gamma * Math.sin((screen.orientation.angle * Math.PI) / 180),
+            gamma: gamma * Math.cos((screen.orientation.angle * Math.PI) / 180),
+          }),
+        ),
+      gamma,
+    );
+  await tilt(0);
+  await tilt(20);
+  await eventually(() => frames.at(-1).x > 0.5);
+  await page.tap("#tilt-off");
+  await eventually(() => frames.at(-1).x === 0);
+
+  await action("#interact", "interact");
+  const map = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#22546e";
+    ctx.fillRect(0, 0, 300, 150);
+    ctx.fillStyle = "white";
+    ctx.fillText("Toronto", 140, 70);
+    return canvas.toDataURL("image/webp");
+  });
+  send("walk", { map });
+  await mode("walk");
+  await page.locator("#chart img").waitFor();
+  await shot("walk");
+  const move = await center("#stick");
+  const look = await center("#look", 2);
+  await touch("touchStart", move, look);
+  await touch("touchMove", { ...move, y: move.y - 50 }, { ...look, x: look.x - 48, y: look.y + 40 });
+  await eventually(() => frames.at(-1).y > 0.5 && frames.at(-1).lookX < -0.3 && frames.at(-1).lookY > 0.3);
+  await touch("touchEnd");
+  await page.tap("#chart");
+  await action('[data-action="map"]', "map");
+  send("walk", { menu: "Close chart" });
+  await page.locator("#mac-menu").waitFor();
+  await shot("menu");
+  for (const command of ["next", "prev", "select", "back"])
+    await action('[data-action="' + command + '"]', command);
+  send("walk");
+  await page.locator("#mac-menu").waitFor({ state: "hidden" });
+  await action('.street[data-action="plane"]', "plane");
+
+  send("fly");
+  await mode("fly");
+  assert.equal(await page.textContent("#gear"), "Gear down");
+  await shot("fly");
+  await action('[data-action="gear"]', "gear");
+  const yoke = await center("#stick");
+  const lever = await center(".track", 2);
+  await touch("touchStart", yoke, lever);
+  await touch("touchMove", { ...yoke, x: yoke.x - 48, y: yoke.y + 40 }, { ...lever, y: lever.y - 62 });
+  await eventually(() => frames.at(-1).pitch > 0.5 && frames.at(-1).x < -0.5 && frames.at(-1).throttle > 0.7);
+  await shot("yoke");
+  await touch("touchEnd");
+  await eventually(() => frames.at(-1).pitch === 0 && frames.at(-1).throttle === null);
+
+  for (const [width, height] of [
+    [320, 568],
+    [390, 716],
+    [667, 292],
+  ]) {
+    await page.setViewportSize({ width, height });
+    for (const name of ["drive", "fly", "walk"]) {
+      send(name);
+      await mode(name);
+      const overflow = await page.evaluate(() =>
+        Array.from(document.querySelectorAll("#panel button, .pad")).some((el) => {
+          const rect = el.getBoundingClientRect();
+          return rect.left < 0 || rect.top < 0 || rect.right > innerWidth || rect.bottom > innerHeight;
+        }),
+      );
+      assert(!overflow, name + " buttons should fit at " + width);
+      await shot(name + width);
+    }
+  }
+  await page.tap("#options");
+  await page.tap("#disconnect");
+  await eventually(() => !paired);
+  await page.locator("#pair").waitFor();
+  await shot("disconnected");
+  assert.deepEqual(errors, []);
+  console.log(
+    "Phone controller passed pairing, multitouch, tilt, menus, flight, viewport and disconnect checks.",
+  );
+} finally {
+  host.close();
+  relay.stop();
+  await browser.close();
+}

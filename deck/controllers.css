@@ -1,0 +1,245 @@
+.tools .connect-pad {
+  position: relative;
+}
+.tools .connect-pad svg {
+  width: 22px;
+  height: 22px;
+}
+.connect-pad[data-active]::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #7dffe2;
+  box-shadow: 0 0 0 2px #0e2135;
+}
+@media (max-width: 1430px), (pointer: coarse) {
+  .tools .connect-pad span {
+    display: none;
+  }
+  .road-view .tools .connect-pad {
+    width: 38px;
+    padding: 0 !important;
+  }
+}
+@media (max-width: 1110px) {
+  .tools .daylight span,
+  .tools .camera span {
+    display: none;
+  }
+  .tools .daylight,
+  .tools .camera {
+    width: 38px;
+    padding: 0 !important;
+  }
+}
+@media (max-width: 760px) {
+  .road-view .tools .connect-pad {
+    position: fixed;
+    top: 105px;
+    right: 10px;
+  }
+}
+@media (pointer: coarse) and (max-width: 760px) {
+  .road-view .tools .connect-pad {
+    display: none !important;
+  }
+}
+[data-testid="world"] button[data-pad-focus] {
+  outline: 2px solid #80ffdf;
+  outline-offset: -3px;
+  background: #153b48 !important;
+}
+.road-view[data-controls] :is(.flight-help, .road-help) {
+  display: none;
+}
+.gear-state {
+  position: absolute;
+  bottom: 114px;
+  right: 24px;
+  color: #d6ecec;
+  font-size: 12px;
+  padding: 5px 12px;
+  border-radius: 18px;
+  background: var(--glass);
+  box-shadow: var(--rim);
+}
+@media (max-width: 800px), (max-height: 520px), (pointer: coarse) {
+  .gear-state {
+    display: none;
+  }
+}
+@media (min-width: 1271px) and (max-width: 1360px) {
+  .road-view:has(.timing:not([hidden])) .timing,
+  .flight-bearing {
+    top: 74px;
+  }
+}
+[data-clean] > :is(button, [data-testid="dashboard"]),
+[data-clean] .road-view > :is(.tools, .road-help, .tach, .notice, .flight-deck, .transit, .time-panel),
+[data-clean] .road-view .atlas[aria-expanded="false"],
+[data-clean] .road-view :is(.events, .guide, .timing, .at-grid, .standings) {
+  visibility: hidden !important;
+}
+
+.controller-panel {
+  box-sizing: border-box;
+  margin: auto;
+  width: min(525px, calc(100vw - 28px));
+  max-height: calc(100dvh - 32px);
+  padding: 24px;
+  border: 1px solid #ffffff26;
+  border-radius: 24px;
+  background: linear-gradient(153deg, #152c40, #0a1725 76%);
+  color: #f8fbff;
+  box-shadow: 0 20px 90px #030c1899;
+  font:
+    14px/1.46 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  overscroll-behavior: contain;
+  overflow-y: auto;
+  user-select: text;
+}
+.controller-panel::backdrop {
+  background: #020b195e;
+  backdrop-filter: blur(6px);
+}
+.controller-panel [hidden] {
+  display: none !important;
+}
+.controller-panel header,
+.controller-panel nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.controller-panel h2 {
+  margin: 0;
+  font-size: 24px;
+  letter-spacing: -0.8px;
+}
+.controller-panel h3 {
+  margin: 0;
+  font-size: 17px;
+}
+.controller-panel button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  cursor: pointer;
+  background: #ffffff10;
+  color: inherit;
+  font: inherit;
+  border: 0;
+  border-radius: 10px;
+}
+.controller-panel button:hover {
+  background: #ffffff24;
+}
+.controller-panel button:focus-visible {
+  outline: 2px solid #80ffdf;
+}
+.controller-panel .close-panel {
+  font: 24px/1 system-ui;
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  padding: 0 0 4px;
+}
+.controller-panel nav {
+  margin: 20px 0 16px;
+  border-radius: 13px;
+  background: #030e1c80;
+  border: 1px solid #ffffff18;
+  padding: 4px;
+}
+.controller-panel nav button {
+  flex: 1;
+  font-weight: 600;
+  height: 38px;
+  color: #c1d2e2;
+  background: transparent;
+}
+.controller-panel nav button[aria-pressed="true"],
+.controller-panel .pair-retry {
+  color: #092331;
+  background: #80ffdf;
+}
+.controller-panel .pair-retry {
+  padding: 10px 16px;
+  font-weight: 650;
+}
+.pair-status,
+.pad-status {
+  color: #b8ccdc;
+  margin: 0 0 14px;
+  font-size: 13px;
+}
+.pair-info {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+.pair-info img {
+  display: block;
+  background: white;
+  border-radius: 14px;
+}
+.pair-info p {
+  margin: 6px 0 12px;
+  color: #ccdae8;
+}
+.pair-info b {
+  color: white;
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.pair-code {
+  display: block;
+  font: 650 25px/1 system-ui;
+  letter-spacing: 3px;
+}
+.controller-panel footer {
+  margin-top: 20px;
+  color: #a9bdcf;
+  font-size: 12px;
+  border-top: 1px solid #ffffff18;
+  padding-top: 14px;
+}
+.pad-guide table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+.pad-guide th {
+  color: #80ffdf;
+}
+.pad-guide td,
+.pad-guide th {
+  padding: 5px 5px 5px 0;
+  border-bottom: 1px solid #ffffff12;
+}
+.pad-guide td:first-child {
+  color: #bed0e0;
+  font-weight: 600;
+}
+@media (max-width: 490px) {
+  .controller-panel {
+    padding: 18px;
+  }
+  .pair-info {
+    flex-direction: column;
+    text-align: center;
+    gap: 12px;
+  }
+  .pair-status {
+    text-align: center;
+  }
+}

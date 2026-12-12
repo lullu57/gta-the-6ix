@@ -53,6 +53,16 @@ You start on Seventh Avenue facing Times Square. Hold **W** to drive through the
 
 On a touchscreen, drag the drive stick up or down for speed and sideways for steering. The Brake button applies the handbrake. After getting out, the stick controls walking. The speaker button toggles synthesized engine, tyre and impact sounds, which begin on the first driving input.
 
+### Gamepad and phone
+
+Pair a standard gamepad with your Mac, focus the game and press a button. The controller icon lights up. Open **Controllers** or press **K** for the button guide. The left stick steers, walks or banks. Pull back to climb. The right stick looks around. RT and LT (R2 and L2) operate the pedals or change engine power. Press B (Circle) to fly, Y (Triangle) to return to the street, and RB (R1) to cycle cameras. In menus the D-pad moves, A selects and B goes back.
+
+To play from your phone, start Toronto with **Play Toronto Drive.command** or `./play`. On the Mac, press **K** and choose **Connect phone**. Join the same trusted Wi-Fi network and scan the code with your phone camera, or type the displayed address and six digits into your phone. The invitation expires in two minutes. Leave the game focused on the Mac. Rotate the phone sideways for two-thumb controls. Drag the centre gauge to look around, or tap **Map** to replace it with live navigation. The sliders button opens airport selection, events and other controls. Press **H** or click the right stick to hide or restore the Mac HUD. Escape also restores it.
+
+The launcher runs the pairing service separately from the game. During development, run `bun install --cwd scene --frozen-lockfile` once, then `bun scene/phone-relay.mjs` alongside the web game on port 8765. The Mac endpoint stays on loopback port 8768. The phone page opens on one private network interface on port 8767 only during pairing and play. Closing an unused invite, disconnecting or closing the game ends that session. If the wrong adapter is selected, set `PHONE_IP` to the Mac's Wi-Fi IPv4 address before launch.
+
+Touch works over local HTTP. Use a trusted network because HTTP traffic is unencrypted. For tilt controls, use HTTPS with a certificate the phone trusts. Provide `PHONE_TLS_CERT` and `PHONE_TLS_KEY` file paths in the launch environment and set `PHONE_HOST` if the certificate uses a local DNS name. Hold the phone at a comfortable angle and enable tilt in the sliders menu. Allow motion access when asked. Touching the wheel or stick returns to manual control.
+
 ## Time and street life
 
 The default day starts at 15:00 and lasts 24 real minutes. Select a preset or drag the slider to hold the time. Cycle resumes from the selected hour. Toronto follows the local wall clock, including daylight saving. Your browser remembers the mode and selected start time. All three modes use a repeating June 21 solar path for Toronto, based on [NOAA's solar equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF). Weather can change independently of the clock. The sun follows the same path in every season.
@@ -98,6 +108,7 @@ With power on, the Dash climbs toward 420 m and the A220 toward 610 m until you 
 | A / D or left / right | Steer on the ground or bank in the air. Release to level the wings. |
 | Up / down | Pitch up to climb or down to descend. |
 | L or Land | Start on final approach to the selected runway. Hold Space through touchdown until stopped. |
+| G or A (Cross) | Toggle landing gear above 15 m. The gear follows altitude automatically until overridden and returns to automatic below 15 m. |
 | Space | Set a gentle glide and approach speed in the air. Brake on the runway. |
 | X or Reset | Return to the start of the runway, including after a crash. |
 | C / Q / T | Cycle chase, cockpit and cinematic views, hold to look behind, or look toward the terminal while stopped, Pearson in the west or the CN Tower downtown. Drag to look around and press Escape to recenter. |
@@ -182,6 +193,9 @@ bun scene/check-world.mjs
 bun scene/check-transit.mjs
 bun scene/check-plane.mjs
 bun scene/check-handling.mjs
+bun controller/check.mjs
+# requires the toronto game and phone relay running through ./play
+bun scene/check-controllers.mjs
 bun scene/check-events.mjs
 bun scene/check-series.mjs
 bun scene/check-race.mjs quay

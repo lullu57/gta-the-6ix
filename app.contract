@@ -17,6 +17,7 @@ component TorontoDrive
   state grid = ""
   state holding = false
   state weather = "clear"
+  state controller = ""
   resource hud = exactSurface("world") as shape Hud
   resource viewport = exactViewport() as shape Viewport
   resource page = exactPage() as shape Page
@@ -34,14 +35,17 @@ component TorontoDrive
     holding = locked
   action setWeather(kind: string)
     weather = kind
+  action setController(frame: string)
+    controller = frame
   view
     main width="100%" height="100%" color="#ffffff"
       if page.platform == "web"
         input testId="road-weather" value=weather input=setWeather display="none"
+        input testId="controller-input" value=controller input=setController display="none"
         input testId="race-grid" value=grid input=startGrid(false) display="none"
         input testId="race-grid-held" value=grid input=startGrid(true) display="none"
         input testId="grid-hold" type="checkbox" checked=holding change=holdGrid display="none"
-      canvas surface=world(restart=again, grid=grid, holding=holding, weather=weather) testId="world" width="100%" height="100%" position="relative"
+      canvas surface=world(restart=again, grid=grid, holding=holding, weather=weather, controller=controller) testId="world" width="100%" height="100%" position="relative"
         text hud.pose testId="city-pose" aria-hidden=true font-size=0
         text hud.flight testId="flight" aria-hidden=true font-size=0
         text hud.broken testId="broken" aria-hidden=true font-size=0

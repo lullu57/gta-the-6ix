@@ -313,10 +313,13 @@ export function eventBoard(root, scene, state, profile, controls) {
   };
 }
 
-export function objective(run, field, along) {
+export function objective(run, field, along, controls) {
   const c = run.course;
   if (run.phase === "grid") return "Setting the grid";
-  if (run.phase === "ready") return "Hold W to launch";
+  if (run.phase === "ready") {
+    const gas = controls === "phone" ? "Gas" : controls === "pad" ? "RT / R2" : "W";
+    return "Hold " + gas + " to launch";
+  }
   const passed = run.passed + " / " + c.route.gates.length;
   if (field)
     return (

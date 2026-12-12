@@ -1,6 +1,7 @@
 use super::{
     airports::{self, BOUNDS, RUNWAYS},
     airspace,
+    controller::Controls,
 };
 use exact_game::*;
 
@@ -129,10 +130,11 @@ pub(super) struct Flight {
     vertical: f32,
     departure: bool,
     return_turn: f32,
+    manual_gear: Option<bool>,
 }
 
 // the ground simulation is frozen while flying, including the parked car and props.
-pub(super) fn tick(w: &mut World, input: &Input) -> bool {
+pub(super) fn tick(w: &mut World, input: &Input, controls: &Controls) -> bool {
     let active = w.resource::<Flight>().active;
     let toggle = input.pressed("plane");
     let bishop = input.pressed("bishop");
@@ -155,14 +157,32 @@ pub(super) fn tick(w: &mut World, input: &Input) -> bool {
     } else if input.pressed("approach") {
         *flight = Flight::final_approach(flight.jet, flight.runway);
     } else {
-        let drive = input.stick("yoke");
-        let pitch = u8::from(input.held("climb")) as f32 - u8::from(input.held("descend")) as f32;
-        if flight.phase == Phase::Crashed
-            || (flight.speed == 0. && flight.throttle == 0. && drive.y <= 0.)
+        if flight.phase == Phase::Crashed {
+            return true;
+        }
+        let drive = controls.axes(input.stick("yoke"));
+        if flight.speed == 0.
+            && flight.throttle == 0.
+            && drive.y <= 0.
+            && controls.throttle.unwrap_or_default() == 0.
         {
             return true;
         }
-        flight.step(drive, pitch, input.held("brake"), dt);
+        if let Some(power) = controls.throttle {
+            flight.throttle = power;
+        }
+        if input.pressed("gear") && flight.altitude >= 15. {
+            flight.manual_gear = Some(flight.gear() < 0.5);
+        }
+        let pitch = if input.held("climb") || input.held("descend") {
+            u8::from(input.held("climb")) as f32 - u8::from(input.held("descend")) as f32
+        } else {
+            controls.pitch
+        };
+        flight.step(drive, pitch, controls.brake || input.held("brake"), dt);
+        if flight.altitude < 15. {
+            flight.manual_gear = None;
+        }
     }
     let pose = flight.pose();
     w.publish("flight", pose);
@@ -171,7 +191,11 @@ pub(super) fn tick(w: &mut World, input: &Input) -> bool {
 
 impl Flight {
     fn profile(&self) -> &'static Profile {
-        if self.jet { &A220 } else { &DASH }
+        if self.jet {
+            &A220
+        } else {
+            &DASH
+        }
     }
 
     fn spawn(jet: bool, runway: u8) -> Self {
@@ -206,7 +230,7 @@ impl Flight {
             return String::new();
         }
         format!(
-            "{:.3},{:.3},{:.3},{:.5},{:.5},{:.5},{:.3},{:.4},{:.3},{},{},{},{}",
+            "{:.3},{:.3},{:.3},{:.5},{:.5},{:.5},{:.3},{:.4},{:.3},{},{},{},{},{:.3}",
             self.position.x,
             self.altitude,
             self.position.y,
@@ -220,7 +244,15 @@ impl Flight {
             u8::from(self.return_turn != 0.),
             u8::from(self.jet),
             self.runway,
+            self.gear(),
         )
+    }
+
+    fn gear(&self) -> f32 {
+        match self.manual_gear {
+            Some(down) => u8::from(down) as f32,
+            None => ((65. - self.altitude) / 24.).clamp(0., 1.),
+        }
     }
 
     fn forward(&self) -> Vec2 {

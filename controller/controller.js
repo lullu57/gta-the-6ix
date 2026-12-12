@@ -1,0 +1,339 @@
+import { connect } from "./link.js";
+
+const $ = (selector) => document.querySelector(selector);
+const clamp = (n, low = -1) => Math.max(low, Math.min(1, n));
+const neutral = () => ({
+  x: 0,
+  y: 0,
+  pitch: 0,
+  lookX: 0,
+  lookY: 0,
+  brake: false,
+  rear: false,
+  throttle: null,
+});
+const pointers = new Map();
+let state,
+  connected = false,
+  controls = neutral(),
+  timer,
+  noticeTimer,
+  tilt,
+  tiltTimer;
+const link = connect({ onStatus, onState });
+
+function send(action) {
+  if (connected) link.send({ ...controls, action });
+}
+
+function onStatus(status, message) {
+  const [title, hint] = {
+    pair: ["Connect to Mac", "Enter the six-digit code shown in the game."],
+    connecting: ["Connecting…", "Keep the game open on your Mac."],
+    connected: ["Connected", "Waiting for the game…"],
+    expired: ["Code expired", "Open Connect Phone on your Mac to get a new code."],
+    disconnected: ["Disconnected", "Scan a fresh QR code or enter the new code from your Mac."],
+  }[status];
+  stopInput();
+  connected = status === "connected";
+  state = null;
+  for (const img of document.images) {
+    img.removeAttribute("src");
+    img.hidden = true;
+  }
+  $("dialog[open]")?.close();
+  $("#pair").hidden = false;
+  $("#panel").hidden = true;
+  $("#manual").hidden = status === "connecting" || connected;
+  $("#pair-title").textContent = title;
+  $("#pair-hint").textContent = message || hint;
+  $("#code").value = "";
+}
+
+$("#pair-form").onsubmit = (event) => {
+  event.preventDefault();
+  link.pair($("#code").value);
+};
+$("#disconnect").onclick = () => {
+  stopInput();
+  link.disconnect();
+};
+
+function notice(message) {
+  clearTimeout(noticeTimer);
+  $("#notice").textContent = message;
+  $("#notice").hidden = false;
+  noticeTimer = setTimeout(() => ($("#notice").hidden = true), 2600);
+}
+
+function showMap(show) {
+  $("#chart").hidden = !show;
+  $("#instruments").hidden = show;
+  $("#toggle-map").setAttribute("aria-pressed", String(show));
+}
+
+function openDialog(dialog) {
+  stopInput();
+  $("dialog[open]")?.close();
+  dialog.showModal();
+}
+
+$("#options").onclick = () => openDialog($("#settings"));
+$("#toggle-map").onclick = () => {
+  if (state.mode === "walk") openDialog($("#map-view"));
+  else showMap($("#chart").hidden);
+};
+$("#chart").onclick = () => openDialog($("#map-view"));
+for (const button of document.querySelectorAll("[data-close]"))
+  button.onclick = () => button.closest("dialog").close();
+$("#mac-menu").oncancel = (event) => {
+  event.preventDefault();
+  send("back");
+};
+for (const button of document.querySelectorAll("[data-action]")) {
+  button.onclick = () => {
+    const action = button.dataset.action;
+    const dialog = button.closest("dialog");
+    if (dialog && dialog !== $("#mac-menu")) dialog.close();
+    if (action === "interact" && !state.near)
+      return notice(state.mode === "drive" ? "Slow to 5 km/h first" : "Walk closer to your car");
+    if (action === "gear" && state.grounded && state.gearDown) return notice("Climb to 15 m to retract");
+    if (action === "tower" && state.mode === "fly" && state.speed > 0)
+      return notice("Stop first for terminal view");
+    if (["plane", "bishop", "pearson", "approach", "reset", "interact"].includes(action)) stopInput();
+    send(action);
+  };
+}
+
+function setText(selector, value) {
+  const el = $(selector);
+  if (el.textContent !== String(value)) el.textContent = value;
+}
+
+function power(fraction) {
+  const percent = Math.round(fraction * 100);
+  $("#lever").style.setProperty("--power", percent + "%");
+  $("#lever").setAttribute("aria-valuenow", percent);
+  setText("#power", percent + "%");
+}
+
+function onState(next) {
+  if (!connected) return;
+  const { mode, menu } = next;
+  if (state?.mode !== mode) {
+    stopInput();
+    $("#pair").hidden = true;
+    $("#panel").hidden = false;
+    document.body.dataset.mode = mode;
+    document.body.dataset.flight = next.flightEnabled;
+    document.body.dataset.rail = next.railEnabled;
+    setText("#interact span", mode === "walk" ? "Get in" : "Get out");
+    setText("#tilt", mode === "fly" ? "Tilt to fly" : "Tilt steering");
+    setText(
+      "#help",
+      {
+        drive: "Drag the wheel sideways to steer. Hold Brake to reverse. Hold Handbrake to slide.",
+        walk: "Use both sticks together to move and look. Stand beside the car to get in.",
+        fly: "Slide the throttle up for takeoff. Pull the stick down to climb. Hold Brake on final approach through touchdown.",
+      }[mode],
+    );
+    showMap(mode === "walk");
+  }
+  if (next.crashed && !state?.crashed) {
+    stopInput();
+    notice("Flight ended. Tap Reset to fly again.");
+  }
+  if (menu && !state?.menu) openDialog($("#mac-menu"));
+  if (menu) setText("#selected", menu);
+  else if (state?.menu) $("#mac-menu").close();
+  state = next;
+  const speed = Math.round(state.speed);
+  const heading = String(Math.round(state.heading) % 360).padStart(3, "0") + "°";
+  setText(
+    "#mode",
+    mode === "fly" ? state.aircraft + " · " + state.airport : mode === "walk" ? "On foot" : "Driving",
+  );
+  setText("#place", state.crashed ? "Flight ended" : state.location || "Connected");
+  setText("#hud", state.hud ? "Hide Mac HUD" : "Show Mac HUD");
+  setText(
+    "#map-caption",
+    heading + " · " + speed + " km/h" + (mode === "fly" ? " · " + Math.round(state.altitude) + " m" : ""),
+  );
+  if (state.map) {
+    for (const img of document.images) {
+      img.src = state.map;
+      img.hidden = false;
+    }
+  }
+  if (mode === "drive") {
+    setText("#speed", speed);
+    setText("#drive-gear", state.gear === "R" ? "R" : "D" + state.gear);
+    setText("#rpm", Math.round(state.RPM / 10) * 10 + " RPM");
+    $("#rev").style.strokeDashoffset = 100 - 100 * clamp(state.RPM / 7400, 0);
+  } else if (mode === "fly") {
+    setText("#heading", heading);
+    setText("#climb", (state.verticalSpeed > 0.05 ? "+" : "") + state.verticalSpeed.toFixed(1) + " m/s");
+    setText("#altitude", Math.round(state.altitude));
+    setText("#airspeed", speed);
+    setText("#gear", state.gearDown ? "Gear down" : "Gear up");
+    $("#bank").style.transform = "rotate(" + -state.bank + "rad)";
+    $("#pitch").style.transform = "translateY(" + state.pitch * 50 + "%)";
+    if (controls.throttle == null) power(state.throttle);
+  }
+}
+
+// independent pointer capture lets either thumb change controls without interrupting the other.
+function hold(selector, update) {
+  const element = $(selector);
+  element.onpointerdown = (event) => {
+    if (event.button !== 0 || [...pointers.values()].some((p) => p.element === element)) return;
+    event.preventDefault();
+    element.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId, { element, start: event });
+    element.classList.add("active");
+    update(event, event);
+    repeat();
+    send();
+  };
+  element.onpointermove = (event) => {
+    const pointer = pointers.get(event.pointerId);
+    if (!pointer) return;
+    update(event, pointer.start);
+    send();
+  };
+  element.onpointerup =
+    element.onpointercancel =
+    element.onlostpointercapture =
+      (event) => {
+        if (!pointers.delete(event.pointerId)) return;
+        element.classList.remove("active");
+        update(null);
+        repeat();
+        send();
+      };
+}
+
+function repeat() {
+  if (pointers.size || tilt) timer ??= setInterval(send, 50);
+  else {
+    clearInterval(timer);
+    timer = null;
+  }
+}
+
+function drawStick(selector, x, y) {
+  const scale = 69 / Math.max(1, Math.hypot(x, y));
+  $(selector).style.transform = "translate(" + x * scale + "%," + y * scale + "%)";
+}
+
+function steer(x, y = 0) {
+  controls.x = x;
+  if (state?.mode === "walk") controls.y = y;
+  if (state?.mode === "fly") controls.pitch = -y;
+  $("#wheel svg").style.transform = "rotate(" + x * 117 + "deg)";
+  $("#wheel").setAttribute("aria-valuenow", Math.round(x * 100));
+  drawStick("#stick b", x, -y);
+}
+
+function stopInput() {
+  for (const { element } of pointers.values()) element.classList.remove("active");
+  pointers.clear();
+  controls = neutral();
+  $("#look b").style.transform = "";
+  disableTilt();
+}
+
+hold("#wheel", (event, start) => {
+  if (tilt) disableTilt();
+  steer(event ? clamp((event.clientX - start.clientX) / ($("#wheel").clientWidth * 0.36)) : 0);
+});
+
+function stick(selector, move) {
+  hold(selector, (event, start) => {
+    if (!event) return move(0, 0);
+    const radius = Math.min(68, $(selector).clientWidth * 0.29);
+    move(clamp((event.clientX - start.clientX) / radius), clamp((event.clientY - start.clientY) / radius));
+  });
+}
+stick("#stick", (x, y) => {
+  if (tilt) disableTilt();
+  steer(x, -y);
+});
+for (const id of ["#instruments", "#look"]) {
+  stick(id, (x, y) => {
+    controls.lookX = x;
+    controls.lookY = y;
+    drawStick("#look b", x, y);
+  });
+}
+for (const id of ["#gas", "#reverse"]) {
+  hold(id, () => {
+    controls.y = $("#reverse").classList.contains("active") ? -1 : +$("#gas").classList.contains("active");
+  });
+}
+hold("#rear-view", (event) => (controls.rear = !!event));
+hold("#handbrake", (event) => (controls.brake = !!event));
+hold("#landing-brake", (event) => (controls.brake = !!event));
+hold("#lever", (event) => {
+  if (!event) {
+    controls.throttle = null;
+    return;
+  }
+  const rect = $(".track").getBoundingClientRect();
+  controls.throttle = clamp((rect.bottom - event.clientY) / rect.height, 0);
+  power(controls.throttle);
+});
+
+function disableTilt() {
+  tilt = null;
+  clearTimeout(tiltTimer);
+  window.removeEventListener("deviceorientation", orientation);
+  $("#notice").hidden = true;
+  $("#tilt-off").hidden = true;
+  steer(0);
+  repeat();
+  send();
+}
+$("#tilt-off").onclick = disableTilt;
+$("#tilt").onclick = async () => {
+  $("#settings").close();
+  if (!window.isSecureContext || !window.DeviceOrientationEvent)
+    return notice("Tilt needs HTTPS and motion sensors. Use touch here.");
+  const mode = state.mode;
+  try {
+    const permission = await DeviceOrientationEvent.requestPermission?.();
+    if (permission && permission !== "granted") return notice("Motion access denied. Use touch here.");
+  } catch {
+    return notice("Motion access unavailable. Use touch here.");
+  }
+  if (!connected || document.hidden || $("dialog[open]") || pointers.size || mode !== state?.mode) return;
+  tilt = {};
+  window.addEventListener("deviceorientation", orientation);
+  tiltTimer = setTimeout(() => {
+    disableTilt();
+    notice("No motion readings. Use touch here.");
+  }, 3000);
+};
+
+// project gravity onto screen axes so calibration works in either landscape orientation.
+function orientation(event) {
+  if (!tilt || event.beta == null || event.gamma == null) return;
+  const rad = Math.PI / 180;
+  const angle = (screen.orientation?.angle ?? window.orientation ?? 0) * rad;
+  const across = Math.sin(event.gamma * rad) * Math.cos(event.beta * rad);
+  const along = Math.sin(event.beta * rad);
+  const x = across * Math.cos(angle) + along * Math.sin(angle);
+  const y = along * Math.cos(angle) - across * Math.sin(angle);
+  if (tilt.x == null) {
+    clearTimeout(tiltTimer);
+    tilt = { x, y };
+    $("#tilt-off").hidden = false;
+    notice("Tilt calibrated. Touch the wheel or stick to stop.");
+    repeat();
+  }
+  const axis = (delta) => Math.sign(delta) * clamp((Math.abs(delta) - 0.04) / 0.37, 0);
+  steer(axis(x - tilt.x), -axis(y - tilt.y));
+  send();
+}
+for (const event of ["pagehide", "blur", "orientationchange"]) window.addEventListener(event, stopInput);
+document.addEventListener("visibilitychange", stopInput);

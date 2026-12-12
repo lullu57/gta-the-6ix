@@ -4,6 +4,7 @@ import { createLiveAir } from "./live-air.js";
 import { createWeather } from "./weather.js";
 import { cityConditions } from "./conditions.js";
 import { startGrid } from "./drive-controls.js";
+import { controllers } from "./controllers.js";
 import * as T from "./three.js";
 import { applyMaterials, textures } from "./surfaces.js";
 import { loadCars, parkCars } from "./parking.js";
@@ -90,7 +91,7 @@ function mount(world) {
 
   const clock = cityClock(view, { schedule, focus, signal });
   const conditions = cityConditions(view, { schedule, signal });
-  for (const file of ["conditions", "events"]) {
+  for (const file of ["conditions", "events", "controllers"]) {
     const css = document.createElement("link");
     css.rel = "stylesheet";
     css.href = new URL(file + ".css", import.meta.url).href;
@@ -442,7 +443,7 @@ function mount(world) {
       if (e.code === "KeyQ" && rig.rearView(true)) schedule();
       if (e.code === "KeyM") toggleMap();
       if (
-        ["KeyW", "KeyA", "KeyS", "KeyD", "KeyE", "KeyF", "KeyY", "KeyP", "KeyL", "KeyX", "Space"].includes(
+        ["KeyW", "KeyA", "KeyS", "KeyD", "KeyE", "KeyF", "KeyY", "KeyP", "KeyL", "KeyX", "KeyG", "Space"].includes(
           e.code,
         ) ||
         e.code.startsWith("Arrow")
@@ -617,6 +618,26 @@ function mount(world) {
     resize();
     readPose();
     ready = true;
+    controllers(world, view, {
+      signal,
+      focus,
+      read: () => ({ pose, flight }),
+      updateHints() {
+        if (flight) instruments(flight);
+      },
+      activate() {
+        clock.close();
+        sound.activate(flight || pose);
+      },
+      move(dx, dy) {
+        (transit.active ? transit : rig).drag(dx, dy);
+        schedule();
+      },
+      glance(held) {
+        rig.rearView(held);
+        schedule();
+      },
+    });
     conditions.start();
     readFlight();
     draw(performance.now());

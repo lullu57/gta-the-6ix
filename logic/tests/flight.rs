@@ -16,7 +16,7 @@ fn published(game: &Game, name: &str) -> String {
         .into()
 }
 
-fn flight(game: &Game) -> [f32; 13] {
+fn flight(game: &Game) -> [f32; 14] {
     let fields: Vec<f32> = published(game, "flight")
         .split(',')
         .map(|v| v.parse().unwrap())
@@ -42,7 +42,7 @@ fn plane_freezes_ground_and_returns_to_the_same_walker() {
     assert_eq!(pose.split(',').nth(6), Some("1"));
     tap(&mut g, "KeyF");
     let start = flight(&g);
-    assert_eq!(&start[11..], &[0., 0.]);
+    assert_eq!(&start[11..13], &[0., 0.]);
     assert_eq!(start[9], 0.);
     g.hold("KeyW", 1800.);
     assert_eq!(flight(&g)[9], 1.);
@@ -60,7 +60,7 @@ fn switch_airports_from_the_car_and_in_flight() {
     let car = published(&g, "pose");
     tap(&mut g, "KeyP");
     let jet = flight(&g);
-    assert_eq!(&jet[11..], &[1., 2.]);
+    assert_eq!(&jet[11..13], &[1., 2.]);
     assert!(
         (jet[0] + 3752.7).abs() < 1. && (jet[2] - 21902.).abs() < 1.,
         "{jet:?}"
@@ -70,7 +70,7 @@ fn switch_airports_from_the_car_and_in_flight() {
     assert_eq!(flight(&g), jet);
     tap(&mut g, "KeyY");
     let dash = flight(&g);
-    assert_eq!(&dash[11..], &[0., 0.]);
+    assert_eq!(&dash[11..13], &[0., 0.]);
     assert!(
         (dash[0] - 1452.6).abs() < 1. && (dash[2] - 900.4).abs() < 1.,
         "{dash:?}"
@@ -137,7 +137,7 @@ fn assisted_approach_lands_stops_and_can_depart_again_at_both_airports() {
         let end = flight(&g);
         assert_eq!(end[9], 4., "{end:?}");
         assert!(end[1] == 0. && end[6] == 0. && end[7] == 0. && end[8] == 0.);
-        assert_eq!(&end[11..], &start[11..]);
+        assert_eq!(&end[11..13], &start[11..13]);
         g.hold("KeyW", takeoff_time);
         assert_eq!(flight(&g)[9], 2., "{:?} after {end:?}", flight(&g));
     }
@@ -253,4 +253,35 @@ fn a_stalled_plane_drops_its_nose_and_recovers_under_power() {
         recovered[9] == 2. && recovered[6] > 48. && recovered[8].abs() < 0.5,
         "{recovered:?}"
     );
+}
+
+#[test]
+fn lever_retains_power_while_pitch_and_roll_change_and_gear_locks_near_ground() {
+    use exact_game::Args;
+
+    let mut sim = game();
+    tap(&mut sim, "KeyF");
+    tap(&mut sim, "KeyG");
+    assert_eq!(flight(&sim)[13], 1.);
+    let mut settings = Options {
+        controller: "0,0,0,0,0.97".into(),
+        ..Options::default()
+    };
+    sim.bind(&settings.values(), None).unwrap();
+    sim.run(24000.);
+    assert!(flight(&sim)[1] > 65.);
+    assert_eq!(flight(&sim)[13], 0.);
+    tap(&mut sim, "KeyG");
+    assert_eq!(flight(&sim)[13], 1.);
+    settings.controller = "0.5,0,-0.35,0,".into();
+    sim.bind(&settings.values(), None).unwrap();
+    sim.run(1200.);
+    let p = flight(&sim);
+    assert!(p[4] < 0. && p[5] > 0.2 && p[7] == 0.97, "{p:?}");
+    settings.controller.clear();
+    sim.bind(&settings.values(), None).unwrap();
+    tap(&mut sim, "KeyL");
+    sim.hold("Space", 41000.);
+    assert_eq!(flight(&sim)[9], 4.);
+    assert_eq!(flight(&sim)[13], 1.);
 }

@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c121a">
+  <title>Toronto Drive · Controller</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="controller.css">
+  <script type="module" src="controller.js"></script>
+</head>
+<body>
+  <svg aria-hidden="true" width="0" height="0" style="position:absolute">
+    <defs>
+      <symbol id="icon-map" viewBox="0 0 24 24"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2Zm6-2v16m6-14v16"/></symbol>
+      <symbol id="icon-camera" viewBox="0 0 24 24"><path d="m7 7 2-3h6l2 3h3q2 0 2 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 2-2Z"/><circle cx="12" cy="13" r="4"/></symbol>
+      <symbol id="icon-more" viewBox="0 0 24 24"><path d="M3 6h7m4 0h7M3 12h11m4 0h3M3 18h2m4 0h12"/><circle cx="12" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></symbol>
+      <symbol id="icon-car" viewBox="0 0 24 24"><path d="M3 11h18l1 3v5h-3v-2H5v2H2v-5Zm0 0 3-6h12l3 6M5 14h2m10 0h2"/></symbol>
+      <symbol id="icon-plane" viewBox="0 0 24 24"><path d="M10 9V5q0-3 2-3t2 3v4l8 5v2l-8-2v4l2 2v2l-4-1-4 1v-2l2-2v-4l-8 2v-2Z"/></symbol>
+      <symbol id="icon-door" viewBox="0 0 24 24"><path d="M12 4H4v16h8m-3-8h12m-5-5 5 5-5 5"/></symbol>
+      <symbol id="icon-brake" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M4 5a11 11 0 0 0 0 14M20 5a11 11 0 0 1 0 14M11 15V9h1.5a1.8 1.8 0 1 1 0 3.6H11"/></symbol>
+      <symbol id="icon-rear" viewBox="0 0 24 24"><path d="M12 3v3M6 6h12q2 0 2.5 2l1.5 6q.5 2-2 2L12 15l-8 1q-2.5 0-2-2l1.5-6Q4 6 6 6ZM10 12l3-3m1 3 2-2"/></symbol>
+      <symbol id="icon-gear" viewBox="0 0 24 24"><path d="M4 4h16M12 4v8m-4 2 8-8M8 4l4 4"/><circle cx="12" cy="17" r="5"/></symbol>
+      <symbol id="icon-land" viewBox="0 0 24 24"><path d="M2 21h20M2 9l19 8M2 9V5l3 5m6 2-2-9 3 1 4 11"/></symbol>
+      <symbol id="icon-reset" viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 0 5"/></symbol>
+      <symbol id="icon-tilt" viewBox="0 0 24 24"><path d="m2 10 16-7 4 11-16 7ZM8 15l1 2m6-6 1 2"/></symbol>
+      <symbol id="icon-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+      <symbol id="icon-walk" viewBox="0 0 24 24"><circle cx="14" cy="4" r="2"/><path d="m6 12 2-3 4-1 4 4 3 1m-7-5-2 6 4 2 2 6m-6-8-1 4-4 4"/></symbol>
+    </defs>
+  </svg>
+
+  <main id="pair">
+    <form id="pair-form">
+      <div class="wordmark"><svg><use href="#icon-car"/></svg> Toronto Drive</div>
+      <h1 id="pair-title">Connect to Mac</h1>
+      <p id="pair-hint" role="status">Opening the controller…</p>
+      <div id="manual" hidden>
+        <input type="text" id="code" inputmode="numeric" placeholder="000000" aria-label="Six-digit pairing code" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code">
+        <button class="primary">Connect</button>
+      </div>
+    </form>
+  </main>
+
+  <main id="panel" hidden>
+    <header>
+      <div class="status">
+        <strong><i></i><span id="mode"></span></strong>
+        <span id="place"></span>
+      </div>
+      <button id="tilt-off" class="active" hidden><svg><use href="#icon-tilt"/></svg>Tilt on</button>
+      <button id="toggle-map" aria-label="Map" aria-pressed="false"><svg><use href="#icon-map"/></svg><span>Map</span></button>
+      <button data-action="camera" class="vehicle" aria-label="Change camera"><svg><use href="#icon-camera"/></svg><span>Camera</span></button>
+      <button id="options" aria-label="More controls"><svg><use href="#icon-more"/></svg></button>
+    </header>
+
+    <section id="controls" aria-label="Controller">
+      <div class="left">
+        <div id="wheel" class="drive pad" role="slider" aria-label="Drag left or right to steer" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
+          <svg viewBox="0 0 240 240" aria-hidden="true">
+            <defs>
+              <linearGradient id="steel" x2="0" y2="1">
+                <stop stop-color="#71849a"/><stop offset=".25" stop-color="#495b70"/><stop offset="1" stop-color="#263346"/>
+              </linearGradient>
+              <linearGradient id="leather" x2="0" y2="1">
+                <stop stop-color="#394757"/><stop offset=".45" stop-color="#232f40"/><stop offset="1" stop-color="#16202d"/>
+              </linearGradient>
+            </defs>
+            <circle r="104" cx="120" cy="120" stroke="#071019" stroke-width="29"/>
+            <circle r="104" cx="120" cy="120" stroke="url(#steel)" stroke-width="25"/>
+            <circle r="104" cx="120" cy="120" stroke="url(#leather)" stroke-width="22"/>
+            <circle r="95" cx="120" cy="120" stroke="#94acbc" stroke-opacity=".45" stroke-dasharray="3 4"/>
+            <path fill="url(#steel)" stroke="#121d29" d="M24 100h192l-1 30-43 9q-20 4-25 23l-9 53h-36l-9-53q-5-19-25-23l-43-9Z"/>
+            <path fill="#192433" stroke="none" d="M112 160h16l-5 50h-6Z"/>
+            <path stroke="#182433" stroke-width="4" d="M40 112h29m-26 8h24m104-8h29m-27 8h24"/>
+            <circle r="46" cx="120" cy="120" fill="url(#leather)" stroke="#121d29" stroke-width="3"/>
+            <circle r="41" cx="120" cy="120" stroke="#5b6a7d"/>
+            <path fill="#deecf7" stroke="none" d="m120 98 18 40-18-11-18 11Z"/>
+            <path stroke="var(--accent)" stroke-width="9" stroke-linecap="butt" d="M120 4v24"/>
+          </svg>
+        </div>
+        <div id="stick" class="pad" aria-label="Movement stick">
+          <svg viewBox="0 0 200 200"><path d="M100 28v144M28 100h144" stroke-dasharray="2 5" opacity=".3"/>
+            <path d="m94 22 6-5 6 5m-12 156 6 5 6-5m-84-84-5 6 5 6m156-12 5 6-5 6"/>
+          </svg>
+          <b><svg class="fly"><use href="#icon-plane"/></svg><svg class="walk"><use href="#icon-walk"/></svg></b>
+        </div>
+        <label class="drive">Drag to steer</label>
+        <label class="walk">Move</label>
+        <label class="fly">Pull to climb</label>
+      </div>
+      <div class="center">
+        <div id="instruments" class="vehicle pad" aria-label="Drag to look around">
+          <div class="dial drive">
+            <svg viewBox="0 0 200 200" aria-hidden="true">
+              <path class="rail" d="M33 156a87 87 0 1 1 134 0"/>
+              <path id="rev" pathLength="100" d="M33 156a87 87 0 1 1 134 0"/>
+              <path d="M41 150a77 77 0 1 1 118 0" pathLength="100" stroke-dasharray=".35 2.15" stroke-width="4" opacity=".6"/>
+              <path d="M43 148a74 74 0 1 1 114 0" pathLength="100" stroke-dasharray=".35 12.15" stroke-width="9"/>
+            </svg>
+            <div class="speed"><b id="speed"></b><label>km/h</label></div>
+            <strong id="drive-gear"></strong>
+            <span id="rpm"></span>
+          </div>
+          <div class="attitude fly">
+            <div class="horizon"><div id="bank"><div id="pitch"><i></i><i></i></div></div></div>
+            <svg viewBox="0 0 200 200" aria-hidden="true">
+              <path d="M17 100a83 83 0 0 1 166 0" pathLength="100" stroke-dasharray=".4 5.15" stroke-width="7"/>
+              <path d="M19 100h37l9 8m116-8h-37l-9 8m-56 0 21-8 21 8" stroke="#ffd078" stroke-width="4"/>
+            </svg>
+            <strong id="heading"></strong>
+            <span id="climb"></span>
+          </div>
+          <div class="fly flight-stats">
+            <span><b id="airspeed"></b> km/h</span>
+            <span><b id="altitude"></b> m</span>
+          </div>
+          <label class="look-label">Drag to look</label>
+        </div>
+        <button id="chart" hidden aria-label="Enlarge moving map">
+          <img alt="Live map" draggable="false" hidden>
+          <span class="waiting-map">Loading map…</span>
+          <span id="map-caption"></span>
+        </button>
+      </div>
+      <div class="right">
+        <div class="drive pedals">
+          <button id="reverse" class="pedal"><i></i> Brake <small>Hold for R</small></button>
+          <button id="gas" class="pedal"><i></i> Gas</button>
+        </div>
+        <div class="fly power">
+          <div id="lever" role="slider" aria-label="Throttle" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="track"><i></i><b></b></div>
+            <label>Throttle <strong id="power"></strong></label>
+          </div>
+          <button id="landing-brake" class="pedal"><i></i> Brake</button>
+        </div>
+        <div class="walk pad" id="look" aria-label="Drag to look around">
+          <b><svg><use href="#icon-camera"/></svg></b>
+        </div>
+        <label class="walk">Look</label>
+      </div>
+    </section>
+
+    <footer>
+      <button id="handbrake" class="drive"><svg><use href="#icon-brake"/></svg>Handbrake</button>
+      <button id="rear-view" class="drive"><svg><use href="#icon-rear"/></svg>Rear view</button>
+      <button id="interact" class="street" data-action="interact"><svg><use href="#icon-door"/></svg><span>Get out</span></button>
+      <button class="walk" data-action="events"><svg><use href="#icon-map"/></svg>Events</button>
+      <button data-action="gear" class="fly"><svg><use href="#icon-gear"/></svg><span id="gear"></span></button>
+      <button data-action="approach" class="fly"><svg><use href="#icon-land"/></svg>Approach</button>
+      <button data-action="reset" class="fly"><svg><use href="#icon-reset"/></svg>Reset</button>
+      <button data-action="plane" class="plane-switch street"><svg><use href="#icon-plane"/></svg>Fly</button>
+      <button data-action="plane" class="plane-switch fly"><svg><use href="#icon-car"/></svg>Street</button>
+    </footer>
+    <output id="notice" hidden></output>
+  </main>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <header><h2 id="settings-title">More controls</h2><button aria-label="Close" data-close><svg><use href="#icon-close"/></svg></button></header>
+    <section>
+      <button data-action="bishop">Billy Bishop · YTZ</button>
+      <button data-action="pearson">Pearson · YYZ</button>
+      <button id="tilt" class="vehicle">Tilt steering</button>
+      <button data-action="tower"><span class="street">Tower view</span><span class="fly">Terminal view</span></button>
+      <button data-action="events" class="street">City events</button>
+      <button data-action="transit" class="street">Transit</button>
+      <button data-action="hud" id="hud">Hide Mac HUD</button>
+      <button data-action="reset" class="street">Restart</button>
+      <button id="disconnect">Disconnect</button>
+    </section>
+    <p id="help"></p>
+  </dialog>
+
+  <dialog id="mac-menu" aria-labelledby="selected">
+    <small>On your Mac</small>
+    <h2 id="selected"></h2>
+    <section>
+      <button data-action="prev">Previous</button>
+      <button data-action="next">Next</button>
+      <button data-action="back">Back</button>
+      <button data-action="select" class="primary">Select</button>
+    </section>
+    <img alt="Live map" draggable="false" hidden>
+  </dialog>
+
+  <dialog id="map-view" aria-labelledby="map-title">
+    <header><h2 id="map-title">Live map</h2><button data-action="map">Toggle Mac map</button>
+      <button aria-label="Close" data-close><svg><use href="#icon-close"/></svg></button>
+    </header>
+    <img alt="Live map" draggable="false" hidden>
+    <span class="waiting-map">Loading map…</span>
+  </dialog>
+</body>
+</html>

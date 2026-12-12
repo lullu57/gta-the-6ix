@@ -6,8 +6,8 @@ const bearing = (angle) => String(heading(angle) || 360).padStart(3, "0") + "°"
 export function flightPose(raw) {
   if (!raw) return null;
   const fields = raw.split(",").map(Number);
-  if (fields.length !== 13 || !fields.every(Number.isFinite)) return null;
-  const [x, y, z, heading, pitch, bank, speed, throttle, verticalSpeed, state, turnback, type, runway] =
+  if (fields.length !== 14 || !fields.every(Number.isFinite)) return null;
+  const [x, y, z, heading, pitch, bank, speed, throttle, verticalSpeed, state, turnback, type, runway, gear] =
     fields;
   return {
     x,
@@ -23,6 +23,7 @@ export function flightPose(raw) {
     turnback,
     jet: type === 1,
     runway,
+    gear,
   };
 }
 
@@ -32,6 +33,7 @@ export function createInstruments(view) {
   box.innerHTML = `
     <div class="service" title="Simulated airline service"><div><strong></strong><span></span></div><small></small></div>
     <div class="flight-bearing"><span class="compass"></span><strong></strong></div>
+    <span class="gear-state"></span>
     <div class="flight-data">
       <div><span>Airspeed</span><strong class="airspeed"></strong> km/h</div>
       <div><span>Altitude</span><strong class="altitude"></strong> m</div>
@@ -59,10 +61,15 @@ export function createInstruments(view) {
     set(hint, detail);
   }
   const service = find(".service");
+  const wheels = find(".gear-state");
   let strips,
     arriving = false,
     previous;
   function render(p) {
+    const pad = view.dataset.controls === "pad";
+    const phone = view.dataset.controls === "phone";
+    const powerHint = phone ? "Slide throttle up" : pad ? "Hold RT / R2" : null;
+    set(wheels, p.gear >= 0.5 ? "Gear down" : "Gear up");
     const strip = strips[p.runway];
     const { along, cross, aligned } = positionOnStrip(p, strip);
     const inbound = aligned && Math.abs(cross) < 90;
@@ -91,20 +98,24 @@ export function createInstruments(view) {
     if (p.state === 5)
       return notice(
         "Flight ended",
-        touch.matches ? "Tap Reset to fly again" : "Press X to return to the runway",
+        pad
+          ? "D-pad down to reset"
+          : phone || touch.matches
+            ? "Tap Reset to fly again"
+            : "Press X to return to the runway",
       );
     if (p.state === 4 && p.throttle < 0.05)
       return notice("Touchdown", p.speed > 0 ? "Brake to a stop" : "Ready to take off again");
     if (p.state === 3)
       return notice(
         "Stall",
-        touch.matches ? "Push up on the stick to add power" : "Hold W to recover airspeed",
+        powerHint || (touch.matches ? "Push up on the stick to add power" : "Hold W to recover airspeed"),
       );
     if (p.turnback) return notice("Turning back", "Edge of flight area");
     if (p.state === 0)
       return notice(
         strip.airport + " · " + runway,
-        touch.matches ? "Push the stick up to take off" : "Hold W to take off",
+        (powerHint || (touch.matches ? "Push the stick up" : "Hold W")) + " to take off",
       );
     if (p.state === 1 || p.state === 4)
       return notice(
@@ -115,13 +126,23 @@ export function createInstruments(view) {
     if (approaching)
       return notice(
         "Final approach · " + runway,
-        touch.matches ? "Hold Brake through touchdown" : "Hold Space through touchdown",
+        pad
+          ? "Hold B / Circle through touchdown"
+          : phone || touch.matches
+            ? "Hold Brake through touchdown"
+            : "Hold Space through touchdown",
       );
     if (p.y >= 1599) return notice("Altitude limit", "1,600 m");
     if (p.y < 95 && !inbound && p.x < 510)
-      return notice("Low altitude", touch.matches ? "Climb to clear the skyline" : "Hold ↑ to climb");
+      return notice(
+        "Low altitude",
+        powerHint ? "Pull back to climb" : touch.matches ? "Climb to clear the skyline" : "Hold ↑ to climb",
+      );
     if (p.y > 20 && p.y < 95 && inbound && p.verticalSpeed > 0)
-      return notice("Climbing", touch.matches ? "Use the stick to bank" : "Use ↑ ↓ to adjust pitch");
+      return notice(
+        "Climbing",
+        touch.matches || powerHint ? "Use the stick to bank" : "Use ↑ ↓ to adjust pitch",
+      );
 
     notice("");
   }

@@ -407,7 +407,7 @@ export function createRaces(view, scene, car, district, controls) {
         el(".timing strong"),
         clock(course.limit ? (phase === "ready" ? course.limit * 60 : race.remaining) : race.elapsed),
       );
-      text(el(".timing small"), objective(race, field, along));
+      text(el(".timing small"), objective(race, field, along, view.dataset.controls));
     } else if (race) {
       timer.dataset.phase = race.phase;
       const passed = race.passed;

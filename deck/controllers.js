@@ -1,0 +1,278 @@
+import { createGamepad } from "./gamepad.js";
+import { controllerPanel } from "./controller-panel.js";
+import { setController } from "./drive-controls.js";
+import { place } from "./location.js";
+
+const keys = {
+  interact: "KeyE",
+  plane: "KeyF",
+  bishop: "KeyY",
+  pearson: "KeyP",
+  gear: "KeyG",
+  approach: "KeyL",
+  reset: "KeyX",
+  camera: "KeyC",
+  tower: "KeyT",
+  map: "KeyM",
+  events: "KeyR",
+  transit: "KeyB",
+};
+
+function snapshot(pose, flight, mode, world, view) {
+  const p = flight || pose;
+  return {
+    mode,
+    x: p.x,
+    z: p.z,
+    speed: Math.abs(p.speed) * 3.6,
+    gear: pose.gear < 0 ? "R" : String(pose.gear),
+    RPM: pose.rpm,
+    near: world.dataset.near === "true",
+    location: view.querySelector(".street").textContent,
+    heading: ((((p.heading * 180) / Math.PI + 90) % 360) + 360) % 360,
+    altitude: flight?.y || 0,
+    pitch: flight?.pitch || 0,
+    bank: flight?.bank || 0,
+    gearDown: flight?.gear >= 0.5,
+    grounded: !flight || flight.y < 15,
+    crashed: flight?.state === 5,
+    verticalSpeed: flight?.verticalSpeed || 0,
+    throttle: p.throttle,
+    aircraft: flight?.jet ? "A220-300" : "Dash 8-400",
+    airport: flight?.runway >= 2 ? "YYZ" : "YTZ",
+    flightEnabled: place.flight,
+    railEnabled: place.rail,
+    hud: !world.hasAttribute("data-clean"),
+  };
+}
+
+// use the same route, chart and event markers as the main display. encode
+// on a separate cadence so telemetry never waits for the image.
+function phoneChart(view) {
+  const source = view.querySelector(".atlas canvas");
+  const thumbnail = document.createElement("canvas");
+  const context = thumbnail.getContext("2d");
+  let last = -Infinity,
+    busy = false,
+    next;
+  return (now) => {
+    if (now - last >= 800 && !busy && source.width && source.height) {
+      last = now;
+      busy = true;
+      thumbnail.width = 360;
+      thumbnail.height = Math.min(360, Math.round((360 * source.height) / source.width));
+      context.drawImage(source, 0, 0, thumbnail.width, thumbnail.height);
+      thumbnail.toBlob(
+        (blob) => {
+          if (!blob || blob.size > 90000) {
+            busy = false;
+            return;
+          }
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            next = reader.result;
+            busy = false;
+          };
+          reader.readAsDataURL(blob);
+        },
+        "image/webp",
+        0.8,
+      );
+    }
+    const result = next;
+    next = undefined;
+    return result;
+  };
+}
+
+// let each menu keep its own actions and focus order. re-read its buttons
+// after a click because the event picker replaces the entire detail pane.
+function menuControls(view) {
+  let item;
+  function select(button) {
+    if (button === item) return;
+    item?.removeAttribute("data-pad-focus");
+    item = button;
+    if (!item) return;
+    item.setAttribute("data-pad-focus", "");
+    item.scrollIntoView({ block: "nearest" });
+  }
+  return (action) => {
+    const panel = view.querySelector(
+      ".replay:not([hidden]), .event-result:not([hidden]), .event-picker:not([hidden]), .series-panel:not([hidden]), .rail-view:not([hidden])",
+    );
+    const map = view.querySelector('.atlas[aria-expanded="true"]');
+    if (!panel && !map) {
+      select();
+      return null;
+    }
+    if (action === "back" || action === "map" || action === "events" || action === "transit") {
+      const back = panel?.querySelector(
+        ".all-events, .end-replay, .leave-event, .event-header button, .back-street",
+      );
+      (back && !back.closest("[hidden]") ? back : panel?.querySelector(".series-close") || map)?.click();
+      select();
+      return null;
+    }
+    if (!item?.isConnected || item.closest("[hidden]") || action) {
+      const items = panel
+        ? Array.from(panel.querySelectorAll("button:enabled")).filter(
+            (b) => !b.closest("[hidden]") && b.getClientRects().length,
+          )
+        : [map];
+      if (!items.includes(item))
+        select(
+          items.find((b) => b.matches(".open-series, .play-event, .route-event, [data-event]")) || items[0],
+        );
+      if (action === "next" || action === "prev") {
+        const direction = action === "next" ? 1 : -1;
+        select(items[(items.indexOf(item) + direction + items.length) % items.length]);
+      } else if (action === "select") {
+        item?.click();
+        select();
+      }
+    }
+    return item === map
+      ? "Close chart"
+      : item?.querySelector("strong")?.textContent || item?.ariaLabel || item?.textContent.trim() || "Menu";
+  };
+}
+
+export function controllers(world, view, { signal, focus, read, move, glance, activate, updateHints }) {
+  const pad = createGamepad();
+  const chart = phoneChart(view);
+  const menu = menuControls(view);
+  let phone,
+    lastInput,
+    lastSend = -Infinity,
+    lastDraw,
+    frameId;
+  let rear = false,
+    last = "",
+    padName = "",
+    menuLabel = null;
+  const panel = controllerPanel(view, {
+    signal,
+    focus,
+    onFrame(frame) {
+      if (!enabled()) return;
+      phone = frame;
+      lastInput = performance.now();
+      if (frame.action) act(frame.action);
+    },
+    release() {
+      phone = null;
+      lastSend = -Infinity;
+      clear();
+    },
+  });
+
+  function enabled() {
+    return !panel.open && !document.hidden && document.hasFocus();
+  }
+  function apply(value, glanceBack) {
+    if (value !== last) {
+      if (!last && value) activate();
+      last = value;
+      setController(value);
+    }
+    if (rear !== glanceBack) {
+      rear = glanceBack;
+      glance(rear);
+    }
+  }
+  function clear() {
+    phone = null;
+    apply("", false);
+    world.removeAttribute("data-clean");
+    view.querySelector("[data-pad-focus]")?.removeAttribute("data-pad-focus");
+  }
+  function act(action) {
+    if (action === "hud") {
+      world.toggleAttribute("data-clean");
+      return;
+    }
+    if (menuLabel) {
+      menu(action);
+      return;
+    }
+    if (action === "reset" && !read().flight) {
+      world.querySelector("[data-testid=restart]").click();
+      return;
+    }
+    const code = keys[action];
+    if (!code) return;
+    // route one-shot commands through the game's existing keyboard handlers.
+    const options = { code, key: code.slice(3).toLowerCase(), bubbles: true, cancelable: true };
+    world.dispatchEvent(new KeyboardEvent("keydown", options));
+    world.dispatchEvent(new KeyboardEvent("keyup", options));
+  }
+  function tick(now) {
+    if (signal.aborted) return;
+    frameId = requestAnimationFrame(tick);
+    const { pose, flight } = read();
+    if (!pose) return;
+    const mode = flight ? "fly" : pose.walking ? "walk" : "drive";
+    const active = enabled();
+    menuLabel = (padName || panel.connected) && active ? menu() : null;
+    const padFrame = pad.sample(menuLabel ? "menu" : mode, active);
+    if (padName !== (padFrame?.name || "")) {
+      padName = padFrame?.name || "";
+      panel.gamepad(padName);
+      if (!padName && !panel.connected) clear();
+    }
+    const device = panel.connected ? "phone" : padName ? "pad" : "";
+    if ((view.dataset.controls || "") !== device) {
+      if (device) view.dataset.controls = device;
+      else delete view.dataset.controls;
+      updateHints();
+    }
+    const dt = Math.min(0.05, Math.max(0, (now - lastDraw) / 1000)) || 0;
+    lastDraw = now;
+    if (now - lastInput > 350 || !active) phone = null;
+    if (padFrame?.action && active) act(padFrame.action);
+    if (active && !menuLabel && (padFrame || phone)) {
+      const x = phone?.x || padFrame?.x || 0;
+      const y = phone?.y || padFrame?.y || 0;
+      const pitch = flight ? phone?.pitch || padFrame?.pitch || 0 : 0;
+      const brake = !!(phone?.brake || padFrame?.brake);
+      const throttle = flight ? phone?.throttle : null;
+      const input =
+        x || y || pitch || brake || throttle != null
+          ? [x.toFixed(3), y.toFixed(3), pitch.toFixed(3), +brake, throttle?.toFixed(3)].join(",")
+          : "";
+      apply(input, !!(phone?.rear || padFrame?.rear));
+      const dx = phone?.lookX || padFrame?.lookX || 0;
+      const dy = phone?.lookY || padFrame?.lookY || 0;
+      if (dx || dy) move(dx * dt * 680, dy * dt * 480);
+    } else apply("", false);
+    if (panel.connected && now - lastSend >= 50) {
+      lastSend = now;
+      const state = snapshot(pose, flight, mode, world, view);
+      state.map = chart(now);
+      state.menu = menuLabel;
+      panel.send(state);
+    }
+  }
+
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.repeat || event.metaKey || event.altKey || event.ctrlKey) return;
+      if (event.code === "KeyK") panel.toggle();
+      else if (event.code === "KeyH" && !panel.open) act("hud");
+      else if (event.key === "Escape") world.removeAttribute("data-clean");
+    },
+    { signal },
+  );
+  function loseFocus() {
+    pad.sample("menu", false);
+    clear();
+  }
+  window.addEventListener("blur", loseFocus, { signal });
+  document.addEventListener("visibilitychange", loseFocus, { signal });
+  frameId = requestAnimationFrame(tick);
+  signal.addEventListener("abort", () => {
+    cancelAnimationFrame(frameId);
+  });
+}

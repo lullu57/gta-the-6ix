@@ -481,3 +481,34 @@ fn moving_parked_car_survives_save_and_restart_resets_the_curb() {
     restored.bind(&[Value::Bool(true)], None).unwrap();
     assert!(parked(&restored).is_empty());
 }
+
+#[test]
+fn controller_steering_and_gas_are_independent_and_release_without_a_restart() {
+    let mut sim = game();
+    let mut settings = Options {
+        controller: "0.35,0.8,0,0,".into(),
+        ..Options::default()
+    };
+    sim.bind(&settings.values(), None).unwrap();
+    sim.run(900.);
+    let moving = pose(&sim);
+    assert!(
+        moving[7] > 1. && moving[8] > 0.1 && moving[13] > 0.65,
+        "{moving:?}"
+    );
+    settings.controller.clear();
+    sim.bind(&settings.values(), None).unwrap();
+    assert_eq!(pose(&sim), moving);
+    sim.run(500.);
+    let coasting = pose(&sim);
+    assert!(
+        coasting[7] > 0. && coasting[8].abs() < 0.01 && coasting[13] < 0.1,
+        "{coasting:?}"
+    );
+    settings.controller = "NaN,0.8,0,0,".into();
+    sim.bind(&settings.values(), None).unwrap();
+    sim.run(100.);
+    assert_eq!(pose(&sim)[13], 0.);
+    sim.hold("KeyW", 500.);
+    assert!(pose(&sim)[13] > 0.8);
+}

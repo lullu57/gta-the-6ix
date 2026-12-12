@@ -7,15 +7,25 @@ fi
 export EXACT="$EXACT2"
 url=http://127.0.0.1:8765/
 site=target/web-dist
-if [[ ! -f "$site/deck/bremner.glb" || ! -f "$site/index.html" ]]; then
+if [[ ! -f "$site/deck/bremner.glb" || ! -f "$site/index.html" || ! -f "$site/deck/controllers.js" ]]; then
   bun exact.mjs web-build
 fi
 game_ready() {
   curl -fsS --max-time 2 "${url}app.plan" 2>/dev/null | cmp -s - "$site/app.plan"
 }
+phone_ready() {
+  [[ "$(curl -fsS --max-time 2 http://127.0.0.1:8768/health 2>/dev/null)" == toronto-drive-phone ]]
+}
+if ! phone_ready && [[ ! -d scene/node_modules/qrcode ]]; then
+  (cd scene && bun install --frozen-lockfile) || echo "Phone pairing needs the scene dependencies." >&2
+fi
 if game_ready; then
   echo "GTA: The 6ix is already running at $url"
   if [[ "${1:-}" != --no-open ]]; then open "$url"; fi
+  if ! phone_ready; then
+    echo "Keep this Terminal open for phone control."
+    exec bun scene/phone-relay.mjs
+  fi
   exit 0
 fi
 if [[ "${1:-}" != --no-open ]]; then
@@ -30,5 +40,10 @@ echo "Keep this Terminal open while you play. Press Control-C to stop the server
 unset EXACT_APP_DIR EXACT_WEB_DIST
 bun scene/air-feed.mjs &
 relay=$!
-trap 'kill "$relay" 2>/dev/null || true' EXIT
+phone=""
+if ! phone_ready; then
+  bun scene/phone-relay.mjs &
+  phone=$!
+fi
+trap 'kill "$relay" ${phone:+"$phone"} 2>/dev/null || true' EXIT
 bun "$EXACT2/host/web/serve.mjs" "$PWD/$site" --port 8765 --loopback

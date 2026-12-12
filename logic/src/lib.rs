@@ -1,6 +1,7 @@
 use exact_game::*;
 mod airports;
 mod airspace;
+mod controller;
 mod district;
 mod flight;
 mod location;
@@ -18,6 +19,8 @@ pub struct Options {
     pub holding: bool,
     #[live]
     pub weather: String,
+    #[live]
+    pub controller: String,
 }
 
 fn publish_position(w: &mut World, ticks: u64) {
@@ -134,12 +137,10 @@ impl Game for TorontoDrive {
 
     fn actions() -> Actions {
         Actions::new()
-            .stick("drive", Stick::wasd().or_arrows().or_pad(Pad::Left))
+            .stick("drive", controller::stick(Stick::wasd().or_arrows()))
             .stick(
                 "yoke",
-                Stick::wasd()
-                    .or_keys("KeyW", "KeyS", "ArrowLeft", "ArrowRight")
-                    .or_pad(Pad::Left),
+                controller::stick(Stick::wasd().or_keys("KeyW", "KeyS", "ArrowLeft", "ArrowRight")),
             )
             .button("brake", &["Space"])
             .button("interact", &["KeyE"])
@@ -148,6 +149,7 @@ impl Game for TorontoDrive {
             .button("pearson", &["KeyP"])
             .button("relaunch", &["KeyX"])
             .button("approach", &["KeyL"])
+            .button("gear", &["KeyG"])
             .button("climb", &["ArrowUp"])
             .button("descend", &["ArrowDown"])
     }
@@ -180,7 +182,8 @@ impl Game for TorontoDrive {
             }
             return;
         }
-        if location::FLIGHT && flight::tick(w, input) {
+        let controls = controller::Controls::read(&options.controller);
+        if location::FLIGHT && flight::tick(w, input, &controls) {
             return;
         }
         let dt = w.dt();
@@ -188,8 +191,8 @@ impl Game for TorontoDrive {
             let mut driver = w.resource_mut::<Driver>();
             driver.set_weather(&options.weather);
             driver.step(
-                input.stick("drive"),
-                input.held("brake"),
+                controls.axes(input.stick("drive")),
+                controls.brake || input.held("brake"),
                 input.pressed("interact"),
                 dt,
             )
