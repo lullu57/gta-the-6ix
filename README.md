@@ -6,7 +6,7 @@ Start beside Rogers Centre on Bremner Boulevard. Follow the teal route along Bre
 
 For a first flight, press **F** or click **Fly**. Hold **W** until the plane lifts off, then release it. Stay on the initial heading to cross the harbour and pass the CN Tower. Press **T** as you approach for a view looking back at the plane and the tower.
 
-The playable web district spans 4.53 km², from the waterfront to north of Dundas. It contains 1,538 building footprints and 116 named streets covering 61.5 km when both sides of a divided road are counted separately. The roads and footprints come from local map extracts. The skyline, glass atrium, storefronts, props and road widths are artistic reconstructions. Four Queen Street blocks marked for construction use their open alignment in the game. The Gardiner is overhead scenery. Driving and walking are at street level. There is no ambient traffic, access to building interiors or multiplayer.
+The playable web district covers 19.25 km² of central Toronto, from the waterfront north to Bloor and beyond. Press **M** and choose a gold landmark label for directions to Kensington, U of T, Queen’s Park, the ROM, St. Lawrence Market or the Distillery District. The map contains 11,811 mapped building shapes, 174 parks and 415 street names across 240.8 km of roads, counting each side of a divided road separately. The roads and footprints come from local map extracts. The skyline, glass atrium, storefronts, props and road widths are artistic reconstructions. Four Queen Street blocks marked for construction use their open alignment in the game. The Gardiner is overhead scenery. Driving and walking are at street level. This build runs the single-player game. The multiplayer prototype runs separately. There is no ambient vehicle traffic or access to building interiors.
 
 ## Play locally
 
@@ -39,15 +39,24 @@ Open [the local game](http://127.0.0.1:8765/). All city geometry, textures, ligh
 | Hold Q | Look behind the car in a driving camera. Release to return. |
 | T | Look at the CN Tower or return to your driving camera. |
 | Drag | Look horizontally and vertically. Escape or double-click to recenter. |
-| M or tap the minimap | Open the north-up map. Select a road to route to it. M, Escape or Close dismisses the map. |
+| N or the clock | N jumps to the next of dawn, day, sunset and night. The clock lets you set any minute, cycle through a day or follow Toronto time. |
+| M or tap the minimap | Open the north-up map. Select a road or gold landmark label to route to it. M, Escape or Close dismisses the map. |
 | R or Races | Choose a time trial, Street scramble, free drive or directions to Eaton Centre. |
 | Restart | Reset the car, parked vehicles and street furniture, then return to Bremner in chase view. |
 
 On a touchscreen, drag the drive stick up or down for speed and sideways for steering. The Brake button applies the handbrake. After getting out, the stick controls walking. The speaker button toggles synthesized engine, tyre and impact sounds, which begin on the first driving input.
 
+## Time and street life
+
+The default day starts at 15:00 and lasts 24 real minutes. Select a preset or drag the slider to hold the time. Cycle resumes from the selected hour. Toronto follows the local wall clock, including daylight saving. Your browser remembers the mode and selected start time. All three modes use a repeating June 21 solar path for Toronto, based on [NOAA's solar equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF). Seasons and live weather are not simulated.
+
+As daylight fades, watch for the red CN Tower, lit windows, headlights, brake lights and pools of light under the streetlamps. Knocking down a lamp removes its light. Try looking back at the city during a flight at sunset.
+
+Pedestrians walk along 1,709 sidewalk routes and 3,185 crossing paths. They walk alone or in pairs, pause at curbs and react to nearby cars. Crowd density changes by time of day and location. The game uses historical pedestrian counts at 557 intersections, weighted by survey age and proximity. Walkers run locally near the player. Crossings use individual timing, independent of signal phases. People are visual characters without physical collisions.
+
 ## Flying
 
-Runway 36/18 is a fictional 760 m airstrip on Lake Ontario. It faces downtown and is separate from the real Billy Bishop airport. The plane lifts off at 83 km/h and climbs toward 320 m until you take over pitch or cut power. Keep the wings level on the runway. Once airborne, you can climb to 720 m. The plane banks back toward the centre as it approaches the edge of the 4.9 by 3.15 km flight area. The outlying skyline is scenery.
+Runway 36/18 is a fictional 760 m airstrip on Lake Ontario. It faces downtown and is separate from the real Billy Bishop airport. The plane lifts off at 83 km/h and climbs toward 320 m until you take over pitch or cut power. Keep the wings level on the runway. Once airborne, you can climb to 720 m. The plane banks back toward the centre as it approaches the edge of the 6.58 by 6 km flight area. The outlying skyline is scenery.
 
 | Flight control | What it does |
 | --- | --- |
@@ -81,7 +90,7 @@ In Street scramble, posts and cars score only once each. Drive fast enough to br
 
 ## How it works
 
-Exact runs the Rust simulation at 60 ticks per second. The driver in `logic/src/physics.rs` keeps position, velocity, heading and grip independent of the nearest street. Three overlapping discs approximate the vehicle body. All 24 parked cars can slide, rotate, hit solid obstacles and push one another. Hard impacts release 1,387 streetlights, 33 bollards and eight parking signs. Traffic signals, buildings and trees stay fixed. On foot you can return to the car where you left it.
+Exact runs the Rust simulation at 60 ticks per second. The driver in `logic/src/physics.rs` keeps position, velocity, heading and grip independent of the nearest street. Three overlapping discs approximate the vehicle body. All 24 parked cars can slide, rotate, hit solid obstacles and push one another. Hard impacts release 5,514 streetlights, 33 bollards and eight parking signs. Traffic signals, buildings and trees stay fixed. On foot you can return to the car where you left it.
 
 The web renderer uses the impact velocity to spin each broken object into the air, then settles it against the street and sidewalks. Debris can pass through walls or other vehicles, and downed props no longer block driving. A wheel can briefly intersect a curb because the car follows the surface height at its centre. The native fallback is the earlier simplified environment.
 
@@ -91,10 +100,11 @@ The simulation publishes speed and pose through `app.contract`. The web renderer
 
 ## Rebuilding
 
-`scene/collect.py` combines four waterfront map exports with downtown data in `scene/toronto.json`. The downtown query is in `scene/downtown.ql`. The [BBBike Toronto extract](https://download.bbbike.org/osm/bbbike/Toronto/) provided the Queen Street alignments. The included local extract works offline. Blender and Shapely produce the scene and map. Regenerate the Rust collision data from the map before building the web app.
+`scene/collect.py` combines four waterfront map exports with downtown data in `scene/toronto.json`. The downtown query is in `scene/downtown.ql`. The expanded district uses the December 5, 2026 [BBBike Toronto extract](https://download.bbbike.org/osm/bbbike/Toronto/). To refresh it, run `uv run scene/collect.py /path/to/Toronto.osm.pbf`. Refresh the separate city survey with `uv run scene/activity.py` or supply a local CSV path. The included local extract works offline. Blender and Shapely produce the scene and map. Regenerate the Rust collision data from the map before building the web app.
 
 ```sh
 uv run scene/build.py
+uv run scene/footways.py
 bun scene/collisions.mjs
 bun scene/airspace.mjs
 bun install --cwd scene --frozen-lockfile
@@ -113,6 +123,7 @@ bun exact.mjs contract build app.contract --json
 bun exact.mjs test web
 # run against the local game with the checkout's playwright chromium installed
 bun scene/check.mjs
+bun scene/check-world.mjs
 bun scene/check-plane.mjs
 bun scene/check-handling.mjs
 bun scene/check-events.mjs
@@ -127,7 +138,11 @@ To refresh the starter ghosts, export `RECORDS` pointing to a scratch directory 
 
 ## Data and assets
 
-The road, building footprints, height data and tree locations are derived from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The extracted data in `scene/toronto.json`, `scene/neighbourhood.json`, `deck/district.json`, `logic/src/district.rs`, `logic/src/route.rs`, `logic/src/airspace.rs` and `logic/src/skyline.bin` are available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Some building heights use storey estimates. The landmark profiles, façade patterns, widths, parking pockets and other details are artistic reconstructions.
+Contains information licensed under the [Open Government Licence - Toronto](https://open.toronto.ca/open-data-licence/). [Traffic volumes at intersections for all modes](https://open.toronto.ca/dataset/traffic-volumes-at-intersections-for-all-modes/) provides the historical pedestrian counts in `deck/activity.json`. The game uses a local snapshot.
+
+For a future transit pass, the [TTC schedule feed](https://open.toronto.ca/dataset/ttc-routes-and-schedules/) has stop coordinates, route shapes, service calendars and stop times. The December 20, 2026 to January 2, 2027 schedule contains 519 distinct stop IDs inside the current bounds. Of those, 222 appear on streetcar trips, including 40 on the 501 Queen. These are directional stop IDs, so opposite platforms can count separately. This is a schedule snapshot. The game does not yet simulate transit or receive live arrivals.
+
+The road, building footprints, height data and tree locations are derived from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The extracted data in `scene/toronto.json`, `scene/neighbourhood.json`, `deck/district.json`, `deck/footways.json`, `logic/src/district.rs`, `logic/src/route.rs`, `logic/src/airspace.rs` and `logic/src/skyline.bin` are available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Some building heights use storey estimates. The landmark profiles, façade patterns, widths, parking pockets and other details are artistic reconstructions.
 
 [Poly Haven](https://polyhaven.com/license) provides the CC0 photographs and HDR environments. The assets are [Asphalt 02](https://polyhaven.com/a/asphalt_02), [Concrete Pavement 02](https://polyhaven.com/a/concrete_pavement_02), [Concrete Wall 004](https://polyhaven.com/a/concrete_wall_004), [Red Brick 03](https://polyhaven.com/a/red_brick_03), [Grass Path 2](https://polyhaven.com/a/grass_path_2), [Tree Small 02](https://polyhaven.com/a/tree_small_02), [Kloofendal 48d Partly Cloudy Pure Sky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) and [Urban Street 01](https://polyhaven.com/a/urban_street_01). The sky and reflection photographs were taken outside this simulated street.
 

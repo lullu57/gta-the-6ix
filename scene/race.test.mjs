@@ -3,7 +3,7 @@ import { streetGraph, makeCourses, distance, start, eaton } from "../deck/routes
 import { sprint, clock } from "../deck/sprint.js";
 import district from "../deck/district.json";
 
-const { courses } = makeCourses(district.roads);
+const { courses, directions } = makeCourses(district.roads);
 const [mall, harbour, loop] = courses;
 const drive = (ticks, x, speed = 10, heading = 0) => ({ ticks, x, z: 0, speed, heading });
 const straight = {
@@ -40,6 +40,28 @@ test("all three events follow the current road network from Bremner", () => {
     "Navy Wharf Ct",
     "Bremner Blvd",
   ]);
+});
+
+test("the expanded districts have routes to and from Bremner, including one-way streets", () => {
+  for (const point of [
+    [-1118.77, -2557.4], // trinity at mill
+    [-1568.6, 854.67], // augusta in kensington
+    [-3020.84, 183.1], // royal ontario museum
+    [-2508.92, 36], // legislature
+    [-2200.4, 439.2], // st george at the university
+    [-897.44, -1640.67], // st lawrence market
+    [-2699.94, 1633.2], // bathurst at bloor
+  ]) {
+    for (const [from, to] of [
+      [start, point],
+      [point, start],
+    ]) {
+      const route = directions(from, to);
+      expect(distance(route.at(0), from)).toBeLessThan(6);
+      expect(distance(route.at(Infinity), to)).toBeLessThan(6);
+      expect(route.length).toBeGreaterThan(1800);
+    }
+  }
 });
 
 test("a one-way requires the longer return trip and isolated streets give no route", () => {
