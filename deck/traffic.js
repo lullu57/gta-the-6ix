@@ -1,0 +1,350 @@
+import * as T from "./three.js";
+import { canvasMap } from "./surfaces.js";
+import { sunlight } from "./time.js";
+import { trafficFlow } from "./traffic-flow.js";
+
+// the district exporter builds each lit lens from six or eight tapered quads.
+// recover their centres and surface normals from this exact revision of the mesh.
+export function signalHeads(position) {
+  if (!position) return [];
+  const heads = [];
+  for (let first = 0; first < position.count; ) {
+    let n = 0,
+      x = 0,
+      y = 0,
+      z = 0,
+      dx = 0,
+      dz = 0;
+    for (let i = first; i + 3 < position.count && n < 8; i += 4) {
+      x += position.getX(i);
+      y += position.getY(i);
+      z += position.getZ(i);
+      dx += position.getX(i) - position.getX(i + 2);
+      dz += position.getZ(i) - position.getZ(i + 2);
+      n++;
+      if (
+        n >= 6 &&
+        Math.abs(position.getX(i + 1) - position.getX(first)) < 0.001 &&
+        Math.abs(position.getY(i + 1) - position.getY(first)) < 0.001 &&
+        Math.abs(position.getZ(i + 1) - position.getZ(first)) < 0.001
+      )
+        break;
+    }
+    const length = Math.hypot(dx, dz);
+    if ((n !== 6 && n !== 8) || length < 0.02) return [];
+    heads.push({ x: x / n, y: y / n, z: z / n, dx: dx / length, dz: dz / length });
+    first += n * 4;
+  }
+  return heads;
+}
+
+function wheelSet(car, suv) {
+  // keep the original textured body and turn the two axles independently.
+  const scale = suv ? 2.16 : 2.39;
+  const { geometry } = car;
+  const floor = -geometry.boundingBox.min.y * scale;
+  const radius = suv ? 0.34 : 0.35;
+  const axles = suv ? [-1.3, 1.2] : [-1.295, 1.45];
+  const points = geometry.attributes.position;
+  const indices = [[], [], []];
+  for (let i = 0; i < geometry.index.count; i += 3) {
+    const a = geometry.index.getX(i);
+    const x = points.getX(a) * scale,
+      y = points.getY(a) * scale + floor,
+      z = points.getZ(a) * scale;
+    const axle = Number(z > 0);
+    const tyre = Math.abs(x) > 0.62 && Math.hypot(y - radius, z - axles[axle]) < radius + 0.01;
+    indices[tyre ? axle + 1 : 0].push(a, geometry.index.getX(i + 1), geometry.index.getX(i + 2));
+  }
+  const parts = indices.map((ids) => {
+    const part = new T.BufferGeometry().setIndex(ids);
+    for (const [name, attribute] of Object.entries(geometry.attributes)) part.setAttribute(name, attribute);
+    return part;
+  });
+  const paint = car.material.clone();
+  paint.normalScale.setScalar(0.48);
+  paint.roughness = 0.61;
+  paint.envMapIntensity = 1.75;
+  if (suv) {
+    // isolate the red paint in the scanned atlas. leave lights, glass and trim untouched.
+    paint.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <map_fragment>",
+        `
+        #include <map_fragment>
+        float redness = diffuseColor.r-max(diffuseColor.g,diffuseColor.b);
+        float painted = smoothstep(.06,.22,redness);
+        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(diffuseColor.r),painted);
+      `,
+      );
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <color_fragment>",
+        `
+        #ifdef USE_COLOR
+          diffuseColor.rgb*=mix(vec3(1.),vColor.rgb,painted);
+        #endif
+      `,
+      );
+    };
+  }
+  return { parts, paint, scale, floor, axles, radius };
+}
+
+function lenses(suv, front) {
+  const positions = [],
+    ids = [];
+  for (const side of [-1, 1]) {
+    for (let i = 0; i <= 7; i++) {
+      const t = i / 7;
+      const x = front ? (suv ? 0.48 + 0.34 * t : 0.46 + 0.34 * t) : suv ? 0.46 + 0.32 * t : 0.35 + 0.365 * t;
+      const y = front ? (suv ? 0.805 : 0.675) + t * 0.053 : (suv ? 1.035 : 0.923) + 0.04 * t;
+      const z = front
+        ? suv
+          ? 1.98 - 0.09 * t - 0.106 * t * t
+          : 2.207 - 0.176 * t - 0.12 * t * t
+        : suv
+          ? -1.958 + 0.056 * t + 0.08 * t * t
+          : -2.156 + 0.04 * t + 0.08 * t * t + 0.15 * (y - 0.918);
+      const r = front ? 0.016 + t * 0.013 : 0.027 + 0.014 * t;
+      const k = positions.length / 3;
+      positions.push(side * x, y - r, z, side * x, y + r, z);
+      if (i) ids.push(k - 2, k - 1, k, k, k - 1, k + 1);
+    }
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  return geometry.setIndex(ids);
+}
+
+function plates() {
+  const map = canvasMap(2048, 128, (ctx) => {
+    for (let i = 0; i < 8; i++) {
+      ctx.save();
+      ctx.translate(i * 256, 0);
+      ctx.fillStyle = "#183158";
+      ctx.fillRect(0, 0, 256, 128);
+      ctx.fillStyle = "#f8f6ea";
+      ctx.fillRect(5, 5, 246, 118);
+      ctx.fillStyle = "#163364";
+      ctx.textAlign = "center";
+      ctx.font = "bold 22px Arial";
+      ctx.fillText("ONTARIO", 128, 30);
+      ctx.font = "bold 58px Arial";
+      ctx.fillText(
+        ["CN", "YYZ", "TO", "GTA", "ON", "WST", "EAS", "TOR"][i] + " " + (239 + 83 * i),
+        128,
+        95,
+        220,
+      );
+      ctx.restore();
+    }
+  });
+  map.flipY = true;
+  const plate = new T.MeshBasicMaterial({ map });
+  plate.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <uv_vertex>",
+      "#include <uv_vertex>\nvMapUv.x=(vMapUv.x+mod(float(gl_InstanceID),8.))/8.;",
+    );
+  };
+  return plate;
+}
+
+function pavement(shadow) {
+  const map = canvasMap(96, 256, (ctx, w, h) => {
+    if (shadow) {
+      ctx.filter = "blur(4px)";
+      ctx.fillStyle = "#000e";
+      ctx.beginPath();
+      ctx.roundRect(17, 33, 62, 190, 23);
+      ctx.fill();
+      ctx.filter = "blur(2px)";
+      ctx.fillStyle = "#000e";
+      for (const x of [18, 69]) for (const y of [64, 178]) ctx.fillRect(x, y, 9, 15);
+    } else {
+      for (const x of [35, 61]) {
+        ctx.save();
+        ctx.translate(x, 161);
+        ctx.scale(0.33, 1);
+        const fade = ctx.createRadialGradient(0, 0, 0, 0, 0, 127);
+        fade.addColorStop(0, "#ffeeda51");
+        fade.addColorStop(0.64, "#ffeeda17");
+        fade.addColorStop(1, "#ffeeda00");
+        ctx.fillStyle = fade;
+        ctx.beginPath();
+        ctx.moveTo(0, 210);
+        ctx.lineTo(-121, -155);
+        ctx.lineTo(121, -155);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  });
+  map.flipY = true;
+  return new T.MeshBasicMaterial({
+    map,
+    transparent: true,
+    depthWrite: false,
+    ...(shadow ? {} : { blending: T.AdditiveBlending }),
+  });
+}
+
+const paints = [0xf3f6f8, 0x355682, 0xf3f0ea, 0x273949, 0x89817c, 0xa03939, 0xabadba, 0x2c2f34].map(
+  (t) => new T.Color(t),
+);
+const crossover = [0xc12a30, 0x9aacbc, 0x272a30, 0xecdfba, 0x1b4263, 0xa2221d].map((t) => new T.Color(t));
+
+export function createTraffic(scene, district, cars, trafficData, services) {
+  const capacity = 32;
+  const baked = scene.getObjectByName("green");
+  const heads = signalHeads(baked?.geometry?.attributes.position);
+  const flow = trafficFlow(district.roads, trafficData.sites, heads, capacity, services);
+  const root = new T.Object3D();
+  root.name = "traffic";
+  const meshes = [];
+  function batch(geometry, material, n = capacity) {
+    const mesh = new T.InstancedMesh(geometry, material, n);
+    mesh.count = 0;
+    mesh.frustumCulled = false;
+    mesh.receiveShadow = material.isMeshStandardMaterial;
+    root.add(mesh);
+    meshes.push(mesh);
+    return mesh;
+  }
+  const lensMaterial = new T.MeshBasicMaterial({ side: T.DoubleSide, toneMapped: false });
+  const models = cars.map((car, id) => {
+    const suv = id === 1;
+    const model = wheelSet(car, suv);
+    const wheels = car.material.clone();
+    model.shapes = model.parts.map((part, k) => batch(part, k ? wheels : model.paint));
+    model.front = batch(lenses(suv, true), lensMaterial);
+    model.back = batch(lenses(suv, false), lensMaterial);
+    return model;
+  });
+  const tag = batch(new T.PlaneGeometry(0.33, 0.165).rotateY(Math.PI), plates());
+  const patch = batch(new T.PlaneGeometry(3.05, 6.1).rotateX(-Math.PI / 2), pavement(true));
+  const spill = batch(new T.PlaneGeometry(5.7, 12).rotateX(-Math.PI / 2), pavement(false));
+  const signalMesh = batch(
+    new T.CylinderGeometry(0.148, 0.148, 0.014, 10).rotateX(Math.PI / 2),
+    lensMaterial,
+    Math.max(1, heads.length * 3),
+  );
+  if (heads.length) baked.visible = false;
+  const amber = batch(new T.BoxGeometry(0.095, 0.063, 0.039), lensMaterial);
+  const amberLight = new T.Color(0xffa50d);
+  const red = new T.Color(0xff2824),
+    green = new T.Color(0x26ffc9),
+    off = new T.Color(0x2f2924);
+  const obj = new T.Object3D(),
+    local = new T.Object3D(),
+    matrix = new T.Matrix4(),
+    shift = new T.Matrix4();
+  const frontColor = new T.Color(),
+    backColor = new T.Color();
+  function add(mesh, tint, x, y, z, angle = 0, scale = 1) {
+    local.position.set(x, y, z);
+    local.rotation.x = angle;
+    local.scale.setScalar(scale);
+    local.updateMatrix();
+    matrix.multiplyMatrices(obj.matrix, local.matrix);
+    mesh.setMatrixAt(mesh.count, matrix);
+    if (tint) mesh.setColorAt(mesh.count, tint);
+    mesh.count++;
+  }
+  let seconds = 0,
+    count = 0,
+    lastSignal = -1;
+  function update(pose, dt, flight, hour, people, trams) {
+    seconds += dt;
+    const fleet = flow.update(pose, dt, flight, hour, people, trams);
+    const { lights } = sunlight(hour);
+    frontColor.setRGB(0.35 + 0.85 * lights, 0.4 + 0.82 * lights, 0.46 + 0.72 * lights);
+    spill.material.opacity = lights;
+    tag.material.color.setScalar(0.33 - 0.18 * lights);
+    for (const mesh of meshes) if (mesh !== signalMesh) mesh.count = 0;
+    const signalTick = Math.floor(seconds * 10);
+    if (lastSignal !== signalTick) {
+      lastSignal = signalTick;
+      signalMesh.count = 0;
+      for (const head of heads) {
+        const { x, y, z, dx, dz, color } = head;
+        if ((x - (flight || pose).x) ** 2 + (z - (flight || pose).z) ** 2 > 420 * 420) continue;
+        obj.position.set(x - 0.018 * dx, y, z - 0.018 * dz);
+        obj.rotation.y = Math.atan2(dx, dz);
+        obj.updateMatrix();
+        add(signalMesh, color === "green" ? green : off, 0, 0, 0);
+        add(signalMesh, color === "amber" ? amberLight : off, 0, 0.43, 0);
+        add(signalMesh, color === "red" ? red : off, 0, 0.86, 0);
+      }
+    }
+    for (const c of fleet) {
+      const suv = c.style % 4 === 3;
+      const m = models[Number(suv)];
+      obj.position.set(c.x, 0.018, c.z);
+      obj.rotation.y = Math.atan2(c.dx, c.dz);
+      obj.updateMatrix();
+      add(
+        m.shapes[0],
+        suv ? crossover[Math.floor(c.style / 4)] : paints[c.style % paints.length],
+        0,
+        m.floor,
+        0,
+        0,
+        m.scale,
+      );
+      for (let i = 0; i < 2; i++) {
+        local.position.set(0, m.radius, m.axles[i]);
+        local.rotation.x = c.s / m.radius;
+        local.scale.setScalar(m.scale);
+        local.updateMatrix();
+        shift.makeTranslation(0, (m.floor - m.radius) / m.scale, -m.axles[i] / m.scale);
+        matrix.multiplyMatrices(obj.matrix, local.matrix).multiply(shift);
+        const wheels = m.shapes[i + 1];
+        wheels.setMatrixAt(wheels.count++, matrix);
+      }
+      add(patch, null, 0, 0.017, 0);
+      add(tag, null, 0, suv ? 0.99 : 0.59, suv ? -1.99 : -2.274);
+      add(m.front, frontColor, 0, 0, 0);
+      backColor.setRGB(c.braking ? 1 : 0.34 + 0.27 * lights, c.braking ? 0.027 : 0.004, 0.006);
+      add(m.back, backColor, 0, 0, 0);
+      if (lights > 0.01) add(spill, null, 0, 0.025, 7.65);
+      if (c.indicator && seconds % 0.82 < 0.41)
+        add(
+          amber,
+          amberLight,
+          -c.indicator * (suv ? 0.775 : 0.712),
+          suv ? 1.09 : 0.962,
+          suv ? -1.835 : -2.047,
+        );
+    }
+    count = fleet.length;
+    for (const mesh of meshes) {
+      mesh.visible = !!mesh.count;
+      if (!mesh.visible) continue;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+    return count > 0 || heads.length > 0;
+  }
+  scene.add(root);
+  function dispose() {
+    scene.remove(root);
+    if (heads.length) baked.visible = true;
+    for (const mesh of meshes) {
+      mesh.geometry.dispose();
+      if (mesh.material.isMeshBasicMaterial) mesh.material.map?.dispose();
+      mesh.material.dispose();
+      mesh.dispose();
+    }
+  }
+  return {
+    update,
+    dispose,
+    signal: flow.signal,
+    obstacles: flow.obstacles,
+    get count() {
+      return count;
+    },
+  };
+}
