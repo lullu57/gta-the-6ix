@@ -1,0 +1,11 @@
+{
+  "name": "bremner-scene",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build vendor.js --target browser --minify --outfile ../deck/three.js"
+  },
+  "dependencies": {
+    "three": "0.184.0"
+  }
+}

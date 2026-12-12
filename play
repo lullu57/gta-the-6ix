@@ -1,0 +1,31 @@
+#!/bin/bash
+set -eu
+cd -P "$(dirname "$0")"
+if [[ "${EXACT_ROOT:-}" != /Volumes/Exact ]]; then
+  source /Volumes/Exact/env.sh
+fi
+export EXACT="$EXACT2"
+url=http://127.0.0.1:8765/
+site=target/web-dist
+if [[ ! -f "$site/deck/bremner.glb" || ! -f "$site/index.html" ]]; then
+  bun exact.mjs web-build
+fi
+game_ready() {
+  curl -fsS --max-time 2 "${url}app.plan" 2>/dev/null | cmp -s - "$site/app.plan"
+}
+if game_ready; then
+  echo "Toronto Drive is already running at $url"
+  if [[ "${1:-}" != --no-open ]]; then open "$url"; fi
+  exit 0
+fi
+if [[ "${1:-}" != --no-open ]]; then
+  (
+    for attempt in {1..80}; do
+      if game_ready; then open "$url"; exit 0; fi
+      sleep .25
+    done
+  ) &
+fi
+echo "Keep this Terminal open while you play. Press Control-C to stop the server before ejecting the SSD."
+unset EXACT_APP_DIR EXACT_WEB_DIST
+exec bun "$EXACT2/host/web/serve.mjs" "$PWD/$site" --port 8765 --loopback

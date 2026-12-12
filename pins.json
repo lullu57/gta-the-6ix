@@ -1,0 +1,9 @@
+{
+  "game": "toronto-drive",
+  "ticks": {},
+  "saves": {},
+  "hosts": [],
+  "generated": "bun game/prove.mjs toronto-drive",
+  "at": "unverified",
+  "help": "First baseline: bun game/prove.mjs toronto-drive; changed golden: add --repin. Empty pins fail ordinary proofs."
+}

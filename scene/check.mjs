@@ -1,0 +1,306 @@
+// exercise the real exact web game on a running local development endpoint
+import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
+import assert from "node:assert/strict";
+import { join } from "node:path";
+
+const url = process.argv[2] || "http://127.0.0.1:8765/";
+const out = process.env.SHOTS;
+const browser = await chromium.launch({ headless: false });
+const errors = [];
+async function load(page) {
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("request", (request) => {
+    if (/cesium|googleapis|gstatic/i.test(request.url())) errors.push("Unexpected remote tile request");
+  });
+  await page.goto(url);
+  const close = page.getByLabel("Hide the Open in native link");
+  await page.locator(".road-view > canvas").waitFor({ timeout: 30000 });
+  if (await close.isVisible()) await close.click();
+  await page.locator(".road-view .loading").waitFor({ state: "detached", timeout: 30000 });
+  await page.waitForFunction(
+    () => document.querySelector("[data-testid=city-pose]")?.textContent?.split(",").length === 11,
+  );
+  await page.getByTestId("world").focus();
+}
+async function shot(page, name) {
+  if (out) await page.screenshot({ path: join(out, name + ".jpg"), quality: 93 });
+}
+// follow local waypoints with actual browser keys. the car has no route assistance.
+async function waterfront(page) {
+  const path = [
+    [21.7, -268.6],
+    [15, -280],
+    [5, -295],
+    [-5, -304],
+    [-11, -310],
+    [-12, -314],
+    [-8, -319],
+    [3, -329],
+    [14, -336],
+    [24, -341],
+    [34, -345],
+    [47, -349],
+    [75, -358],
+    [85, -362],
+    [101, -368],
+    [128, -376],
+    [140, -379],
+    [166, -386],
+    [186, -391],
+    [194, -393],
+    [199, -392],
+    [202, -383],
+    [208, -354],
+    [215, -332],
+    [223, -312],
+    [228, -298],
+  ];
+  let index = 1,
+    pose,
+    worstImpact = 0;
+  const held = new Set();
+  async function hold(key, on) {
+    if (held.has(key) === on) return;
+    if (on) {
+      await page.keyboard.down(key);
+      held.add(key);
+    } else {
+      await page.keyboard.up(key);
+      held.delete(key);
+    }
+  }
+  const started = Date.now();
+  let last = 0;
+  while (Date.now() - started < 48000) {
+    pose = await page.getByTestId("city-pose").evaluate((el) => el.textContent.split(",").map(Number));
+    const [x, z, heading, , , , , speed, steer, , impact] = pose;
+    worstImpact = Math.max(impact, worstImpact);
+    const distance = (i) => Math.hypot(path[i][0] - x, path[i][1] - z);
+    const ahead = speed > 11 ? 11 : 7;
+    while (index < path.length - 1 && distance(index) < ahead) index++;
+    if (index === path.length - 1 && distance(index) < 16) break;
+    const bend = (index >= 3 && index <= 7) || (index >= 18 && index <= 21);
+    const target = bend ? 8 : 15;
+    const direction = Math.atan2(path[index][0] - x, z - path[index][1]);
+    const turn = direction - heading - steer * (0.07 + Math.abs(steer) * 0.08);
+    const error = Math.atan2(Math.sin(turn), Math.cos(turn));
+    await hold("w", speed < target - 0.3);
+    await hold("Space", speed > target + 1);
+    await hold("a", error < -0.042);
+    await hold("d", error > 0.042);
+    if (last !== index) {
+      if ([10, 15, 23].includes(index)) await shot(page, "route" + index);
+      last = index;
+    }
+    await page.waitForTimeout(45);
+  }
+  for (const key of held) await page.keyboard.up(key);
+  await page.keyboard.down("Space");
+  await page.waitForFunction(
+    () => Number(document.querySelector("[data-testid=speed]").textContent) === 0,
+    null,
+    { timeout: 4000 },
+  );
+  await page.keyboard.up("Space");
+  const street = await page.locator(".street").textContent();
+  console.log("Rees to Queens Quay", street, pose, "max impact", worstImpact);
+  await shot(page, "waterfront");
+  assert.equal(street, "Queens Quay W");
+  assert.ok(pose[0] > 210 && pose[1] > -333 && worstImpact < 0.25);
+}
+
+async function waitPose(page, index, expected) {
+  await page.waitForFunction(
+    ([i, v]) =>
+      Number(document.querySelector("[data-testid=city-pose]")?.textContent.split(",")[i]) === v,
+    [index, expected],
+    { timeout: 5000 },
+  );
+}
+async function camera(page, mode) {
+  await page.locator('.road-view[data-camera="' + mode + '"]').waitFor({ timeout: 4000 });
+  await page.waitForTimeout(700);
+}
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const audio = await page.context().newCDPSession(page);
+  let activeAudio = false;
+  for (const event of ["WebAudio.contextCreated", "WebAudio.contextChanged"]) {
+    audio.on(event, ({ context }) => {
+      if (context.contextState === "running") activeAudio = true;
+    });
+  }
+  await audio.send("WebAudio.enable");
+  await load(page);
+  const pose = page.getByTestId("city-pose");
+  const start = await pose.textContent();
+  const reset = async () => {
+    await page.getByTestId("restart").click();
+    await page.waitForFunction(
+      (s) => document.querySelector("[data-testid=city-pose]").textContent === s,
+      start,
+      { timeout: 4000 },
+    );
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.testid), "world");
+  };
+  console.log("Start", start);
+  assert.equal(await page.locator(".street").textContent(), "Bremner Blvd");
+  await shot(page, "arrival");
+  await page.keyboard.press("m");
+  await page.locator(".atlas[aria-expanded=true]").waitFor();
+  await shot(page, "map");
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator(".atlas").getAttribute("aria-expanded"), "false");
+  await page.keyboard.down("w");
+  await camera(page, "chase");
+  await shot(page, "chase");
+  await page.keyboard.press("e");
+  assert.equal((await pose.textContent()).split(",")[6], "0");
+  const sample = await page.evaluate(async () => {
+    const gl = document.querySelector(".road-view > canvas").getContext("webgl2");
+    const clear = gl.clear;
+    let impact = 0;
+    let renders = 0,
+      frames = 0;
+    gl.clear = function (mask) {
+      if (this.getParameter(this.DRAW_FRAMEBUFFER_BINDING) === null) renders++;
+      return clear.call(this, mask);
+    };
+    const start = performance.now();
+    while (performance.now() - start < 5000) {
+      await new Promise(requestAnimationFrame);
+      frames++;
+      impact = Math.max(
+        impact,
+        Number(document.querySelector("[data-testid=city-pose]").textContent.split(",")[10]),
+      );
+    }
+    gl.clear = clear;
+    const duration = (performance.now() - start) / 1000;
+    return {
+      impact,
+      fps: Math.round(renders / duration),
+      refresh: Math.round(frames / duration),
+      speed: document.querySelector("[data-testid=speed]").textContent,
+    };
+  });
+  console.log("Five second driving sample", sample);
+  assert.ok(activeAudio, "driving input should unlock audio");
+  assert.ok(sample.impact > 0, "holding straight into the bend should graze parked cars");
+  assert.ok(sample.fps >= Math.min(60, sample.refresh) * 0.8);
+  await page.keyboard.up("w");
+  await page.keyboard.down("Space");
+  await waitPose(page, 7, 0);
+  await page.keyboard.up("Space");
+  await reset();
+  await page.keyboard.down("s");
+  await page.waitForTimeout(800);
+  await page.keyboard.up("s");
+  assert.ok(Number((await pose.textContent()).split(",")[1]) > Number(start.split(",")[1]));
+  await reset();
+  await page.keyboard.press("c");
+  await camera(page, "driver");
+  await shot(page, "driver");
+  await page.keyboard.press("c");
+  await camera(page, "cinematic");
+  await shot(page, "cinematic");
+  await page.keyboard.press("t");
+  await camera(page, "tower");
+  await shot(page, "tower");
+  await page.mouse.move(710, 570);
+  await page.mouse.down();
+  await page.mouse.move(490, 690, { steps: 10 });
+  await page.mouse.up();
+  await camera(page, "free");
+  assert.equal(await pose.textContent(), start);
+  await shot(page, "look");
+  await page.locator(".sound").click();
+  assert.equal(await page.locator(".sound").getAttribute("aria-pressed"), "false");
+  await page.locator(".sound").click();
+  await reset();
+  await page.keyboard.press("e");
+  await waitPose(page, 6, 1);
+  await camera(page, "driver");
+  await shot(page, "walk");
+  await page.keyboard.down("w");
+  await page.waitForTimeout(1600);
+  await page.keyboard.up("w");
+  await page.waitForFunction(
+    () => document.querySelector("[data-testid=world]").dataset.near === "false",
+  );
+  assert.equal(await page.getByTestId("interact").isVisible(), false);
+  await shot(page, "parked");
+  await page.keyboard.down("s");
+  await page.waitForFunction(
+    () => document.querySelector("[data-testid=world]").dataset.near === "true",
+    null,
+    { timeout: 5000 },
+  );
+  await page.keyboard.up("s");
+  await page.keyboard.press("e");
+  await waitPose(page, 6, 0);
+  await camera(page, "chase");
+  assert.equal(await pose.textContent(), start);
+  await waterfront(page);
+  await page.close();
+
+  const phone = await browser.newPage({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+  });
+  await load(phone);
+  await shot(phone, "touch");
+  assert.ok(await phone.getByTestId("drive").isVisible());
+  await phone.locator(".look").tap();
+  await phone.waitForTimeout(660);
+  await shot(phone, "touchdrive");
+  const stick = await phone.getByTestId("drive").boundingBox();
+  const session = await phone.context().newCDPSession(phone);
+  async function touch(type, x, y) {
+    await session.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1 }],
+    });
+  }
+  const middle = stick.x + stick.width / 2;
+  await touch("touchStart", middle, stick.y + stick.height / 2);
+  await touch("touchMove", middle, stick.y + 6);
+  await phone.waitForFunction(
+    () => Number(document.querySelector("[data-testid=speed]").textContent) > 5,
+    undefined,
+    { timeout: 3500 },
+  );
+  await touch("touchEnd");
+  const brake = await phone.getByTestId("brake").boundingBox();
+  await touch("touchStart", brake.x + brake.width / 2, brake.y + brake.height / 2);
+  await waitPose(phone, 7, 0);
+  await touch("touchEnd");
+  await touch("touchStart", 180, 450);
+  await touch("touchMove", 110, 280);
+  await touch("touchEnd");
+  await camera(phone, "free");
+  await phone.getByTestId("interact").tap();
+  await waitPose(phone, 6, 1);
+  await shot(phone, "touchwalk");
+  await phone.getByTestId("interact").tap();
+  await waitPose(phone, 6, 0);
+  await phone.setViewportSize({ width: 844, height: 390 });
+  await camera(phone, "chase");
+  await shot(phone, "landscape");
+  await phone.close();
+
+  const failure = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await failure.route("**/deck/bremner.glb", (route) => route.abort());
+  await failure.goto(url);
+  await failure.getByRole("button", { name: "Reload" }).waitFor({ timeout: 15000 });
+  await shot(failure, "failure");
+  await failure.unroute("**/deck/bremner.glb");
+  await failure.getByRole("button", { name: "Reload" }).click();
+  await failure.waitForSelector(".road-view > canvas");
+  await failure.waitForSelector(".loading", { state: "detached" });
+  assert.deepEqual(errors, []);
+  console.log("Driving, reverse, camera, restart, touch driving, touch look and retry passed.");
+} finally {
+  await browser.close();
+}

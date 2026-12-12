@@ -1,0 +1,151 @@
+use exact_game::*;
+mod district;
+mod physics;
+mod route;
+use physics::Driver;
+use route::ROAD;
+
+#[derive(Default, Args)]
+pub struct Options {
+    #[restart]
+    pub restart: bool,
+}
+
+fn publish_position(w: &mut World) {
+    let d = w.resource::<Driver>();
+    let p = d.position;
+    let height = if d.walking { 1.68 } else { 1.55 };
+    let eye = Vec3::new(p.x, height, p.y);
+    let direction = d.forward();
+    let speed = d.signed_speed();
+    let pose = format!(
+        "{:.3},{:.3},{:.5},{:.3},{:.3},{:.5},{},{:.3},{:.3},{:.3},{:.3}",
+        p.x,
+        p.y,
+        d.heading,
+        d.car.x,
+        d.car.y,
+        d.car_heading,
+        u8::from(d.walking),
+        speed,
+        d.steering,
+        d.slip,
+        d.impact
+    );
+    *w.require_mut::<Transform>("camera") = Transform::at(eye.x, eye.y, eye.z)
+        .looking_at(eye + Vec3::new(direction.x, 0., direction.y), Vec3::Y);
+    w.publish("pose", pose);
+    w.publish("speed", (speed.abs() * 3.6).round() as u32);
+}
+
+fn block(w: &mut World, at: [f32; 3], size: [f32; 3], color: &str) {
+    w.spawn((
+        Transform::at(at[0], at[1], at[2]),
+        Mesh::cuboid(Vec3::from_array(size)),
+        Material::hex(color),
+    ));
+}
+
+fn cylinder(w: &mut World, at: [f32; 3], radius: f32, height: f32, color: &str) {
+    w.spawn((
+        Transform::at(at[0], at[1], at[2]),
+        Mesh::cylinder(radius, height),
+        Material::hex(color),
+    ));
+}
+
+fn spawn_scenery(w: &mut World) {
+    w.insert_resource(Environment {
+        background: Some(Color::hex("#abcde0")),
+        ..Default::default()
+    });
+    block(w, [0., -1., -250.], [1500., 1.8, 1500.], "#97aa97");
+    for segment in ROAD.windows(2) {
+        let [x, z] = segment[0];
+        let [end_x, end_z] = segment[1];
+        let delta = Vec3::new(end_x - x, 0., end_z - z);
+        let mid = Vec3::new((x + end_x) * 0.5, 0., (z + end_z) * 0.5);
+        for (width, y, color) in [
+            (25., 0., "#c9c4b9"),
+            (18., 0.12, "#50575d"),
+            (0.17, 0.24, "#edd596"),
+        ] {
+            let pose =
+                Transform::at(mid.x, y, mid.z).looking_at(mid + delta + Vec3::Y * y, Vec3::Y);
+            w.spawn((
+                pose,
+                Mesh::cuboid(Vec3::new(width, 0.09, delta.length() + 0.25)),
+                Material::hex(color),
+            ));
+        }
+    }
+    // landmark silhouettes around the approach, in approximate positions
+    cylinder(w, [-207., 170., -359.], 6., 340., "#cdcdc5");
+    cylinder(w, [-207., 345., -359.], 19., 12., "#526879");
+    cylinder(w, [-207., 353., -359.], 16., 4., "#dadad1");
+    cylinder(w, [-207., 397., -359.], 3., 84., "#bfc6c6");
+    cylinder(w, [-207., 491., -359.], 1.4, 104., "#ce7770");
+    let mut roof = Transform::at(-81.5, 12., -175.);
+    roof.scale = Vec3::new(68., 31., 77.);
+    w.spawn((roof, Mesh::sphere(1.), Material::hex("#e8e8df")));
+    for i in 0..8 {
+        let z = 15. - i as f32 * 38.;
+        let height = 19. + ((i * 17) % 41) as f32;
+        block(w, [35., height * 0.5, z], [28., height, 30.], "#748c99");
+        for floor in 1..(height as i32 / 4) {
+            block(w, [20.9, floor as f32 * 4., z], [0.3, 1.3, 28.], "#adc3c9");
+        }
+    }
+    w.spawn_named(
+        "sun",
+        (
+            Transform::at(40., 75., 20.).looking_at(Vec3::ZERO, Vec3::Y),
+            DirectionalLight::default(),
+        ),
+    );
+}
+
+pub struct TorontoDrive;
+impl Game for TorontoDrive {
+    const ID: &'static str = "toronto-drive";
+    const HZ: u32 = 60;
+    type Args = Options;
+
+    fn actions() -> Actions {
+        Actions::new()
+            .stick("drive", Stick::wasd().or_arrows().or_pad(Pad::Left))
+            .button("brake", &["Space"])
+            .button("interact", &["KeyE"])
+    }
+
+    fn setup(w: &mut World, _: &Options) {
+        w.insert_resource(Driver::default());
+        if !cfg!(target_arch = "wasm32") {
+            spawn_scenery(w);
+        }
+        w.spawn_named(
+            "camera",
+            (
+                Transform::at(0., 1.65, 0.),
+                Camera {
+                    far: 1200.,
+                    ..Camera::default()
+                },
+            ),
+        );
+        publish_position(w);
+    }
+
+    fn tick(w: &mut World, input: &Input, _: &Options) {
+        let dt = w.dt();
+        let changed = w.resource_mut::<Driver>().step(
+            input.stick("drive"),
+            input.held("brake"),
+            input.pressed("interact"),
+            dt,
+        );
+        if changed {
+            publish_position(w);
+        }
+    }
+}

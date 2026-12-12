@@ -1,0 +1,35 @@
+shape Hud
+  speed: number
+  pose: string
+
+shape Viewport
+  pointer: string
+
+shape Page
+  platform: string
+
+component TorontoDrive
+  state again = false
+  resource hud = exactSurface("world") as shape Hud
+  resource viewport = exactViewport() as shape Viewport
+  resource page = exactPage() as shape Page
+  action restart
+    if page.platform != "web"
+      observe("drive.restarted")
+    again = not again
+  view
+    main width="100%" height="100%" color="#ffffff"
+      canvas surface=world(restart=again) testId="world" width="100%" height="100%" position="relative"
+        text hud.pose testId="city-pose" aria-hidden=true font-size=0
+        row testId="dashboard" position="absolute" bottom=36 right=24 align-items="center" gap=8
+          text `${hud.speed}` testId="speed" font-size=36 font-variant-numeric="tabular-nums"
+          text "km/h" font-size=13
+        button press=restart testId="restart" position="absolute" top=20 right=20 font-size=14 padding=12 border-radius=24 background-color="#0b1725de"
+          text "Restart"
+        button action="interact" testId="interact" aria-label="Enter or exit car" position="absolute" top=20 left=20 font-size=14 padding=12 border-radius=24 background-color="#0b1725de"
+          text "Car"
+        if viewport.pointer == "coarse"
+          button action="drive" role="slider" testId="drive" aria-label="Drive and steer" position="absolute" bottom=28 right=20 width="6.5rem" height="6.5rem" border-radius="3.25rem" background-color="#162431cc"
+            text "Drive"
+          button action="brake" testId="brake" aria-label="Handbrake" position="absolute" bottom=32 left=20 width="5rem" height="3.125rem" border-radius=25 background-color="#162431cc"
+            text "Brake"
