@@ -40,22 +40,28 @@ Open [the local game](http://127.0.0.1:8765/). All city geometry, textures, ligh
 | T | Look at the CN Tower or return to your driving camera. |
 | Drag | Look horizontally and vertically. Escape or double-click to recenter. |
 | B or Transit | Watch streetcars or ride Line 1. C changes the camera or boards a train. Esc or Street returns to the street. |
-| N or the clock | N jumps to the next of dawn, day, sunset and night. The clock lets you set any minute, cycle through a day or follow Toronto time. |
-| M or tap the minimap | Open the north-up map. Select a road or gold landmark label to route to it. M, Escape or Close dismisses the map. |
-| R or Races | Choose a time trial, Street scramble, free drive or directions to Eaton Centre. |
+| N or the clock | N jumps to the next of dawn, day, sunset and night. The clock lets you set any minute, cycle through a day or follow Toronto time. Open the clock for weather and live aircraft. |
+| M or tap the minimap | Choose a numbered event, or select a road or gold landmark for directions. M, Escape or Close dismisses the map. |
+| R or Races | Open City events, choose a solo time trial, play Street scramble or return to free drive. |
 | Restart | Reset the car, parked vehicles and street furniture, then return to Bremner in chase view. |
 
 On a touchscreen, drag the drive stick up or down for speed and sideways for steering. The Brake button applies the handbrake. After getting out, the stick controls walking. The speaker button toggles synthesized engine, tyre and impact sounds, which begin on the first driving input.
 
 ## Time and street life
 
-The default day starts at 15:00 and lasts 24 real minutes. Select a preset or drag the slider to hold the time. Cycle resumes from the selected hour. Toronto follows the local wall clock, including daylight saving. Your browser remembers the mode and selected start time. All three modes use a repeating June 21 solar path for Toronto, based on [NOAA's solar equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF). Seasons and live weather are not simulated.
+The default day starts at 15:00 and lasts 24 real minutes. Select a preset or drag the slider to hold the time. Cycle resumes from the selected hour. Toronto follows the local wall clock, including daylight saving. Your browser remembers the mode and selected start time. All three modes use a repeating June 21 solar path for Toronto, based on [NOAA's solar equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF). Weather can change independently of the clock. The sun follows the same path in every season.
 
 As daylight fades, watch for the red CN Tower, lit windows, headlights, brake lights and pools of light under the streetlamps. Knocking down a lamp removes its light. Try looking back at the city during a flight at sunset.
 
 Pedestrians walk along 1,708 sidewalk routes and 3,185 crossing paths. They walk alone or in pairs, pause at curbs and react to nearby cars. Crowd density changes by time of day and location. The game uses historical pedestrian counts at 557 intersections, weighted by survey age and proximity. Walkers run locally near the player. Crossings use individual timing, independent of signal phases. People are visual characters without physical collisions.
 
 Traffic density follows historical vehicle counts at the same 557 locations. Nearby cars follow lanes, signal turns, wait at intersections and leave room when a streetcar opens its doors. Signal timings and overnight volumes are simulated. Moving traffic yields to the player, but it does not participate in the collision physics for parked cars.
+
+### Road conditions
+
+Click the clock and choose **Clear**, **Overcast**, **Rain**, **Snow** or **Live**. Rain makes the asphalt wet. Snow covers the streets, leaves tire tracks and reduces acceleration, braking and cornering grip. Your rivals adapt to the same conditions. You can change the weather mid-drive without resetting the car.
+
+**Live** asks [Open-Meteo](https://open-meteo.com/en/docs) for current weather at a fixed downtown Toronto location. It refreshes every 15 minutes while the tab is visible. Snowfall or a snow code selects the snow preset. The game estimates surface conditions from the weather and has no measurement of local snow depth. If the data is missing or older than 45 minutes, the game keeps the last preset and reports the interruption. Manual settings work offline. The public weather API is for non-commercial use under [Open-Meteo's terms](https://open-meteo.com/en/terms).
 
 ## Transit
 
@@ -69,7 +75,9 @@ These are local tours. Starting one ends an active race. **Street** or **Esc** r
 
 ## Flying
 
-The game recreates the Toronto end of four scheduled Montréal services. It uses example aircraft assignments, which can vary by date. Departures begin on the runway. Choose **Land** to join an inbound service on final approach. The other planes and their movements are simulated locally. There is no live flight feed or playable Montréal airport.
+The game recreates the Toronto end of four scheduled Montréal services. It uses example aircraft assignments, which can vary by date. Departures begin on the runway. Choose **Land** to join an inbound service on final approach. The other planes are simulated locally by default. Montréal is outside the playable area.
+
+**Live aircraft** in the clock menu shows up to four nearby commercial aircraft during flight. The SSD launcher starts a local relay on port 8766. For development on port 8765, run `bun scene/air-feed.mjs` in a second terminal. The relay fetches [adsb.lol data](https://www.adsb.lol/docs/open-data/free-adsb-api) on demand at most once every 45 seconds and backs off on rate limits. Positions are estimated between observations and the two models represent aircraft types. The game uses simulated movements if the feed is unavailable, too old or has no eligible flights nearby. Aircraft data is provided under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). Both live settings start off and are remembered by this browser.
 
 | Start | Aircraft | Departure to YUL | Arrival from YUL | Liftoff in game |
 | --- | --- | --- | --- | --- |
@@ -95,7 +103,21 @@ On touchscreens, move the stick up or down for throttle and sideways to bank. Us
 
 Try a brisk turn under power on Bremner at about 45 to 55 km/h. As the car rotates, ease off the steering and throttle to catch the rear. The six-speed automatic, weight transfer and lateral grip respond to the road surface. A small steering correction stays composed, while a committed corner lets the rear slide. Space locks the rear for a much bigger slide. The gear readout and rev bar share their inputs with the engine sound.
 
-All four events restart the car on Bremner and wait for motion before starting the clock. Restart, free drive, setting a new destination and getting out all end an unfinished attempt. Records are local to this browser and origin.
+### City events
+
+Press **M** to open the map. Select a numbered pin or a name under **Races** or **Jobs**. Choose **Set GPS** to drive there, or start from the event card. Slow down near a start and press **Enter** or tap the prompt to see its details. Hold **W** during the three-second countdown to launch on green.
+
+The six street races range from Queen East Dash to a two-lap Garden Circuit and the 6.9 km City Final. Maya brakes late, Jules launches fast and Noah has the highest top speed. These are simulated opponents. They change lanes and brake to avoid the player, without exchanging collision forces. City events close the course to ordinary traffic, streetcars and pedestrians. Parked cars and breakable street furniture remain in play.
+
+The six jobs include a last-ferry run, two fragile deliveries, a speed run, a drift challenge and a pickup route. Go through each gate in order. Stop at both pickups on The Night Shift. In Garden of Slides, only moving slides close to the course and clear of impacts count. For the top Dundas Speed Run medal, switch to clear weather for a shot at 175 km/h.
+
+Finishing a race earns at least one star, second earns two and first earns three. Jobs award stars for their objectives. The best star rating for each event counts toward 36 possible stars. Earn eight to unlock The City Final. Progress stays in this browser on this origin. Select **Races** then **Free drive** to abandon an attempt.
+
+Choose **Watch replay** after a city event. Drag the timeline or press left or right to jump five seconds. **Space** pauses or resumes playback. Use **C** to change camera, the speed button to cycle from ½× through 8× and **Escape** to return to results. The last ten minutes are sampled in memory at up to 12 Hz and interpolated in 3D. The recording follows the player, rivals, daylight, weather and displaced cars. Debris, tire marks and particles are visual approximations. The simulation stays at the finish. Leaving the event or reloading discards the recording.
+
+### Solo events
+
+The four solo events restart the car on Bremner and wait for motion before starting the clock. Restart, free drive, setting a new destination and getting out all end an unfinished attempt. Records are local to this browser and origin.
 
 | Event | Route or scoring |
 | --- | --- |
@@ -155,6 +177,7 @@ bun scene/check-transit.mjs
 bun scene/check-plane.mjs
 bun scene/check-handling.mjs
 bun scene/check-events.mjs
+bun scene/check-series.mjs
 bun scene/check-race.mjs quay
 bun scene/check-race.mjs eaton
 bun scene/check-race.mjs circuit
