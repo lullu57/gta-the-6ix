@@ -276,7 +276,7 @@
     display: none;
   }
 }
-@media (pointer: coarse), (max-width: 700px), (max-height: 520px) {
+@media (pointer: coarse), (max-width: 800px), (max-height: 520px) {
   .road-help,
   .tools .camera span,
   [data-testid="interact"]::before {
@@ -694,7 +694,7 @@ body:has(a[href^="/__dev/open"]) [data-testid="dashboard"] {
     top: 74px;
   }
 }
-@media (pointer: coarse), (max-width: 700px), (max-height: 520px) {
+@media (pointer: coarse), (max-width: 800px), (max-height: 520px) {
   .tach {
     right: 14px;
     bottom: 30px;
@@ -1334,5 +1334,140 @@ body:has(a[href^="/__dev/open"]) [data-testid="dashboard"] {
   }
   .flight-data div {
     white-space: nowrap;
+  }
+}
+
+/* local time and lighting */
+.tools .daylight {
+  font-variant-numeric: tabular-nums;
+  padding: 0 13px !important;
+}
+.daylight svg:first-child {
+  color: #ffcf74;
+}
+.daylight svg:nth-child(2) {
+  color: #bcd6ff;
+}
+.daylight.moon svg:first-child,
+.daylight:not(.moon) svg:nth-child(2) {
+  display: none;
+}
+.time-panel {
+  position: absolute;
+  z-index: 9;
+  top: 72px;
+  right: 116px;
+  width: min(316px, calc(100% - 20px));
+  box-sizing: border-box;
+  padding: 16px;
+  background: #091625f2;
+  box-shadow:
+    var(--rim),
+    0 12px 44px #00162940;
+  border-radius: 20px;
+  cursor: default;
+  pointer-events: auto;
+}
+.time-panel header,
+.time-presets,
+.clock-modes {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.time-panel header {
+  justify-content: space-between;
+  font-size: 16px;
+}
+.time-panel time {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #ffda98;
+}
+.time-panel input {
+  appearance: none;
+  cursor: pointer;
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+  height: 30px;
+  background: linear-gradient(to right, #435296, #ffb880 25%, #86cef5 52%, #ffb86e 83%, #5955a4) center / 100%
+    6px no-repeat;
+  accent-color: #fff;
+  touch-action: none;
+}
+[data-testid="world"] .time-panel button {
+  flex: 1;
+  height: 35px;
+  padding: 0 !important;
+  font-size: 13px !important;
+  border-radius: 10px;
+  box-shadow: none;
+  background: #ffffff0f !important;
+}
+[data-testid="world"] .time-panel button:hover {
+  background: #ffffff24 !important;
+}
+[data-testid="world"] .time-panel button[aria-pressed="true"] {
+  color: #0e2135;
+  background: #ffe0ac !important;
+  font-weight: 650;
+}
+.clock-modes {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #ffffff1f;
+}
+.time-panel small {
+  display: block;
+  color: #c0d0df;
+  font-size: 12px;
+  margin-top: 10px;
+}
+@media (max-width: 1270px) {
+  .road-view:has(.timing:not([hidden])) .timing,
+  .flight-bearing {
+    top: 74px;
+  }
+}
+@media (pointer: coarse), (max-width: 970px), (max-height: 520px) {
+  .tools .daylight span,
+  .tools .camera span {
+    display: none;
+  }
+  .tools .daylight,
+  .tools .camera {
+    width: 38px;
+    padding: 0 !important;
+  }
+  .time-panel {
+    right: 10px;
+  }
+}
+@media (max-width: 800px) {
+  .time-panel {
+    top: 64px;
+  }
+}
+@media (max-width: 560px) {
+  .tools .daylight {
+    position: fixed;
+    right: 10px;
+    top: 59px;
+  }
+  [data-flight="true"] .tools {
+    right: 10px;
+  }
+  [data-flight="true"] .tools .daylight {
+    position: static;
+  }
+  .time-panel {
+    top: 104px;
+  }
+}
+@media (max-height: 355px) {
+  .time-panel {
+    max-height: calc(100% - 110px);
+    overflow: auto;
   }
 }

@@ -1,0 +1,485 @@
+import * as T from "./three.js";
+import { canvasMap, randomStream } from "./surfaces.js";
+
+const radians = Math.PI / 180;
+const latitude = 43.6407061 * radians;
+const longitude = -79.3915229;
+const mix = (a, b, t) => a + (b - a) * t;
+function smooth(a, b, x) {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+// a repeating june 21 in toronto (edt). noaa solar position equations,
+// https://gml.noaa.gov/grad/solcalc/solareqns.PDF . x south, y up, z west.
+export function sunlight(hour) {
+  const declination = 23.452 * radians;
+  const equationOfTime = -1.33;
+  const offset = equationOfTime + 4 * longitude + 60 * 4;
+  const angle = (15 * hour + offset / 4 - 180) * radians;
+  const noon = Math.cos(declination) * Math.cos(angle);
+  const x = noon * Math.sin(latitude) - Math.cos(latitude) * Math.sin(declination);
+  const y = noon * Math.cos(latitude) + Math.sin(latitude) * Math.sin(declination);
+  const z = Math.cos(declination) * Math.sin(angle);
+  const day = smooth(-0.12, 0.29, y);
+  const twilight = smooth(-0.19, 0.035, y) * (1 - smooth(0.035, 0.34, y));
+  const lights = 1 - smooth(-0.075, 0.12, y);
+  return { x, y, z, day, twilight, lights };
+}
+
+// keep the original hdri cloud cover and reconstruct sunlight at the correct azimuth.
+// draw at the far clip plane after the opaque city so only open sky is shaded.
+function atmosphere(scene, sky, sunDirection, daylight, twilight) {
+  const material = new T.ShaderMaterial({
+    side: T.BackSide,
+    depthWrite: false,
+    uniforms: { clouds: { value: sky }, sunDirection, daylight, twilight },
+    vertexShader: `
+      varying vec3 vDirection;
+      void main() {
+        vDirection = position;
+        vec4 clip = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0);
+        gl_Position = clip.xyww;
+      }
+    `,
+    fragmentShader: `
+      #include <common>
+      varying vec3 vDirection;
+      uniform vec3 sunDirection;
+      uniform sampler2D clouds;
+      uniform float daylight;
+      uniform float twilight;
+
+      void main() {
+        vec3 ray = normalize(vDirection);
+        vec2 uv = equirectUv(ray);
+        // replace the photographed sun with nearby cloud detail.
+        vec3 source = texture2D(clouds, uv).rgb;
+        float solarPatch = 1.0 - smoothstep(.035, .12, length((uv-vec2(.595, .767)) * vec2(1.4,1.)));
+        source = mix(min(source,vec3(2.0)), texture2D(clouds, uv - vec2(.13, 0.)).rgb, solarPatch);
+        float elevation = clamp(ray.y, 0., 1.);
+        float horizon = exp(-elevation * 5.);
+        float scatter = dot(ray,sunDirection);
+        float facing = max(0., scatter);
+        float cloud = smoothstep(.09,.8,source.r);
+        vec3 midnight = mix(vec3(.065,.087,.146),vec3(.005,.011,.039),smoothstep(0.,.6,elevation));
+        midnight += cloud * vec3(.018,.022,.034);
+        vec3 blue = mix(midnight,source*1.7,daylight);
+        float rise = pow(facing, 4.);
+        vec3 warm = mix(vec3(.088,.12,.35),vec3(.99,.29,.13),horizon);
+        warm += vec3(1.4,.34,.055)*rise*(.36+horizon);
+        warm *= .68+cloud*.70;
+        warm += vec3(.22,.065,.086)*cloud;
+        vec3 sky = mix(blue,warm,twilight*.89);
+        float sun = 1.0 - smoothstep(.004,.007,length(ray-sunDirection));
+        float glow = pow(facing, 265.) + .27 * pow(facing,18.);
+        vec3 fire = mix(vec3(1.,.39,.095),vec3(1.,.91,.7),daylight);
+        sky += fire * (sun*10. + glow*1.9) * (1.-.58*cloud) * smoothstep(-.06,.04,sunDirection.y);
+        float moon = 1.0 - smoothstep(.006,.008,length(ray+sunDirection));
+        sky += vec3(.82,.89,1.) * (moon*2.5+.066*pow(max(-scatter,0.),320.)) * (1.-cloud*.85);
+        gl_FragColor = vec4(sky,1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  const dome = new T.Mesh(new T.BoxGeometry(), material);
+  dome.frustumCulled = false;
+  dome.renderOrder = 10000;
+  dome.name = "toronto-sky";
+  material.addEventListener("dispose", () => sky.dispose());
+  scene.background = null;
+  scene.add(dome);
+}
+
+// one repeating night atlas per facade. four daylight tiles fit across it
+// so the lamp patterns needn't repeat on every ninth storey.
+function windows(name) {
+  const lobby = ["stadiumglass", "entryglass", "door"].includes(name);
+  const random = randomStream(92 + name.charCodeAt(0));
+  const cols = lobby ? 16 : 64;
+  const rows = lobby ? 8 : 36;
+  const map = canvasMap(cols * 16, rows * 24, (ctx, w, h) => {
+    ctx.fillStyle = "black";
+    ctx.fillRect(0, 0, w, h);
+    const tones = ["#fff1ca", "#ffd597", "#fff8f0", "#b5d7ff", "#ffb860"];
+    const gap = lobby ? 1 : name === "sand" ? 3 : 1.5;
+    const top = lobby ? 2 : name === "balcony" ? 8 : 6;
+    const height = (name === "balcony" ? 16 : 23) - top;
+    const width = 15.5 - gap;
+    const glow = new Map();
+    for (const tone of tones) {
+      const grad = ctx.createLinearGradient(0, 0, 0, height);
+      grad.addColorStop(0, tone);
+      grad.addColorStop(0.21, tone + "c6");
+      grad.addColorStop(1, tone + "36");
+      glow.set(tone, grad);
+    }
+    for (let y = 0; y < h; y += 24) {
+      const chance = lobby ? 0.77 : 0.14 + random() * 0.31;
+      for (let x = 0; x < w; x += 16) {
+        if (random() > chance) continue;
+        const tone = tones[Math.floor(random() * tones.length)];
+        ctx.save();
+        ctx.translate(x + gap, y + top);
+        ctx.globalAlpha = 0.37 + 0.62 * random();
+        ctx.fillStyle = glow.get(tone);
+        ctx.fillRect(0, 0, width, height);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = "#201e2694";
+        if (random() < 0.39) ctx.fillRect(0, 0, width * 0.36, height);
+        if (random() < 0.52) ctx.fillRect(0, 0, width, height * 0.33);
+        ctx.fillStyle = "#100d16bb";
+        ctx.fillRect(width * 0.49, 0, 0.6, height);
+        ctx.fillRect(random() * width * 0.55, height * 0.66, width * 0.38, height * 0.34);
+        ctx.restore();
+      }
+    }
+  });
+  map.repeat.set(0.25, 0.25);
+  return map;
+}
+
+// a single ground-space texture lights all pavement, even in flight.
+// the lamp offsets match the meshes in props.js.
+export function lampLocations(props) {
+  const lamps = [];
+  props.forEach(({ kind, x, z, angle = 0, side }, id) => {
+    if (kind !== "lamp") return;
+    const reach = side === -1 ? 3.36 : -3.36;
+    lamps.push({ id, x: x + reach * Math.cos(angle), z: z - reach * Math.sin(angle) });
+  });
+  return lamps;
+}
+
+function streetLamps(scene, district) {
+  const lamps = lampLocations(district.props || []);
+  const [north, east, south, west] = district.bounds;
+  const scale = 2048 / (Math.max(west - east, south - north) + 64);
+  const shift = new T.Vector2(north - 32, east - 32);
+  const map = canvasMap(2048, 2048, () => {});
+  map.colorSpace = "";
+  map.anisotropy = 1;
+  map.generateMipmaps = false;
+  const ctx = map.image.getContext("2d");
+  const radius = 18 * scale;
+  const tile = document.createElement("canvas");
+  tile.width = tile.height = Math.ceil(radius * 2);
+  const paint = tile.getContext("2d");
+  const glow = paint.createRadialGradient(radius, radius, 0, radius, radius, radius);
+  glow.addColorStop(0, "#fff");
+  glow.addColorStop(0.28, "#ffffffac");
+  glow.addColorStop(0.62, "#ffffff48");
+  glow.addColorStop(1, "#ffffff00");
+  paint.fillStyle = glow;
+  paint.fillRect(0, 0, tile.width, tile.height);
+
+  const halo = new T.InstancedMesh(
+    new T.PlaneGeometry(1, 1),
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      uniforms: { brightness: { value: 0 } },
+      vertexShader: `
+      varying vec2 vUv;
+      varying float fade;
+      void main() {
+        vUv=uv;
+        vec4 centre = viewMatrix * instanceMatrix * vec4(0.,0.,0.,1.);
+        float depth=-centre.z;
+        fade = (1.-smoothstep(300.,1360.,depth)) * smoothstep(0.,2.,depth);
+        centre.xy += position.xy * max(3.4,depth*.018);
+        gl_Position=projectionMatrix*centre;
+      }
+    `,
+      fragmentShader: `
+      varying vec2 vUv;
+      varying float fade;
+      uniform float brightness;
+      void main() {
+        vec2 p=vUv*2.-1.;
+        float r=length(p);
+        float core=1.-smoothstep(.045,.125,length(p*vec2(.65,1.45)));
+        float glow=pow(max(0.,1.-r),4.)*.55;
+        gl_FragColor=vec4(1.,.86,.59,(core+glow)*fade*brightness);
+      }
+    `,
+    }),
+    lamps.length,
+  );
+  halo.frustumCulled = false;
+  halo.name = "lamp-glows";
+  halo.material.addEventListener("dispose", () => map.dispose());
+  scene.add(halo);
+  const matrix = new T.Matrix4();
+  let previous, intact;
+  function sync(raw) {
+    if (raw === previous) return;
+    previous = raw;
+    const dark = new Set(raw ? raw.split(";").map((row) => Number(row.split(",")[0])) : []);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "black";
+    ctx.fillRect(0, 0, 2048, 2048);
+    ctx.globalCompositeOperation = "lighter";
+    halo.count = 0;
+    for (const { id, x, z } of lamps) {
+      if (dark.has(id)) continue;
+      ctx.drawImage(tile, (x - shift.x) * scale - radius, (z - shift.y) * scale - radius);
+      halo.setMatrixAt(halo.count++, matrix.makeTranslation(x, 9.56, z));
+    }
+    halo.instanceMatrix.needsUpdate = true;
+    intact = halo.count;
+    map.needsUpdate = true;
+  }
+  // upload the initial atlas and compile the halo shader at load time, so
+  // opening the time control or entering twilight doesn't stall the first frame.
+  sync("");
+  return {
+    map,
+    shift,
+    scale: scale / 2048,
+    update(brightness, broken) {
+      if (brightness > 0) sync(broken);
+      halo.count = brightness > 0 ? intact : 0;
+      halo.material.uniforms.brightness.value = brightness;
+    },
+  };
+}
+
+// light the existing geometry so spill follows road textures, sidewalks and
+// storefronts without a separate shadow-casting light for every pole.
+function streetShader(material, uniforms, building) {
+  material.customProgramCacheKey = () => (building ? "cn-tower" : "street-spill");
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader =
+      "varying vec3 localPoint;\n" +
+      shader.vertexShader.replace(
+        "#include <project_vertex>",
+        `
+      #include <project_vertex>
+      vec4 p = vec4(transformed,1.);
+      #ifdef USE_INSTANCING
+        p = instanceMatrix * p;
+      #endif
+      localPoint = (modelMatrix * p).xyz;
+      `,
+      );
+    const spill = `
+      if (dark > 0. && localPoint.y < 15.) {
+        float level = 1.-smoothstep(2.,15.,localPoint.y);
+        vec2 tex = (localPoint.xz-atlasOrigin) * atlasScale;
+        float pool = texture2D(lightAtlas,clamp(tex,0.,1.)).r*level;
+        // normals are in view space. roofs catch more of the lamp than vertical panels.
+        float overhead = max(0.,dot(normal,viewMatrix[1].xyz));
+        pool *= mix(1.,.17+.55*overhead,smoothstep(.16,.48,localPoint.y));
+        vec2 diff = localPoint.xz - carPosition;
+        float range = dot(diff,carForward);
+        float across = abs(dot(diff,vec2(-carForward.y,carForward.x)));
+        // the island aircraft has a longer, wider landing light on approach.
+        range *= beamScale;
+        across *= beamScale;
+        float beam = beamStrength * smoothstep(1.8,4.2,range) * (1.-smoothstep(6.,39.,range));
+        float stretch = max(0.,range);
+        beam *= 1.-smoothstep(.45+.08*stretch,1.95+.22*stretch,abs(across-.68));
+        beam *= 1.-smoothstep(.94,1.48+stretch*.024,localPoint.y);
+        vec3 local = pool * vec3(1.12,.72,.32) + beam * vec3(1.5,1.65,1.77);
+        if (range < -1.8 && range > -6. && localPoint.y < .3) {
+          float tail = smoothstep(1.8,2.9,-range)*(1.-smoothstep(2.9,6.,-range));
+          local += vec3(1.,.02,.006)*tail*tailGlow*(1.-smoothstep(.12,1.3,abs(across-.65)));
+        }
+        totalEmissiveRadiance += diffuseColor.rgb * local * dark;
+      }
+    `;
+    const tower = `
+      float h = localPoint.y;
+      if (dark>0. && h>3. && length(localPoint.xz - vec2(-209., -357.)) < 23.) {
+        float sides=.25+.75*abs(dot(normalize(localPoint.xz-vec2(-209.,-357.)),vec2(.88,.47)));
+        vec3 paint = mix(vec3(.14,.048,.56),vec3(1.48,.016,.048),smoothstep(50.,330.,h));
+        paint *= mix(.35,1.0,smoothstep(15.,265.,h));
+        if (h>=338. && h<369.) {
+          paint=vec3(.88,.012,.046);
+          if ((h>342. && h<346.) || (h>349. && h<351.)) paint=vec3(.84,.67,.45);
+          if (h>352. && h<354.) paint=vec3(1.8,1.5,1.);
+        }
+        if(h>=369.)paint=vec3(.95,.01,.031);
+        if(h>=440.)paint=vec3(.82,.49,.32);
+        if(h>=457.)paint=vec3(1.1,.025,.035)*(.38+.62*step(.5,fract((h-457.)/12.8)));
+        totalEmissiveRadiance += dark*sides*paint;
+      }
+    `;
+    shader.fragmentShader =
+      `
+      varying vec3 localPoint;
+      uniform float dark;
+      uniform sampler2D lightAtlas;
+      uniform vec2 atlasOrigin;
+      uniform float atlasScale;
+      uniform vec2 carPosition;
+      uniform vec2 carForward;
+      uniform float beamScale;
+      uniform float beamStrength;
+      uniform float tailGlow;
+    ` +
+      shader.fragmentShader.replace(
+        "#include <emissivemap_fragment>",
+        "#include <emissivemap_fragment>\n" + (building ? tower : spill),
+      );
+  };
+}
+
+function cityLights(scene, district) {
+  const lamps = streetLamps(scene, district);
+  const uniforms = {
+    lightAtlas: { value: lamps.map },
+    atlasOrigin: { value: lamps.shift },
+    atlasScale: { value: lamps.scale },
+    carPosition: { value: new T.Vector2() },
+    carForward: { value: new T.Vector2() },
+    beamScale: { value: 1 },
+    beamStrength: { value: 1 },
+    tailGlow: { value: 0 },
+    dark: { value: -1 },
+  };
+  const panes = new Map();
+  const lit = new Map();
+  const fixed = new Set();
+  const windowNames = ["facade", "slate", "sand", "balcony", "entryglass", "stadiumglass", "door"];
+  const base = [
+    "asphalt",
+    "gutter",
+    "white",
+    "yellow",
+    "path",
+    "brick",
+    "grass",
+    "concrete",
+    "hedge",
+    "entryglass",
+    "door",
+  ];
+  const tower = ["tower", "rim", "dark", "glass", "stone", "steel", "ivory", "red", "lift"];
+  scene.traverse((node) => {
+    if (!node.isMesh || !node.material.isMeshStandardMaterial) return;
+    const m = node.material;
+    if (fixed.has(m)) return;
+    fixed.add(m);
+    const name = m.name;
+    if (windowNames.includes(name)) {
+      if (!panes.has(name)) panes.set(name, windows(name));
+      m.emissiveMap = panes.get(name);
+      m.emissive.setHex(0xffffff);
+      lit.set(m, name === "entryglass" || name === "door" ? 0.43 : 1.35);
+    } else if (m.map && (/^gate/.test(name) || ["rogers", "aquarium", "banner"].includes(name))) {
+      m.emissiveMap = m.map;
+      m.emissive.setHex(0xffffff);
+      lit.set(m, 0.65);
+    }
+    if (tower.includes(name)) streetShader(m, uniforms, true);
+    else if (
+      base.includes(name) ||
+      node.parent?.name.startsWith("parked-") ||
+      node.parent?.parent?.name === "player-car" ||
+      node.parent?.name === "pedestrians" ||
+      node.name.startsWith("street-")
+    ) {
+      streetShader(m, uniforms, false);
+    }
+  });
+  let outskirts = false;
+  return (pose, lights, broken, flight) => {
+    // flight creates the outlying buildings on demand with a clone of the facade.
+    if (flight && !outskirts) {
+      scene.traverse((node) => {
+        if (node.isInstancedMesh && node.material.name === "facade") lit.set(node.material, 1.35);
+        if (node.isMesh && node.material.name === "asphalt" && !fixed.has(node.material))
+          streetShader(node.material, uniforms, false);
+      });
+      outskirts = true;
+    }
+    if (lights !== uniforms.dark.value) {
+      uniforms.dark.value = lights;
+      for (const [m, intensity] of lit) m.emissiveIntensity = lights * intensity;
+    }
+    lamps.update(lights, broken);
+    const heading = flight ? flight.heading : pose.carHeading;
+    uniforms.carForward.value.set(Math.sin(heading), -Math.cos(heading));
+    uniforms.carPosition.value.set(flight ? flight.x : pose.carX, flight ? flight.z : pose.carZ);
+    uniforms.beamScale.value = flight ? 0.47 : 1;
+    uniforms.beamStrength.value = flight ? 1 - smooth(4, 28, flight.y) : pose.walking ? 0 : 1;
+    uniforms.tailGlow.value =
+      flight || pose.walking ? 0 : pose.brake > 0.02 || pose.impact > 0.08 ? 2.6 : 0.38;
+  };
+}
+
+export function createTime(scene, renderer, sky, street, district) {
+  const sun = new T.DirectionalLight(0xffe8c7, 4.2);
+  sun.castShadow = true;
+  const resolution = innerWidth < 700 ? 2048 : 4096;
+  sun.shadow.mapSize.set(resolution, resolution);
+  Object.assign(sun.shadow.camera, { left: -213, right: 213, bottom: -191, top: 191, near: 1, far: 1000 });
+  sun.shadow.normalBias = 0.044;
+  sun.shadow.bias = -0.00008;
+  sun.shadow.radius = 1.5;
+  const ambient = new T.HemisphereLight(0xcce0ff, 0xb3a798, 0.43);
+  scene.add(sun, sun.target, ambient);
+  scene.environment = street;
+  scene.fog = new T.FogExp2(0xc5d7e8, 0.00115);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.03;
+  const direction = { value: new T.Vector3() };
+  const daylight = { value: 1 },
+    dusk = { value: 0 };
+  atmosphere(scene, sky, direction, daylight, dusk);
+  const lights = cityLights(scene, district);
+  const shadowDirection = new T.Vector3();
+  const desired = new T.Vector3();
+  const amber = new T.Color(0xff8237),
+    white = new T.Color(0xffead0);
+  const air = new T.Color(0xcce0ff),
+    ground = new T.Color(0xb3a798);
+  const overcast = new T.Color(0xdf9e92);
+  const fogDay = new T.Color(0xc5d7e8),
+    fogAir = new T.Color(0xbcbec9);
+  let lastHour, lastMode, lit;
+  function update(pose, hour, flight, broken = "") {
+    const { x, z } = flight || pose;
+    if (lastHour !== hour || lastMode !== !!flight) {
+      lastHour = hour;
+      lastMode = !!flight;
+      const s = sunlight(hour);
+      lit = s.lights;
+      direction.value.set(s.x, s.y, s.z);
+      daylight.value = s.day;
+      dusk.value = s.twilight;
+      ambient.intensity = mix(0.29, 0.43, s.day);
+      ambient.color.setHex(0x7e9cde).lerp(air, s.day);
+      ambient.groundColor.setHex(0x63546a).lerp(ground, s.day);
+      sun.intensity = 4.2 * smooth(-0.025, 0.41, s.y);
+      sun.color.copy(amber).lerp(white, smooth(0.06, 0.58, s.y));
+      scene.environmentIntensity = mix(0.073, 0.48, s.day);
+      scene.fog.color
+        .setHex(0x18243e)
+        .lerp(flight ? fogAir : fogDay, s.day)
+        .lerp(overcast, s.twilight * 0.83);
+      scene.fog.density = flight ? 0.00048 : 0.00115;
+      desired.set(s.x, Math.max(0.06, s.y), s.z).normalize();
+    }
+    if (
+      Math.hypot(x - sun.target.position.x, z - sun.target.position.z) > 125 ||
+      (sun.intensity > 0 && shadowDirection.distanceToSquared(desired) > 0.00022)
+    ) {
+      shadowDirection.copy(desired);
+      sun.target.position.set(x, 0, z);
+      sun.position.copy(sun.target.position).addScaledVector(desired, 520);
+      renderer.shadowMap.needsUpdate = true;
+    }
+    lights(pose, lit, broken, flight);
+  }
+  return { update };
+}

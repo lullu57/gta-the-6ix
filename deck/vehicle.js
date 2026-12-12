@@ -275,6 +275,7 @@ export function createVehicle(scene, sedan, camera) {
   const lights = tailLights(body);
   body.add(plate());
   const car = new T.Object3D();
+  car.name = "player-car";
   car.add(body, ...wheels, contactShadow());
   scene.add(car);
   let effects;

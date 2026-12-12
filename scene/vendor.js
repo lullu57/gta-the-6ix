@@ -1,5 +1,6 @@
 export {
   AdditiveBlending,
+  BackSide,
   BoxGeometry,
   BufferGeometry,
   CanvasTexture,
@@ -20,6 +21,7 @@ export {
   PlaneGeometry,
   Quaternion,
   Scene,
+  ShaderMaterial,
   TextureLoader,
   Vector2,
   Vector3,

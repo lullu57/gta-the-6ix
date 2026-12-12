@@ -10,6 +10,8 @@ import { createRaces } from "./race.js";
 import { createAircraft } from "./aircraft.js";
 import { createAirfield } from "./airfield.js";
 import { flightPose, createInstruments } from "./flight-deck.js";
+import { cityClock } from "./clock.js";
+import { createTime } from "./time.js";
 import { createAudio } from "./audio.js";
 
 async function environment(name) {
@@ -17,36 +19,6 @@ async function environment(name) {
   const image = await new T.HDRLoader().loadAsync(file.href);
   image.mapping = T.EquirectangularReflectionMapping;
   return image;
-}
-
-function daylight(scene, renderer) {
-  const sun = new T.DirectionalLight(0xffe8c7, 4.2);
-  sun.target.position.set(-58, 0, -341);
-  sun.position.copy(sun.target.position).add(new T.Vector3(225, 162, -67));
-  sun.castShadow = true;
-  const resolution = innerWidth < 700 ? 2048 : 4096;
-  sun.shadow.mapSize.set(resolution, resolution);
-  Object.assign(sun.shadow.camera, { left: -213, right: 213, bottom: -191, top: 191, near: 1, far: 690 });
-  sun.shadow.normalBias = 0.044;
-  sun.shadow.bias = -0.00008;
-  sun.shadow.radius = 1.5;
-  scene.add(sun, sun.target, new T.HemisphereLight(0xcce0ff, 0xb3a798, 0.43));
-  scene.environmentIntensity = 0.48;
-  scene.backgroundIntensity = 1.7;
-  scene.fog = new T.FogExp2(0xc5d7e8, 0.00115);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = T.PCFShadowMap;
-  renderer.shadowMap.autoUpdate = false;
-  renderer.shadowMap.needsUpdate = true;
-  renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.03;
-  const offset = sun.position.clone().sub(sun.target.position);
-  return ({ x, z }) => {
-    if (Math.hypot(x - sun.target.position.x, z - sun.target.position.z) < 125) return;
-    sun.target.position.set(x, 0, z);
-    sun.position.copy(sun.target.position).add(offset);
-    renderer.shadowMap.needsUpdate = true;
-  };
 }
 
 function mount(world) {
@@ -82,7 +54,7 @@ function mount(world) {
   const events = new AbortController();
   const { signal } = events;
   const sound = createAudio(el(".sound"), signal);
-  let renderer, rig, drag, frame, shadows, drawMap, bounds, trees, races, props, parking, parked;
+  let renderer, rig, drag, frame, timer, lighting, drawMap, bounds, trees, races, props, parking, parked;
   let broken = "",
     lastBroken,
     wasMoving = false;
@@ -102,10 +74,12 @@ function mount(world) {
     ready = false,
     driveMode = "chase";
 
+  const clock = cityClock(view, { schedule, focus, signal });
   function focus() {
     world.focus({ preventScroll: true });
   }
   function schedule() {
+    clearTimeout(timer);
     if (ready && !frame) frame = requestAnimationFrame(draw);
   }
   function label(element, text) {
@@ -137,7 +111,8 @@ function mount(world) {
         rig.mode === "tower" || rig.mode === "intro" ? (flight ? "Plane view" : "Road view") : "CN Tower",
       );
     }
-    shadows(subject);
+    const hour = clock.update(now);
+    lighting.update(pose, hour, flight, broken);
     trees?.(subject);
     if (lastBroken !== broken) {
       const hits = props.sync(broken);
@@ -159,6 +134,7 @@ function mount(world) {
     else drawMap(pose, races.state);
     if (animating || racing || flying || subject.speed || subject.impact || (flight && flight.state !== 5))
       schedule();
+    else if (clock.active) timer = setTimeout(schedule, 500);
   }
   function resize() {
     if (!renderer) return;
@@ -180,8 +156,7 @@ function mount(world) {
       world.dataset.flight = String(Boolean(flight));
       world.dataset.walking = String(!flight && pose.walking);
       renderer.shadowMap.needsUpdate = true;
-      scene.fog.density = flight ? 0.00048 : 0.00115;
-      scene.fog.color.setHex(flight ? 0xbcbec9 : 0xc5d7e8);
+      clock.close();
       if (map.ariaExpanded === "true") toggleMap();
       if (flight) {
         races.suspend();
@@ -301,6 +276,7 @@ function mount(world) {
     schedule();
   }
   function toggleMap() {
+    clock.close();
     const open = map.getAttribute("aria-expanded") !== "true";
     map.setAttribute("aria-expanded", String(open));
     label(el(".map-control"), open ? "Close" : "M");
@@ -359,7 +335,7 @@ function mount(world) {
   world.addEventListener(
     "dblclick",
     (e) => {
-      if (!e.target.closest("button,a")) setMode(driveMode);
+      if (!e.target.closest("button,a,.time-panel")) setMode(driveMode);
     },
     { signal },
   );
@@ -367,8 +343,13 @@ function mount(world) {
     "keydown",
     (e) => {
       if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || !ready) return;
+      if (e.key === "Escape" && !el(".time-panel").hidden) {
+        clock.close();
+        return;
+      }
       if (e.code === "KeyR" && !flight) {
         if (map.ariaExpanded === "true") toggleMap();
+        clock.close();
         races.toggle();
         return;
       }
@@ -380,6 +361,7 @@ function mount(world) {
         if (map.ariaExpanded === "true") toggleMap();
         else setMode(driveMode);
       }
+      if (e.code === "KeyN" && map.ariaExpanded !== "true") clock.next();
       if (e.code === "KeyT") look.click();
       if (e.code === "KeyC") el(".camera").click();
       if (e.code === "KeyQ" && rig.rearView(true)) schedule();
@@ -388,6 +370,7 @@ function mount(world) {
         ["KeyW", "KeyA", "KeyS", "KeyD", "KeyE", "KeyF", "KeyL", "KeyX", "Space"].includes(e.code) ||
         e.code.startsWith("Arrow")
       ) {
+        clock.close();
         sound.activate(flight || pose);
         if (map.ariaExpanded === "true") toggleMap();
       }
@@ -411,7 +394,7 @@ function mount(world) {
     (e) => {
       if (!ready || e.button !== 0) return;
       if (e.target.closest("[data-action]")) sound.activate(flight || pose);
-      if (drag || e.target.closest("button,a,[role=slider],.event-picker")) return;
+      if (drag || e.target.closest("button,a,[role=slider],.event-picker,.time-panel")) return;
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
       world.setPointerCapture(e.pointerId);
       focus();
@@ -483,7 +466,6 @@ function mount(world) {
     const positions = JSON.parse(scenery.parking);
     parking = parkCars(scene, cars, positions);
     bounds = district.bounds;
-    shadows = daylight(scene, renderer);
     props = createProps(scene, district);
     races = createRaces(view, scene, cars[0], district, {
       positions,
@@ -496,6 +478,7 @@ function mount(world) {
     drawMap = navigation(map, district);
     roadRig = rig = createCameraRig(scene, camera, cars, district, parking);
     airfield = createAirfield(scene, district, maps);
+    lighting = createTime(scene, renderer, sky, street, district);
     resize();
     readPose();
     ready = true;
@@ -517,6 +500,7 @@ function mount(world) {
     events.abort();
     size.disconnect();
     changes.disconnect();
+    clearTimeout(timer);
     cancelAnimationFrame(frame);
     dispose();
     view.remove();
