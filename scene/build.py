@@ -8,6 +8,7 @@ import itertools
 import json
 import math
 import random
+import sys
 from collections import defaultdict
 
 import bpy
@@ -505,10 +506,15 @@ def landmark_roofs():
             polygon(cap, pts, high)
 
 
-def district():
+def district(custom=()):
+    profiles = {}
+    if city.midtown:
+        from nyc.setbacks import towers
+
+        profiles = towers(city.data)
     # a stable per-building palette keeps the view deterministic after extending the map
     for shape, h, key in city.buildings:
-        if key == 4321312:
+        if key in custom or (not city.midtown and key == 4321312):
             continue
         pts = [point(p) for p in shape.exterior.coords[:-1]]
         kind = random.Random(key).choice(
@@ -516,13 +522,21 @@ def district():
         )
         central = city.core.intersects(shape)
         # mill street and the former distillery have red masonry street fronts.
-        historic = (
-            h < 21 and -1150 < pts[0].x < -875 and 2340 < pts[0].y < 2710
-        ) or key in (24626769, 300884214, 15089986)
+        historic = not city.midtown and (
+            (h < 21 and -1150 < pts[0].x < -875 and 2340 < pts[0].y < 2710)
+            or key in (24626769, 300884214, 15089986)
+        )
         if key in (4942687, 330718925, 198500761):
             kind = "sand"
         if key in landmark_bases and city.data.get("details"):
             h = landmark_bases[key][1]
+        if city.midtown:
+            kind = city.layout.facade(h, key, kind)
+        if key in profiles:
+            h = profiles[key][0][1]
+            for polygon, top in profiles[key][1:]:
+                edges(kind, polygon, h, top, 30)
+                surface("stone", polygon, top)
         if h < 6 or historic:
             kind = "brick"
         extrude(pts, kind, h, 5 if kind == "brick" else 30)
@@ -549,7 +563,10 @@ def district():
         if h < 9 or not city.extent.intersects(shape):
             continue
         centre = point(shape.representative_point().coords[0])
-        detail = h > 40 and (centre - point((-95, 408))).length < 425
+        detail = (
+            h > 40
+            and (centre - point((0, 0) if city.midtown else (-95, 408))).length < 425
+        )
         for a, b in zip(pts, pts[1:] + pts[:1]):
             length = (b - a).length
             if length < 7:
@@ -602,12 +619,14 @@ def district():
                     a + up * 6 + out * 2,
                 )
                 wall("rim", a + out * 2, b + out * 2, 6, 6.4)
-        if h > 40 and (central or h > 85):
+        if h > 40 and key not in profiles and (central or h > 85):
             inner = [centre + (p - centre) * 0.54 for p in pts]
             extrude(inner, "stone", h + 5, 4, h)
             for v in pts:
                 if detail and (v - centre).length > 12:
                     box("steel", v + up * h * 0.5, 0.38, 0.38, h)
+    if city.midtown:
+        return
     # roundhouse brickwork and the sand and coaling tower
     pts = footprint(24008403)
     extrude(pts, "brick", 8, 5, roof="dark")
@@ -1003,7 +1022,7 @@ def strip(mat, start, end, left, right, z, scale=4, drop=0):
 
 
 tram_tracks = MultiLineString(
-    [line for kind, line in city.data["rails"] if kind == "tram"]
+    [line for kind, line in city.data.get("rails", []) if kind == "tram"]
 )
 
 
@@ -1409,6 +1428,8 @@ def street_end(line, width, s):
 
 
 def streets():
+    if city.midtown:
+        signs.update({name: "nyroad_" + name for name, *_ in city.roads})
     road = city.asphalt
     surface("asphalt", road, 0, 8.2)
     surface("path", city.walk, 0.145, 3)
@@ -1634,24 +1655,40 @@ def tree_positions():
         add_obstacle(p, 0.22)
 
     for p in city.data["trees"]:
+        if city.midtown and math.hypot(*p) < 150:
+            continue
         plant(p, 3.8)
+    if city.midtown:
+        city.layout.trees(city, plant)
+        return trees
     for s in range(156, 567, 9):
         plant(at(s, 9.1), 5)
     return trees
 
 
-tower()
-stadium()
-district()
-landmark_roofs()
-eaton_centre()
-waterfront()
-parking_lots()
-waterfront_details()
-railway()
-gardiner()
-streets()
-promenade()
+if city.midtown:
+    from nyc import landmarks
+
+    builder = sys.modules[__name__]
+    district(landmarks.custom_ids(city.data))
+    city.layout.ground(builder, city)
+    landmarks.build(builder, city)
+    streets()
+else:
+    tower()
+    stadium()
+    district()
+    landmark_roofs()
+    eaton_centre()
+    waterfront()
+    parking_lots()
+    waterfront_details()
+    railway()
+    gardiner()
+    streets()
+    promenade()
+
+
 for p, angle in city.cars:
     for d in (-1.27, 0, 1.27):
         add_obstacle(point(p) + radial(angle + tau / 4) * d, 0.99)

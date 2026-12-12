@@ -2,6 +2,7 @@
 
 import json
 import math
+import os
 from collections import defaultdict
 from pathlib import Path
 
@@ -19,23 +20,38 @@ from shapely import (
 )
 from shapely.affinity import scale
 
-ROOT = Path(__file__).resolve().parent.parent
-data = json.loads((ROOT / "scene/toronto.json").read_text())
-features = json.loads((ROOT / "scene/neighbourhood.json").read_text())["features"]
-area = box(*BOUNDS)
-core = box(-1950, -275, 380, 1670)
-extent = area.buffer(75, join_style="mitre")
-landmarks = {7969701, 24008403, 33296458, 32742038, 34320520, 197447638, 1086987729}
-parking = (177, 230, 239, 293, 300, 307, 395, 405, 490, 499, 545, 552)
-bays = ((166, 191), (223, 247), (286, 314), (387, 413), (482, 506), (536, 559))
-roads_by_id = {r["id"]: r for r in data["roads"]}
-bremner = LineString(
-    [
-        p
-        for i in (203963763, 542415688, 371542513, 23630613, 365986906)
-        for p in roads_by_id[i]["points"]
-    ]
-)
+SOURCE = Path(__file__).resolve().parent
+midtown = os.environ.get("MIDTOWN_OUTPUT")
+if midtown:
+    from nyc import layout
+
+    ROOT = Path(midtown).resolve()
+    if ROOT == SOURCE.parent or ROOT.name != "midtown-drive":
+        raise RuntimeError("use a separate output folder for midtown")
+    data = json.loads((SOURCE / "nyc/midtown.json").read_text())
+    features = {}
+    area = box(*data["bounds"])
+    core = box(-720, -440, 1020, 965)
+    extent = area.buffer(95, join_style="mitre")
+    landmarks = set()
+else:
+    ROOT = Path(__file__).resolve().parent.parent
+    data = json.loads((ROOT / "scene/toronto.json").read_text())
+    features = json.loads((ROOT / "scene/neighbourhood.json").read_text())["features"]
+    area = box(*BOUNDS)
+    core = box(-1950, -275, 380, 1670)
+    extent = area.buffer(75, join_style="mitre")
+    landmarks = {7969701, 24008403, 33296458, 32742038, 34320520, 197447638, 1086987729}
+    parking = (177, 230, 239, 293, 300, 307, 395, 405, 490, 499, 545, 552)
+    bays = ((166, 191), (223, 247), (286, 314), (387, 413), (482, 506), (536, 559))
+    roads_by_id = {r["id"]: r for r in data["roads"]}
+    bremner = LineString(
+        [
+            p
+            for i in (203963763, 542415688, 371542513, 23630613, 365986906)
+            for p in roads_by_id[i]["points"]
+        ]
+    )
 
 
 def parts(shape, kind=Polygon):
@@ -50,6 +66,8 @@ def parts(shape, kind=Polygon):
 
 def road_width(r):
     # widths in metres, including clearance to each curb where no survey width exists
+    if midtown:
+        return layout.width(r)
     if r["id"] in (203963763, 542415688, 371542513, 23630613):
         return 10
     if r["id"] in (
@@ -92,7 +110,8 @@ def connected(collection):
         for xy in line.coords:
             links[xy].add(idx)
     seen = set()
-    queue = list(links[(0, 0)])
+    seed = min(links, key=lambda xy: math.hypot(*xy)) if midtown else (0, 0)
+    queue = list(links[seed])
     while queue:
         idx = queue.pop()
         if idx in seen:
@@ -107,28 +126,34 @@ roads = connected(list(get_roads()))
 roadway = union_all(
     [line.buffer(width / 2, quad_segs=4) for _, width, _, line in roads]
 )
-shore = data["shore"]
-lake = (
-    Polygon([*shore, (2200, shore[-1][1]), (2200, shore[0][1])])
-    .buffer(0)
-    .difference(roadway.buffer(4))
-)
-stadium = scale(Point(-92, 192).buffer(1, quad_segs=16), 104.5, 117.5)
-tower = Point(-209, 357).buffer(24, quad_segs=12)
-special = [stadium, tower] + [
-    Polygon(features[str(key)])
-    for key in (
-        24008403,
-        33296458,
-        197447638,
-        34320520,
-        1104121988,
-        1104121989,
-        1104121990,
-        1086987729,
+if midtown:
+    lake = reserved = Polygon()
+    special = []
+else:
+    shore = data["shore"]
+    lake = (
+        Polygon([*shore, (2200, shore[-1][1]), (2200, shore[0][1])])
+        .buffer(0)
+        .difference(roadway.buffer(4))
     )
-]
-reserved = union_all(special).buffer(0)
+    stadium = scale(Point(-92, 192).buffer(1, quad_segs=16), 104.5, 117.5)
+    tower = Point(-209, 357).buffer(24, quad_segs=12)
+    special = [stadium, tower] + [
+        Polygon(features[str(key)])
+        for key in (
+            24008403,
+            33296458,
+            197447638,
+            34320520,
+            1104121988,
+            1104121989,
+            1104121990,
+            1086987729,
+        )
+    ]
+    reserved = union_all(special).buffer(0)
+
+
 clearance = roadway.buffer(1.2)
 
 
@@ -206,6 +231,10 @@ def bay(line, start, end, offset):
 
 
 def parking_lanes():
+    if midtown:
+        return layout.parking(
+            roads, structures, roadway, area, pose, bay, near_crossing
+        )
     # the original bremner bays share the same offsets as the close-up street props
     pockets = [bay(bremner, a, b, 5) for a, b in bays]
     cars = [pose(bremner, s, 6.23, 9) for s in parking]
