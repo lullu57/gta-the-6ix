@@ -394,6 +394,11 @@ export function createRaces(view, scene, car, district, controls) {
     update,
     toggle,
     navigate,
+    suspend() {
+      if (race || challenge) navigate(null, "");
+      else if (!panel.hidden) toggle(false);
+      objects(null);
+    },
     state,
     get open() {
       return !panel.hidden;

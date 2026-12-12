@@ -1,5 +1,7 @@
 use exact_game::*;
+mod airspace;
 mod district;
+mod flight;
 mod physics;
 mod route;
 use physics::Driver;
@@ -128,10 +130,17 @@ impl Game for TorontoDrive {
             .stick("drive", Stick::wasd().or_arrows().or_pad(Pad::Left))
             .button("brake", &["Space"])
             .button("interact", &["KeyE"])
+            .button("plane", &["KeyF"])
+            .button("relaunch", &["KeyX"])
+            .button("approach", &["KeyL"])
+            .button("climb", &["ArrowUp"])
+            .button("descend", &["ArrowDown"])
     }
 
     fn setup(w: &mut World, _: &Options) {
         w.insert_resource(Driver::default());
+        w.insert_resource(flight::Flight::default());
+        w.publish("flight", "");
         if !cfg!(target_arch = "wasm32") {
             spawn_scenery(w);
         }
@@ -149,6 +158,9 @@ impl Game for TorontoDrive {
     }
 
     fn tick(w: &mut World, input: &Input, _: &Options) {
+        if flight::tick(w, input) {
+            return;
+        }
         let dt = w.dt();
         let changed = w.resource_mut::<Driver>().step(
             input.stick("drive"),

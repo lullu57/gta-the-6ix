@@ -75,6 +75,20 @@ export function createAudio(button, signal) {
     if (!audio || !p || !enabled) return;
     const now = audio.currentTime;
     const speed = Math.abs(p.speed);
+    if (p.verticalSpeed !== undefined) {
+      // two blade passes per revolution, a separate low engine note and rushing air.
+      const pitch = 34 + 54 * p.throttle + Math.min(1, speed / 48) * 6;
+      motor.frequency.setTargetAtTime(pitch, now, 0.16);
+      bass.frequency.setTargetAtTime(pitch * 0.5, now, 0.18);
+      whine.frequency.setTargetAtTime(pitch * 2.012, now, 0.12);
+      exhaust.frequency.setTargetAtTime(205 + 460 * p.throttle, now, 0.18);
+      engine.gain.setTargetAtTime(p.state === 5 ? 0 : 0.015 + 0.032 * p.throttle, now, 0.13);
+      road.setTargetAtTime(Math.min(0.22, speed * 0.0038), now, 0.2);
+      intake.setTargetAtTime(0.09 * p.throttle, now, 0.1);
+      tyres.setTargetAtTime(0, now, 0.05);
+      lastImpact = 0;
+      return;
+    }
     const pitch = Math.max(30, p.rpm / 20);
     const load = p.throttle;
     motor.frequency.setTargetAtTime(pitch, now, 0.034);

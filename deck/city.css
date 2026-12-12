@@ -888,3 +888,407 @@ body:has(a[href^="/__dev/open"]) [data-testid="dashboard"] {
     max-width: 150px;
   }
 }
+
+/* plane selection, flight instruments and landing controls */
+[data-testid="flight"],
+.flight-deck,
+[data-flight="true"]
+  :is(
+    .racing,
+    .road-help,
+    .notice,
+    .tach,
+    .pin-help,
+    [data-testid="restart"],
+    [data-testid="interact"],
+    [data-testid="dashboard"]
+  ) {
+  display: none !important;
+}
+[data-testid="world"]:has(.event-picker:not([hidden]), .atlas[aria-expanded="true"])
+  :is(
+    [data-testid="plane"],
+    [data-testid="relaunch"],
+    [data-testid="approach"],
+    [data-testid="climb"],
+    [data-testid="descend"],
+    .flight-deck
+  ) {
+  visibility: hidden;
+}
+[data-testid="world"]
+  :is(
+    [data-testid="plane"],
+    [data-testid="relaunch"],
+    [data-testid="approach"],
+    [data-testid="climb"],
+    [data-testid="descend"]
+  ) {
+  box-sizing: border-box;
+  height: 42px;
+  padding: 0 16px !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px !important;
+  font-weight: 500;
+  gap: 8px;
+}
+[data-testid="plane"] {
+  left: 248px !important;
+  transition: left 0.18s;
+}
+[data-near="false"] [data-testid="plane"] {
+  left: 132px !important;
+}
+[data-testid="plane"]::before {
+  content: "";
+  width: 19px;
+  height: 19px;
+  background: #7af8d7;
+  clip-path: polygon(
+    44% 4%,
+    50% 0%,
+    56% 4%,
+    61% 35%,
+    99% 60%,
+    99% 70%,
+    60% 59%,
+    57% 84%,
+    72% 93%,
+    72% 100%,
+    50% 96%,
+    28% 100%,
+    28% 93%,
+    43% 84%,
+    40% 59%,
+    1% 70%,
+    1% 60%,
+    39% 35%
+  );
+  transform: rotate(35deg);
+}
+[data-flight="true"] [data-testid="plane"] {
+  left: 20px !important;
+}
+[data-flight="true"] [data-testid="plane"]::before {
+  clip-path: polygon(0% 46%, 38% 8%, 48% 19%, 23% 43%, 100% 43%, 100% 57%, 23% 57%, 48% 81%, 38% 92%, 0% 54%);
+  transform: none;
+}
+[data-testid="relaunch"] {
+  width: 88px;
+}
+[data-testid="approach"] {
+  left: 125px !important;
+}
+[data-flight="true"] .flight-deck {
+  display: block !important;
+  pointer-events: none;
+}
+.flight-help,
+.flight-message,
+.flight-data,
+.flight-bearing {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  background: var(--glass);
+  box-shadow: var(--rim);
+  border-radius: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.flight-help,
+.flight-message,
+.flight-bearing {
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.flight-bearing {
+  top: 20px;
+  height: 42px;
+  gap: 10px;
+  padding: 0 16px;
+  border-radius: 24px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+.compass {
+  color: #7af8d7;
+}
+.flight-data {
+  bottom: 36px;
+  right: 24px;
+  padding: 13px 17px 20px;
+  gap: 17px;
+  font-size: 12px;
+  color: #c7d6e4;
+}
+.flight-data span {
+  display: block;
+  font-size: 11px;
+  font-weight: 550;
+  letter-spacing: 0.15px;
+}
+.flight-data strong {
+  color: white;
+  font-size: 23px;
+  line-height: 1.25;
+  font-weight: 550;
+}
+.power-bar {
+  position: absolute;
+  left: 17px;
+  right: 17px;
+  bottom: 11px;
+  height: 3px;
+  border-radius: 2px;
+  background: #ffffff28;
+  overflow: hidden;
+}
+.power-bar i {
+  display: block;
+  background: #77f8d6;
+  height: 100%;
+  transform-origin: left;
+}
+.flight-help {
+  bottom: 36px;
+  gap: 16px;
+  padding: 11px 16px;
+  border-radius: 24px;
+  font-size: 13px;
+}
+.flight-help b {
+  display: inline-block;
+  background: #ffffff23;
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  margin-right: 4px;
+}
+.flight-message {
+  bottom: 92px;
+  gap: 8px;
+  padding: 10px 15px;
+  border-radius: 24px;
+  font-size: 13px;
+}
+.flight-message:has(strong:empty) {
+  display: none;
+}
+.flight-message strong {
+  color: #83fadb;
+  font-weight: 600;
+}
+.flight-deck:is([data-state="3"], [data-state="5"]) .flight-message strong {
+  color: #ffbd6e;
+}
+[data-flight="true"] .road-view .atlas:not([aria-expanded="true"]) {
+  height: 204px;
+  width: 185px;
+}
+[data-flight="true"] .road-view .atlas[aria-expanded="true"] {
+  width: min(90vw, 58vh);
+  height: min(130vw, 88vh);
+}
+[data-flight="true"] .street {
+  font-size: 12px;
+}
+@media (max-width: 1110px) {
+  .flight-help {
+    display: none;
+  }
+  .flight-message {
+    bottom: 130px;
+  }
+  .flight-bearing {
+    top: 75px;
+  }
+  .road-view:has(.timing:not([hidden])) .timing {
+    top: 74px;
+  }
+}
+@media (pointer: coarse), (max-width: 800px), (max-height: 520px) {
+  [data-testid="world"] :is([data-testid="plane"], [data-testid="approach"], [data-testid="relaunch"]) {
+    top: 12px !important;
+    height: 38px;
+    font-size: 13px !important;
+    padding: 0 12px !important;
+  }
+  [data-testid="plane"] {
+    left: 128px !important;
+  }
+  [data-near="false"] [data-testid="plane"] {
+    left: 54px !important;
+  }
+  [data-flight="true"] [data-testid="plane"] {
+    left: 10px !important;
+  }
+  [data-testid="approach"] {
+    left: 106px !important;
+  }
+  [data-testid="relaunch"] {
+    width: 76px;
+    right: 10px !important;
+  }
+  .flight-help {
+    display: none;
+  }
+  .flight-bearing {
+    top: 62px;
+    height: 34px;
+    font-size: 12px;
+  }
+  .flight-message {
+    top: 104px;
+    bottom: auto;
+    font-size: 12px;
+    padding: 8px 11px;
+    gap: 6px;
+  }
+  .flight-data {
+    bottom: 26px;
+    right: 12px;
+    gap: 10px;
+    padding: 11px 12px 15px;
+  }
+  .flight-data strong {
+    font-size: 19px;
+  }
+  .flight-data span {
+    font-size: 10px;
+  }
+  .power-bar {
+    left: 12px;
+    right: 12px;
+    bottom: 8px;
+  }
+  [data-flight="true"] .road-view .atlas:not([aria-expanded="true"]) {
+    width: 142px;
+    height: 147px;
+  }
+  [data-testid="world"] [data-testid="climb"],
+  [data-testid="world"] [data-testid="descend"] {
+    width: 89px;
+    padding: 0 !important;
+  }
+  [data-flight="true"] [data-testid="brake"] {
+    left: 114px !important;
+    height: 42px !important;
+  }
+}
+@media (pointer: coarse) {
+  .flight-data {
+    bottom: 145px;
+  }
+}
+@media (max-width: 560px) {
+  [data-testid="world"]:not([data-flight="true"]) [data-testid="plane"] {
+    top: 59px !important;
+    left: 10px !important;
+    transition: none;
+  }
+  [data-flight="true"] [data-testid="approach"] {
+    top: 59px !important;
+    left: 10px !important;
+  }
+  [data-flight="true"] .flight-bearing {
+    left: auto;
+    right: 10px;
+    transform: none;
+  }
+  [data-flight="true"] .flight-data {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px 9px;
+    width: 151px;
+    font-size: 10px;
+  }
+  .flight-data .power {
+    grid-column: span 2;
+    display: flex;
+    align-items: baseline;
+  }
+  .power strong {
+    font-size: 13px;
+    margin-left: auto;
+  }
+  .flight-message {
+    flex-direction: column;
+    gap: 1px;
+    border-radius: 13px;
+  }
+  .timing:not([hidden]) {
+    left: 56%;
+  }
+  [data-flight="true"] .tools .look {
+    padding: 0 9px !important;
+  }
+}
+@media (max-width: 365px) {
+  [data-flight="true"] .tools .look {
+    display: none !important;
+  }
+  [data-flight="true"] .road-view .atlas:not([aria-expanded="true"]) {
+    width: 132px;
+    height: 134px;
+  }
+  [data-flight="true"] [data-testid="brake"] {
+    width: 64px !important;
+  }
+}
+@media (max-height: 520px) {
+  [data-flight="true"] .road-view .atlas:not([aria-expanded="true"]) {
+    top: 62px;
+    height: 132px;
+    width: 134px;
+  }
+  [data-flight="true"] .road-view .atlas[aria-expanded="true"] {
+    top: 50%;
+    width: 67vh;
+    height: 94vh;
+  }
+  .flight-bearing {
+    top: 61px;
+    left: auto;
+    right: 10px;
+    transform: none;
+  }
+  .flight-message {
+    top: 61px;
+  }
+  .flight-data {
+    bottom: 28px;
+    right: 148px;
+  }
+}
+@media (max-width: 735px) and (max-height: 520px) {
+  .flight-data {
+    bottom: 144px;
+    right: 12px;
+    display: block;
+    padding: 8px;
+    width: 114px;
+  }
+  .flight-data span {
+    display: inline-block;
+    margin-right: 4px;
+  }
+  .flight-data strong {
+    font-size: 13px;
+  }
+  .flight-data .power,
+  .power-bar {
+    display: none;
+  }
+  .flight-message {
+    flex-direction: column;
+    gap: 0;
+    border-radius: 12px;
+  }
+  [data-flight="true"] .road-view .atlas:not([aria-expanded="true"]) {
+    height: 100px;
+  }
+}

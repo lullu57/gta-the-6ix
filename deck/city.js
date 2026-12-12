@@ -7,6 +7,9 @@ import { createCameraRig } from "./camera.js";
 import { navigation } from "./navigation.js";
 import { createProps } from "./props.js";
 import { createRaces } from "./race.js";
+import { createAircraft } from "./aircraft.js";
+import { createAirfield } from "./airfield.js";
+import { flightPose, createInstruments } from "./flight-deck.js";
 import { createAudio } from "./audio.js";
 
 async function environment(name) {
@@ -83,6 +86,13 @@ function mount(world) {
   let broken = "",
     lastBroken,
     wasMoving = false;
+  const instruments = createInstruments(view);
+  let flight = null,
+    lastFlight = "",
+    roadRig,
+    airRig,
+    airfield;
+  let groundView = "chase";
   const tach = el(".tach");
   const rpm = tach.querySelector("i");
   const gear = tach.querySelector("b");
@@ -108,17 +118,27 @@ function mount(world) {
     const dt = lastTime ? Math.min(0.05, Math.max(0, (now - lastTime) / 1000)) : 1 / 60;
     lastTime = now;
     parking.sync(parked);
-    const animating = rig.update(pose, dt);
+    const subject = flight || pose;
+    if (flight && !airRig) airRig = createAircraft(scene, camera);
+    rig = flight ? airRig : roadRig;
+    airfield(flight, dt);
+    const animating = rig.update(subject, dt);
     if (view.dataset.camera !== rig.mode) {
       view.dataset.camera = rig.mode;
       label(
         el(".camera span"),
-        { chase: "Chase", driver: "Driver", cinematic: "Cinema", free: "Free look" }[rig.mode] || "Camera",
+        flight && rig.mode === "driver"
+          ? "Cockpit"
+          : { chase: "Chase", driver: "Driver", cinematic: "Cinema", free: "Free look" }[rig.mode] ||
+              "Camera",
       );
-      label(look, rig.mode === "tower" || rig.mode === "intro" ? "Road view" : "CN Tower");
+      label(
+        look,
+        rig.mode === "tower" || rig.mode === "intro" ? (flight ? "Plane view" : "Road view") : "CN Tower",
+      );
     }
-    shadows(pose);
-    trees?.(pose);
+    shadows(subject);
+    trees?.(subject);
     if (lastBroken !== broken) {
       const hits = props.sync(broken);
       if (hits) sound.crash(pose);
@@ -129,14 +149,16 @@ function mount(world) {
     if (wasMoving && !props.active) renderer.shadowMap.needsUpdate = true;
     wasMoving = Boolean(props.active);
     if (view.dataset.flying !== String(props.active)) view.dataset.flying = String(props.active);
-    const racing = races.update(pose, now, broken, parked);
+    const racing = !flight && races.update(pose, now, broken, parked);
     renderer.render(scene, camera);
     if (status.isConnected) {
       status.remove();
       focus();
     }
-    drawMap(pose, races.state);
-    if (animating || racing || flying || pose.speed || pose.impact) schedule();
+    if (flight) drawMap.flight(flight);
+    else drawMap(pose, races.state);
+    if (animating || racing || flying || subject.speed || subject.impact || (flight && flight.state !== 5))
+      schedule();
   }
   function resize() {
     if (!renderer) return;
@@ -147,7 +169,57 @@ function mount(world) {
     renderer.setSize(w, h, false);
     schedule();
   }
+  function readFlight() {
+    const raw = world.querySelector("[data-testid=flight]")?.textContent || "";
+    if (!ready || raw === lastFlight) return false;
+    const previous = flight;
+    flight = flightPose(raw);
+    lastFlight = raw;
+    if (Boolean(previous) !== Boolean(flight)) {
+      drag = null;
+      world.dataset.flight = String(Boolean(flight));
+      world.dataset.walking = String(!flight && pose.walking);
+      renderer.shadowMap.needsUpdate = true;
+      scene.fog.density = flight ? 0.00048 : 0.00115;
+      scene.fog.color.setHex(flight ? 0xbcbec9 : 0xc5d7e8);
+      if (map.ariaExpanded === "true") toggleMap();
+      if (flight) {
+        races.suspend();
+        roadRig.park(pose);
+        groundView = driveMode;
+        driveMode = "chase";
+        camera.far = 6500;
+        camera.near = 0.55;
+      } else {
+        airRig?.hide();
+        camera.far = 1900;
+        camera.near = 0.15;
+        driveMode = groundView;
+        roadRig.reset();
+        roadRig.setMode(driveMode);
+      }
+      camera.updateProjectionMatrix();
+      focus();
+    }
+    if (flight) {
+      if (
+        previous &&
+        ((flight.state === 0 && previous.state !== 0) ||
+          Math.hypot(flight.x - previous.x, flight.z - previous.z) > 50)
+      ) {
+        airRig?.hide();
+        driveMode = "chase";
+      }
+      if (flight.state === 5 && previous?.state !== 5) sound.crash(previous || flight);
+      if (flight.state === 4 && previous?.state !== 4) sound.beep(true);
+      instruments(flight);
+    }
+    sound.update(flight || pose);
+    schedule();
+    return true;
+  }
   function readPose() {
+    readFlight();
     const raw = world.querySelector("[data-testid=city-pose]")?.textContent;
     const nextParked = world.querySelector("[data-testid=parked]")?.textContent || "";
     const nextBroken = world.querySelector("[data-testid=broken]")?.textContent || "";
@@ -215,7 +287,7 @@ function mount(world) {
     label(gear, transmission < 0 ? "R" : String(transmission));
     rpm.style.transform = "scaleX(" + Math.min(1, engineRpm / 7400) + ")";
     tach.classList.toggle("redline", engineRpm >= 6500);
-    sound.update(pose);
+    if (!flight) sound.update(pose);
     schedule();
   }
   function setMode(mode) {
@@ -236,7 +308,7 @@ function mount(world) {
   map.addEventListener(
     "click",
     (e) => {
-      if (map.ariaExpanded === "true" && e.detail && drawMap && !e.target.closest(".map-footer")) {
+      if (!flight && map.ariaExpanded === "true" && e.detail && drawMap && !e.target.closest(".map-footer")) {
         const goal = drawMap.location(e.clientX, e.clientY);
         if (goal) races.navigate(goal, "Waypoint");
       }
@@ -247,7 +319,7 @@ function mount(world) {
   el(".sound").addEventListener(
     "click",
     () => {
-      sound.toggle(pose);
+      sound.toggle(flight || pose);
       focus();
     },
     { signal },
@@ -255,7 +327,7 @@ function mount(world) {
   el(".camera").addEventListener(
     "click",
     () => {
-      if (!rig || pose?.walking) return;
+      if (!rig || (!flight && pose?.walking)) return;
       setMode({ chase: "driver", driver: "cinematic", cinematic: "chase" }[rig.mode] || driveMode);
     },
     { signal },
@@ -277,7 +349,7 @@ function mount(world) {
         races?.reset();
         setMode("chase");
       }
-      if (e.target.closest("[data-testid=interact],[data-testid=brake]")) focus();
+      if (e.target.closest("[data-action]")) focus();
     },
     { signal, capture: true },
   );
@@ -292,7 +364,7 @@ function mount(world) {
     "keydown",
     (e) => {
       if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || !ready) return;
-      if (e.code === "KeyR") {
+      if (e.code === "KeyR" && !flight) {
         if (map.ariaExpanded === "true") toggleMap();
         races.toggle();
         return;
@@ -309,8 +381,11 @@ function mount(world) {
       if (e.code === "KeyC") el(".camera").click();
       if (e.code === "KeyQ" && rig.rearView(true)) schedule();
       if (e.code === "KeyM") toggleMap();
-      if (["KeyW", "KeyA", "KeyS", "KeyD", "KeyE", "Space"].includes(e.code) || e.code.startsWith("Arrow")) {
-        sound.activate(pose);
+      if (
+        ["KeyW", "KeyA", "KeyS", "KeyD", "KeyE", "KeyF", "KeyL", "KeyX", "Space"].includes(e.code) ||
+        e.code.startsWith("Arrow")
+      ) {
+        sound.activate(flight || pose);
         if (map.ariaExpanded === "true") toggleMap();
       }
     },
@@ -332,8 +407,7 @@ function mount(world) {
     "pointerdown",
     (e) => {
       if (!ready || e.button !== 0) return;
-      if (e.target.closest("[data-testid=drive],[data-testid=interact],[data-testid=brake]"))
-        sound.activate(pose);
+      if (e.target.closest("[data-action]")) sound.activate(flight || pose);
       if (drag || e.target.closest("button,a,[role=slider],.event-picker")) return;
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
       world.setPointerCapture(e.pointerId);
@@ -417,10 +491,12 @@ function mount(world) {
       reset: () => world.querySelector("[data-testid=restart]").click(),
     });
     drawMap = navigation(map, district);
-    rig = createCameraRig(scene, camera, cars, district, parking);
+    roadRig = rig = createCameraRig(scene, camera, cars, district, parking);
+    airfield = createAirfield(scene, district, maps);
     resize();
     readPose();
     ready = true;
+    readFlight();
     draw(performance.now());
   }
   start().catch((error) => {

@@ -1,6 +1,7 @@
 shape Hud
   speed: number
   pose: string
+  flight: string
   broken: string
   parked: string
   ticks: number
@@ -24,6 +25,7 @@ component TorontoDrive
     main width="100%" height="100%" color="#ffffff"
       canvas surface=world(restart=again) testId="world" width="100%" height="100%" position="relative"
         text hud.pose testId="city-pose" aria-hidden=true font-size=0
+        text hud.flight testId="flight" aria-hidden=true font-size=0
         text hud.broken testId="broken" aria-hidden=true font-size=0
         text hud.parked testId="parked" aria-hidden=true font-size=0
         text `${hud.ticks}` testId="ticks" aria-hidden=true font-size=0
@@ -34,8 +36,26 @@ component TorontoDrive
           text "Restart"
         button action="interact" testId="interact" aria-label="Enter or exit car" position="absolute" top=20 left=20 font-size=14 padding=12 border-radius=24 background-color="#0b1725de"
           text "Car"
+        button action="plane" testId="plane" aria-label="Switch between plane and street" position="absolute" top=20 left=242 font-size=14 padding=12 border-radius=24 background-color="#0b1725de"
+          if hud.flight != ""
+            text "Street"
+          else
+            text "Fly"
+        if hud.flight != ""
+          button action="relaunch" testId="relaunch" aria-label="Reset plane on runway" position="absolute" top=20 right=20 font-size=14 padding=12 border-radius=24 background-color="#0b1725de"
+            text "Reset"
+          button action="approach" testId="approach" aria-label="Practice landing" position="absolute" top=20 left=138 font-size=14 padding=12 border-radius=24 background-color="#0b1725de"
+            text "Practice landing"
         if viewport.pointer == "coarse"
           button action="drive" role="slider" testId="drive" aria-label="Drive and steer" position="absolute" bottom=28 right=20 width="6.5rem" height="6.5rem" border-radius="3.25rem" background-color="#162431cc"
-            text "Drive"
+            if hud.flight != ""
+              text "Fly"
+            else
+              text "Drive"
           button action="brake" testId="brake" aria-label="Handbrake" position="absolute" bottom=32 left=20 width="5rem" height="3.125rem" border-radius=25 background-color="#162431cc"
             text "Brake"
+          if hud.flight != ""
+            button action="climb" testId="climb" position="absolute" bottom=85 left=14 font-size=14 padding=12 border-radius=22 background-color="#162431cc"
+              text "Climb"
+            button action="descend" testId="descend" position="absolute" bottom=32 left=14 font-size=14 padding=12 border-radius=22 background-color="#162431cc"
+              text "Descend"

@@ -1,4 +1,5 @@
 // local x is south, local z is west. every view of the map faces north.
+import { flightChart } from "./flight-deck.js";
 import { shortName as abbreviate, eaton } from "./routes.js";
 const landmarks = [
   [...eaton, "Eaton Centre"],
@@ -249,6 +250,13 @@ export function navigation(button, district) {
       z = west - (cx - rect.left - left) / scale;
     if (x < north || x > south || z < east || z > west) return null;
     return [x, z];
+  };
+  let chart;
+  draw.flight = (p) => {
+    const fromGround = Boolean(last);
+    last = null;
+    chart ??= flightChart(button, atlas, district.bounds);
+    chart(p, fromGround);
   };
   return draw;
 }
