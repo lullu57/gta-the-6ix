@@ -1,4 +1,4 @@
-use super::airspace;
+use super::{airspace, district::BOUNDS};
 use exact_game::*;
 use std::f32::consts::FRAC_PI_2;
 
@@ -7,10 +7,10 @@ const STALL: f32 = 17.;
 const CRUISE: f32 = 320.;
 const CEILING: f32 = 720.;
 const STRIP_Z: f32 = -155.;
-const NORTH: f32 = -2550.;
+const NORTH: f32 = BOUNDS[0] - 600.;
 const SOUTH: f32 = 2350.;
-const EAST: f32 = -2200.;
-const WEST: f32 = 950.;
+const EAST: f32 = BOUNDS[1] - 600.;
+const WEST: f32 = BOUNDS[3] + 600.;
 
 // these discriminants are the flight states published to the web instruments.
 #[derive(Clone, Copy, Default, PartialEq, Data)]

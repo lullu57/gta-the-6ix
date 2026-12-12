@@ -63,22 +63,24 @@ fn depart_over_downtown_and_bank_back_at_the_boundary() {
     assert_eq!(airborne[9], 2., "{airborne:?}");
     assert!(airborne[1] > 4. && airborne[8] > 4.);
     let mut turned = false;
-    for _ in 0..100 {
+    let mut northmost = airborne[0];
+    for _ in 0..175 {
         g.run(1000.);
         let p = flight(&g);
         assert_eq!(p[9], 2., "{p:?}");
         assert!(
-            p[0] > -2550. && p[0] < 2350. && p[2] > -2200. && p[2] < 950.,
+            p[0] > -4230. && p[0] < 2350. && p[2] > -3600. && p[2] < 2400.,
             "{p:?}"
         );
         if p[0] < -200. {
             assert!(p[1] > 300. && p[1] < 321., "{p:?}");
         }
+        northmost = northmost.min(p[0]);
         turned |= p[10] == 1.;
     }
     let inbound = flight(&g);
     assert!(
-        turned && inbound[10] == 0. && inbound[0] > -1500.,
+        northmost < -3630. && turned && inbound[10] == 0. && inbound[0] > -1500.,
         "{inbound:?}"
     );
 }
@@ -201,7 +203,7 @@ fn a_stalled_plane_drops_its_nose_and_recovers_under_power() {
     tap(&mut g, "KeyF");
     g.hold("KeyW", 24500.);
     g.key_down("KeyS");
-    for _ in 0..150 {
+    for _ in 0..175 {
         g.run(100.);
         if flight(&g)[9] == 3. {
             break;

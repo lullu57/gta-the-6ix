@@ -289,7 +289,7 @@ function mount(world) {
     (e) => {
       if (!flight && map.ariaExpanded === "true" && e.detail && drawMap && !e.target.closest(".map-footer")) {
         const goal = drawMap.location(e.clientX, e.clientY);
-        if (goal) races.navigate(goal, "Waypoint");
+        if (goal) races.navigate(goal.point, goal.name);
       }
       toggleMap();
     },

@@ -5,6 +5,9 @@ import { canvasMap, randomStream } from "./surfaces.js";
 const size = 10240;
 const north = -7040;
 const west = 4420;
+// the ends of the surveyed shoreline in local metres (south, west).
+const westShore = [1294.93, 2503.19],
+  eastShore = [827.5, -3579.17];
 
 function coastline(ctx, surface) {
   // reuse the actual lake triangles to preserve slips, piers and the harbour.
@@ -21,8 +24,8 @@ function coastline(ctx, surface) {
     else ctx.lineTo(u, v);
   }
   ctx.fill();
-  ctx.fillRect(0, 1060 - north, west - 1486, 4000);
-  ctx.fillRect(west + 2131, -312 - north, size, 4000);
+  ctx.fillRect(0, westShore[0] - north, west - westShore[1], 4000);
+  ctx.fillRect(west - eastShore[1], eastShore[0] - north, size, 4000);
   ctx.fillRect(0, 2100 - north, size, 4000);
 }
 
@@ -54,8 +57,13 @@ function water(group) {
   // the short extensions bring water up through the base mesh beyond the survey.
   for (const [x, y, z, w, h] of [
     [0, -1.22, 0, 18000, 18000],
-    [5030, -0.03, 5243, 7940, 7514],
-    [4344, -0.03, -5565.5, 9312, 6869],
+    ...[westShore, eastShore].map(([x, z]) => [
+      (9000 + x) / 2,
+      -0.03,
+      (9000 * Math.sign(z) + z) / 2,
+      9000 - x,
+      9000 - Math.abs(z),
+    ]),
   ]) {
     const ground = new T.Mesh(
       new T.PlaneGeometry(w, h).rotateX(-Math.PI / 2),
@@ -120,7 +128,7 @@ function outskirts(group, scene, bounds) {
             const px = a * sin + b * cos,
               pz = b * sin - a * cos;
             if (px > minX - 85 && px < maxX + 85 && pz > minZ - 85 && pz < maxZ + 85) continue;
-            const inside = px > -2550 && px < 2350 && pz > -2200 && pz < 950;
+            const inside = px > minX - 600 && px < 2350 && pz > minZ - 600 && pz < maxZ + 600;
             const sy = 7 + random() ** 2 * (inside ? 12 : 45) + (inside || random() > 0.06 ? 0 : 46);
             const sx = 22 + random() * 19,
               sz = 19 + random() * 22;

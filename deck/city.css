@@ -478,8 +478,8 @@ body:has(a[href^="/__dev/open"]) [data-testid="dashboard"] {
   box-shadow: 0 0 10px #fa434f88;
 }
 .road-view .atlas[aria-expanded="true"] {
-  width: min(86vw, 74vh, 930px);
-  height: min(calc(100vw + 38px), 87vh, 1125px);
+  width: min(90vw, 98vh, 1140px);
+  height: min(calc(75vw + 38px), calc(82vh + 38px), 990px);
   z-index: 6;
 }
 .pin-help {
@@ -760,8 +760,8 @@ body:has(a[href^="/__dev/open"]) [data-testid="dashboard"] {
     font-size: 11px;
   }
   .road-view .atlas[aria-expanded="true"] {
-    width: min(94vw, 69vh);
-    height: min(calc(112vw + 30px), 83vh);
+    width: min(94vw, 94vh);
+    height: min(calc(79vw + 30px), calc(79vh + 30px));
   }
   .event-list {
     padding: 18px;
@@ -1090,8 +1090,8 @@ body:has(a[href^="/__dev/open"]) [data-testid="dashboard"] {
   width: 185px;
 }
 [data-flight="true"] .road-view .atlas[aria-expanded="true"] {
-  width: min(90vw, 58vh);
-  height: min(130vw, 88vh);
+  width: min(90vw, 76vh);
+  height: min(calc(99vw + 38px), 88vh);
 }
 [data-flight="true"] .street {
   font-size: 12px;
@@ -1247,7 +1247,7 @@ body:has(a[href^="/__dev/open"]) [data-testid="dashboard"] {
   }
   [data-flight="true"] .road-view .atlas[aria-expanded="true"] {
     top: 50%;
-    width: 67vh;
+    width: 78vh;
     height: 94vh;
   }
   .flight-bearing {

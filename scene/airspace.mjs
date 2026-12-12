@@ -5,11 +5,14 @@ import assert from "node:assert/strict";
 const binary = await readFile(new URL("../deck/bremner.glb", import.meta.url));
 const end = 20 + binary.readUInt32LE(12);
 const gltf = JSON.parse(binary.toString("utf8", 20, end));
-const originX = -2160,
-  originZ = -1950,
-  width = 930,
-  depth = 860,
-  cell = 3;
+const { bounds } = JSON.parse(await readFile(new URL("../deck/district.json", import.meta.url), "utf8"));
+const [north, east, south, west] = bounds;
+const cell = 3,
+  margin = 180;
+const originX = Math.floor((north - margin) / cell) * cell,
+  originZ = Math.floor((east - margin) / cell) * cell,
+  width = Math.ceil((south + margin - originX) / cell),
+  depth = Math.ceil((west + margin - originZ) / cell);
 const grid = Buffer.alloc(width * depth * 2);
 function attribute(id) {
   const a = gltf.accessors[id],

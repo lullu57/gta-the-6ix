@@ -1,10 +1,17 @@
 // local x is south, local z is west. every view of the map faces north.
+import { spatialGrid } from "./spatial.js";
 import { flightChart } from "./flight-deck.js";
 import { shortName as abbreviate, eaton } from "./routes.js";
 const landmarks = [
   [...eaton, "Eaton Centre"],
   [-209, -357, "CN Tower"],
   [-92, -192, "Rogers Centre"],
+  [-1118.77, -2557.4, "Distillery"],
+  [-1568.6, 854.67, "Kensington"],
+  [-3020.84, 183.1, "ROM"],
+  [-2508.92, 36, "Queen’s Park"],
+  [-2200.4, 439.2, "U of T"],
+  [-897.44, -1640.67, "St. Lawrence"],
 ];
 export function navigation(button, district) {
   const {
@@ -40,7 +47,8 @@ export function navigation(button, district) {
     }
   }
   pen.lineJoin = pen.lineCap = "round";
-  const segments = [];
+  const segments = [],
+    nearby = spatialGrid(64);
   for (const road of roads) {
     path(road.points);
     pen.lineWidth = road.width;
@@ -51,13 +59,22 @@ export function navigation(button, district) {
         [x1, z1] = road.points[i];
       const dx = x1 - x,
         dz = z1 - z;
-      if (dx || dz) segments.push({ x, z, dx, dz, square: dx * dx + dz * dz, name: abbreviate(road.name) });
+      if (!dx && !dz) continue;
+      const segment = { x, z, dx, dz, square: dx * dx + dz * dz, name: abbreviate(road.name) };
+      segments.push(segment);
+      nearby.add(
+        Math.min(x, x1) - 32,
+        Math.min(z, z1) - 32,
+        Math.max(x, x1) + 32,
+        Math.max(z, z1) + 32,
+        segment,
+      );
     }
   }
   function street(pose) {
     let best = Infinity,
       label = "Downtown Toronto";
-    for (const { x, z, dx, dz, square, name } of segments) {
+    for (const { x, z, dx, dz, square, name } of nearby.at(pose.x, pose.z)) {
       const t = Math.max(0, Math.min(1, ((pose.x - x) * dx + (pose.z - z) * dz) / square));
       const d = (x + t * dx - pose.x) ** 2 + (z + t * dz - pose.z) ** 2;
       if (d < best && d < 32 ** 2) {
@@ -72,6 +89,7 @@ export function navigation(button, district) {
   const address = button.querySelector(".street");
   let last;
   let transform;
+  const targets = [];
   function draw(pose, nav) {
     const full = button.getAttribute("aria-expanded") === "true";
     const w = canvas.clientWidth,
@@ -153,6 +171,10 @@ export function navigation(button, district) {
       ctx.font = "500 12px system-ui";
       const avoid = [];
       for (const name of [
+        "Bloor St W",
+        "College St",
+        "Bathurst St",
+        "Queen St E",
         "Yonge St",
         "Dundas St W",
         "Queen St W",
@@ -193,15 +215,20 @@ export function navigation(button, district) {
         }
       }
     }
+    targets.length = 0;
     for (const [x, z, title] of landmarks) {
       ctx.beginPath();
       ctx.arc(X(z), Y(x), 3, 0, Math.PI * 2);
       ctx.fillStyle = "#ffcf79";
       ctx.fill();
       if (full) {
-        ctx.font = "600 12px system-ui";
-        const py = Y(x) + (title === "Rogers Centre" && w < 500 ? 15 : -10);
-        labelAt(title, X(z), py, "#ffdc97");
+        ctx.font = w < 480 ? "600 11px system-ui" : "600 12px system-ui";
+        const half = ctx.measureText(title).width / 2;
+        const px = Math.max(half + 6, Math.min(w - half - 6, X(z)));
+        const below = title === "Rogers Centre" || (w < 520 && ["U of T", "St. Lawrence"].includes(title));
+        const py = Y(x) + (below ? 17 : -10);
+        targets.push({ px, py, half, x, z, title });
+        labelAt(title, px, py, "#ffdc97");
       }
     }
     if (pose.walking) {
@@ -246,10 +273,19 @@ export function navigation(button, district) {
     if (!transform) return null;
     const { left, top, scale } = transform;
     const rect = canvas.getBoundingClientRect();
+    for (const { px, py, half, x, z, title } of targets) {
+      const dx = cx - rect.left,
+        dy = cy - rect.top;
+      if (
+        (Math.abs(dx - px) < half + 2 && Math.abs(dy - py + 4) < 8) ||
+        Math.hypot(dx - left - (west - z) * scale, dy - top - (x - north) * scale) < 6
+      )
+        return { point: [x, z], name: title };
+    }
     const x = (cy - rect.top - top) / scale + north,
       z = west - (cx - rect.left - left) / scale;
     if (x < north || x > south || z < east || z > west) return null;
-    return [x, z];
+    return { point: [x, z], name: "Waypoint" };
   };
   let chart;
   draw.flight = (p) => {

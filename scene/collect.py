@@ -1,17 +1,86 @@
-"""extract the local, reproducible map input from openstreetmap map.json exports.
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["osmium==4.2.0"]
+# ///
+"""extract downtown from the Toronto BBBike OpenStreetMap regional snapshot.
 
-usage: uv run scene/collect.py <scene.json> <east.json> <west.json> <south.json> <downtown.json>
-the first four legacy exports are local files. use downtown.ql with overpass
-for the new district. the compact extract in toronto.json builds fully offline.
+usage: uv run scene/collect.py Toronto.osm.pbf
+legacy osm map.json exports can be appended to override individual ways.
+the compact extract in toronto.json is the only input needed for offline builds.
 """
 
 import json
 import sys
 from pathlib import Path
 
+from area import BOUNDS
+
 ways, nodes = {}, {}
 bounds = []
+# these ways form the mainland from west to east in lake ontario relation 1206310.
+coast = (216862026, 22952597, 1249107412, 1249107413, 1249107411)
+shorelines = {}
+
+
+def load_pbf(path):
+    import osmium
+
+    x1, y1, x2, y2 = BOUNDS
+    west, east = (d / 80500 - 79.3915229 for d in (y1 - 360, y2 + 360))
+    south, north = (43.6407061 - d / 111100 for d in (x2 + 360, x1 - 360))
+    bounds.append([west, south, east, north])
+    kinds = osmium.osm.NODE | osmium.osm.WAY
+    # keep only relevant ways and tagged nodes. no province-wide maps in memory.
+    processor = osmium.FileProcessor(str(path), kinds).with_locations("flex_mem")
+    processor = processor.with_filter(
+        osmium.filter.KeyFilter(
+            "highway",
+            "building",
+            "building:part",
+            "man_made",
+            "railway",
+            "amenity",
+            "landuse",
+            "public_transport",
+            "leisure",
+            "name",
+            "natural",
+            "entrance",
+            "service",
+            "source",
+        )
+    )
+    for entry in processor:
+        if entry.is_node():
+            if ("natural" not in entry.tags and "entrance" not in entry.tags) or not (
+                south <= entry.lat <= north and west <= entry.lon <= east
+            ):
+                continue
+            nodes[entry.id] = {
+                "lat": entry.lat,
+                "lon": entry.lon,
+                "tags": dict(entry.tags),
+            }
+        elif entry.nodes:
+            loc = entry.nodes[0].location
+            if entry.id not in coast and not (
+                south <= loc.lat <= north and west <= loc.lon <= east
+            ):
+                continue
+            refs = []
+            for n in entry.nodes:
+                refs.append(n.ref)
+                if n.ref not in nodes:
+                    nodes[n.ref] = {"lat": n.lat, "lon": n.lon}
+            ways[entry.id] = {"nodes": refs, "tags": dict(entry.tags)}
+    # the small untagged connector joining two of the lake boundary ways is
+    # covered by the direct link between their adjacent terminal vertices.
+
+
 for filename in sys.argv[1:]:
+    if filename.endswith(".pbf"):
+        load_pbf(filename)
+        continue
     tile = json.loads(Path(filename).read_bytes())
     if "bounds" in tile:
         bounds.append(
@@ -35,7 +104,8 @@ def position(n):
 
 def in_district(p, margin=0):
     x, y = p
-    return -1950 - margin <= x <= 380 + margin and -275 - margin <= y <= 1670 + margin
+    x1, y1, x2, y2 = BOUNDS
+    return x1 - margin <= x <= x2 + margin and y1 - margin <= y <= y2 + margin
 
 
 def number(tag, fallback=0):
@@ -49,14 +119,53 @@ roads, buildings, rails, paths, parks, piers, elevated = [], [], [], [], [], [],
 shore = []
 lots, gardens, platforms, trails, aisles = [], [], [], [], []
 mall = {"towers": [], "entrances": []}
+# surveyed wings and roofs of civic landmarks. retain these as separate meshes
+# above the footprint so collision boundaries still match the walkable streets.
+landmark_parts = {
+    "city_hall": {
+        27767543,
+        27767544,
+        27767545,
+        293907515,
+        963504341,
+        963504342,
+        963504345,
+    },
+    "museum": {*range(992716625, 992716657), 992753871},
+    "legislature": range(960958805, 960958890),
+    "convocation": range(1013942047, 1013942078),
+    "gooderham": {304467234},
+    "market": {304467236},
+}
+part_ids = {key: name for name, ids in landmark_parts.items() for key in ids}
+details = []
 connectors = {5103833: "Bremner Boulevard", 41363028: "Bremner Boulevard"}
 for key, w in sorted(ways.items()):
     t = w.get("tags", {})
     h = t.get("highway")
     name = t.get("name", connectors.get(key))
     pts = [position(nodes[n]) for n in w["nodes"]]
+    if key in coast:
+        shorelines[key] = pts
+        continue
     if not any(in_district(p, 360) for p in pts):
         continue
+    if key in part_ids and t.get("building:part") and pts[0] == pts[-1]:
+        height = number(t.get("height"))
+        if height:
+            details.append(
+                {
+                    "landmark": part_ids[key],
+                    "id": key,
+                    "points": pts[:-1],
+                    "height": height,
+                    "base": number(t.get("min_height")),
+                    "material": t.get("building:material"),
+                    "roof": t.get("roof:shape", "flat"),
+                    "rise": number(t.get("roof:height")),
+                    "direction": number(t.get("roof:direction")),
+                }
+            )
     if key == 4321312:
         mall["outline"] = pts
         for node in w["nodes"][:-1]:
@@ -65,11 +174,10 @@ for key, w in sorted(ways.items()):
                 mall["entrances"].append(position(nodes[node]))
     if key in (34545732, 54777875, 117894877):
         mall["towers"].append({"points": pts, "height": number(t["height"])})
-    if key == 22952597:  # mainland boundary of lake ontario, relation 1206310
-        shore = pts
-    elif (
+    if (
         h in {"primary", "secondary", "tertiary", "residential", "unclassified"}
         and name
+        and t.get("access") not in ("private", "no")
     ):
         if t.get("bicycle") == "designated" and t.get("width") == "2":
             continue
@@ -85,7 +193,9 @@ for key, w in sorted(ways.items()):
     ):
         if t.get("location") == "underground" or number(t.get("min_height")) > 2:
             continue
-        height = number(t.get("height")) or number(t.get("building:levels")) * 3.25
+        height = number(t.get("height"))
+        if height < 1:
+            height = number(t.get("building:levels")) * 3.25
         buildings.append({"id": key, "height": round(height, 1), "points": pts[:-1]})
     elif t.get("leisure") == "park" and pts[0] == pts[-1]:
         parks.append(pts)
@@ -175,11 +285,16 @@ for key, pts in [
                 "points": pts,
             }
         )
+for way in coast:
+    points = shorelines.get(way, [])
+    if points:
+        shore.extend(points[1:] if shore and points[0] == shore[-1] else points)
 result = {
     "source": "© OpenStreetMap contributors, ODbL 1.0. https://www.openstreetmap.org/copyright",
     "origin": "metres south and east of 43.6407061,-79.3915229",
     "bounds": bounds,
     "mall": mall,
+    "details": details,
     "roads": roads,
     "buildings": buildings,
     "trees": trees,
@@ -195,6 +310,8 @@ result = {
     "platforms": platforms,
     "trails": trails,
 }
+if not details and not any(f.endswith(".pbf") for f in sys.argv[1:]):
+    result.pop("details")
 if not all(result.values()):
     raise ValueError({key: len(val) for key, val in result.items()})
 Path(__file__).with_name("toronto.json").write_text(

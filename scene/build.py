@@ -379,6 +379,132 @@ def stadium():
         wall("gate" + str(5 + i), p - t * 5.7, p + t * 5.7, 5.7, 8.2, fit=True)
 
 
+# first storeys are a single connected shell. on top, the individual wings
+# start at its roof to avoid drawing overlapping coplanar faces.
+landmark_bases = {
+    198500761: ("city_hall", 8),
+    4942687: ("museum", 6),
+    15089986: ("legislature", 20),
+    330718925: ("convocation", 6.5),
+    300884214: ("gooderham", 18),
+    24626769: ("market", 19),
+}
+
+
+def landmark_roofs():
+    # the street outline drives ground collision. the individual osm building
+    # parts control the skyline, including the two city hall crescents.
+    bases = dict(landmark_bases.values())
+    for part in city.data.get("details", []):
+        footprint = Polygon(part["points"])
+        if not footprint.is_valid or footprint.area < 0.1:
+            continue
+        name = part["landmark"]
+        low, high = max(part["base"], bases[name]), part["height"]
+        if high <= low:
+            continue
+        roof = part["roof"]
+        eaves = max(low, high - part["rise"])
+        material = {
+            "legislature": "brick",
+            "city_hall": "concrete",
+            "convocation": "stone",
+            "market": "brick",
+            "gooderham": "brick",
+        }.get(name, "sand")
+        if part["material"] == "glass":
+            material = "slate"
+        if part["material"] == "metal":
+            material = "cladding"
+        cap = {
+            "museum": "rim",
+            "legislature": "lift",
+            "convocation": "steel",
+            "gooderham": "cladding",
+            "market": "bronze",
+        }.get(name, "roof")
+        pts = [point(p) for p in part["points"]]
+        centre = point(footprint.centroid.coords[0])
+        if roof == "skillion":
+            # roof direction is the downhill bearing measured clockwise from north.
+            slope = radial(-math.radians(part["direction"]))
+            along = [p.dot(slope) for p in pts]
+            length = max(along) - min(along)
+            if length < 0.01:
+                continue
+            top = [
+                p + up * (eaves + (high - eaves) * (s - min(along)) / length)
+                for p, s in zip(pts, along)
+            ]
+            for i, p in enumerate(pts):
+                a, b = top[i - 1], top[i]
+                quad(material, pts[i - 1] + up * low, p + up * low, b, a, 5)
+                if name == "museum" and (b - a).length > 4:
+                    tube("glass", a, b, 0.27, 4)
+            points = np.array(part["points"], dtype=np.float64)
+            indices = mapbox_earcut.triangulate_float64(
+                points, np.array([len(pts)], np.uint32)
+            )
+            for tri in indices.reshape((-1, 3)):
+                batches[cap].append(
+                    (tuple(top[i] for i in tri), [(0, 0), (1, 0), (1, 1)])
+                )
+            continue
+        if low < eaves:
+            edges(
+                material,
+                footprint,
+                low,
+                eaves,
+                30 if material in ("sand", "slate") else 5,
+            )
+        if roof == "dome":
+            radius = math.sqrt(footprint.area / math.pi)
+            rise = high - eaves
+            revolved(
+                centre,
+                [
+                    (eaves + rise * math.sin(a), radius * math.cos(a), cap)
+                    for a in [i * math.pi / 16 for i in range(9)]
+                ],
+                32,
+            )
+        elif roof == "pyramidal":
+            peak = centre + up * high
+            for i, p in enumerate(pts):
+                batches[cap].append(
+                    (
+                        (pts[i - 1] + up * eaves, p + up * eaves, peak),
+                        [(0, 0), (1, 0), (0.5, 1)],
+                    )
+                )
+        elif roof == "gabled":
+            a, b, c = [
+                point(p)
+                for p in footprint.minimum_rotated_rectangle.exterior.coords[:3]
+            ]
+            u, v = b - a, c - b
+            if u.length < v.length:
+                u, v = v, u
+            for side in (-1, 1):
+                ridge = centre + up * high
+                edge = centre + up * eaves + v * (side * 0.5)
+                quad(cap, edge - u / 2, edge + u / 2, ridge + u / 2, ridge - u / 2)
+                end = centre + u * (side * 0.5)
+                batches[material].append(
+                    (
+                        (
+                            end - v / 2 + up * eaves,
+                            end + v / 2 + up * eaves,
+                            end + up * high,
+                        ),
+                        [(0, 0), (1, 0), (0.5, 1)],
+                    )
+                )
+        else:
+            polygon(cap, pts, high)
+
+
 def district():
     # a stable per-building palette keeps the view deterministic after extending the map
     for shape, h, key in city.buildings:
@@ -388,9 +514,38 @@ def district():
         kind = random.Random(key).choice(
             ["facade", "slate", "balcony", "sand", "slate"]
         )
-        if h < 6:
+        central = city.core.intersects(shape)
+        # mill street and the former distillery have red masonry street fronts.
+        historic = (
+            h < 21 and -1150 < pts[0].x < -875 and 2340 < pts[0].y < 2710
+        ) or key in (24626769, 300884214, 15089986)
+        if key in (4942687, 330718925, 198500761):
+            kind = "sand"
+        if key in landmark_bases and city.data.get("details"):
+            h = landmark_bases[key][1]
+        if h < 6 or historic:
             kind = "brick"
         extrude(pts, kind, h, 5 if kind == "brick" else 30)
+        if historic:
+            for a, b in zip(pts, pts[1:] + pts[:1]):
+                axis = (b - a).normalized()
+                out = Vector((axis.y, -axis.x, 0)) * (
+                    1 if shape.exterior.is_ccw else -1
+                )
+                count = int((b - a).length / 3.4)
+                for level in range(1, int(h) - 2, 4):
+                    for j in range(count):
+                        mid = a + (b - a) * ((j + 0.5) / count) + out * 0.12
+                        wall(
+                            "entryglass",
+                            mid - axis * 0.93,
+                            mid + axis * 0.93,
+                            level,
+                            level + 2.34,
+                            fit=True,
+                        )
+                wall("stone", a + out * 0.1, b + out * 0.1, h - 0.45, h)
+            continue
         if h < 9 or not city.extent.intersects(shape):
             continue
         centre = point(shape.representative_point().coords[0])
@@ -403,7 +558,12 @@ def district():
             out = Vector((n.y, -n.x, 0))
             if not shape.exterior.is_ccw:
                 out = -out
-            near_street = LineString([a[:2], b[:2]]).dwithin(city.roadway, 26)
+            edge = LineString([a[:2], b[:2]])
+            if not central:
+                if length > 9 and city.roadway.dwithin(edge, 15):
+                    wall("entryglass", a + out * 0.17, b + out * 0.17, 0.3, 4, 5)
+                continue
+            near_street = city.roadway.dwithin(edge, 26)
             if detail and near_street:
                 # projecting slab edges and setbacks on the closest towers
                 depth = {"balcony": 1.5, "slate": 0.35, "facade": 0.72, "sand": 0.9}[
@@ -442,7 +602,7 @@ def district():
                     a + up * 6 + out * 2,
                 )
                 wall("rim", a + out * 2, b + out * 2, 6, 6.4)
-        if h > 40:
+        if h > 40 and (central or h > 85):
             inner = [centre + (p - centre) * 0.54 for p in pts]
             extrude(inner, "stone", h + 5, 4, h)
             for v in pts:
@@ -917,7 +1077,7 @@ def promenade():
     # inset amber reflectors trace the centre curb without obstructing the driving lane
     for s in range(154, 310, 6):
         p = at(s, -5.45, 0.144)
-        if city.roadway.distance(Point(p[:2])) > 0.24:
+        if not city.roadway.dwithin(Point(p[:2]), 0.24):
             box("amber", p, 0.11, 0.25, 0.046, bearing(s))
     for s in range(30, 581, 31):
         right = 270 if s == 278 else s
@@ -1034,9 +1194,23 @@ def export():
     for name, faces in batches.items():
         mesh = bpy.data.meshes.new(name)
         verts, polys, coords = [], [], []
+        # adjacent pavement triangles share positions. keep each loop's uv and
+        # face normal so walls and the tops of curbs retain a hard edge.
+        shared = {}
         for vs, uv in faces:
-            polys.append(tuple(range(len(verts), len(verts) + len(vs))))
-            verts.extend(vs)
+            if len(vs) == 3:
+                indices = []
+                for vertex in vs:
+                    index = shared.setdefault(tuple(vertex), len(verts))
+                    if index == len(verts):
+                        verts.append(vertex)
+                    indices.append(index)
+                if len(set(indices)) < 3:
+                    continue
+                polys.append(indices)
+            else:
+                polys.append(tuple(range(len(verts), len(verts) + len(vs))))
+                verts.extend(vs)
             coords.extend(uv)
         mesh.from_pydata(verts, [], polys)
         layer = mesh.uv_layers.new(name="uv")
@@ -1078,9 +1252,25 @@ signs = {
     "Bay Street": "bay",
     "University Avenue": "university",
     "Church Street": "church",
+    "College Street": "college",
+    "Bloor Street West": "bloor",
+    "Bathurst Street": "bathurst",
+    "Parliament Street": "parliament",
+    "Carlton Street": "carlton",
+    "Sherbourne Street": "sherbourne",
+    "Jarvis Street": "jarvis",
     **{
         f"{n} Street {d}": n.lower()
-        for n in ("King", "Queen", "Dundas", "Wellington", "Richmond", "Adelaide")
+        for n in (
+            "King",
+            "Queen",
+            "Dundas",
+            "Wellington",
+            "Richmond",
+            "Adelaide",
+            "Wellesley",
+            "Gerrard",
+        )
         for d in ("East", "West")
     },
 }
@@ -1227,7 +1417,7 @@ def streets():
                 continue
             side = 1 if one or (s // 35) % 2 else -1
             p, angle = pose(line, s, side * (width / 2 + 1.08))
-            if not any(Point(xy).dwithin(Point(p), 14) for xy in city.junctions):
+            if not city.near_crossing(Point(p), 14):
                 lamp(point(p), angle, side)
         for side in [-1, 1]:
             if one and side < 0:
@@ -1245,7 +1435,7 @@ def streets():
 
 
 def waterfront():
-    ground = rectangle(-3600, -2000, 2100, 3400)
+    ground = rectangle(-4800, -3000, 2100, 4100)
     surface("path", ground.difference(city.lake), -0.055, 3.5)
     surface("lake", ground.intersection(city.lake), -1.22)
     quay = LineString(city.shore).intersection(city.extent.buffer(60))
@@ -1255,9 +1445,8 @@ def waterfront():
             wall("concrete", a, b, -1.25, 0.08)
         for s in range(8, int(line.length), 9):
             p = point(line.interpolate(s).coords[0])
-            if (
-                city.area.contains(Point(p[:2]))
-                and city.roadway.distance(Point(p[:2])) > 6
+            if city.area.contains(Point(p[:2])) and not city.roadway.dwithin(
+                Point(p[:2]), 6
             ):
                 tube("dark", p, p + up * 0.72, 0.16)
                 tube("steel", p + up * 0.72, p + up * 0.84, 0.2)
@@ -1440,6 +1629,7 @@ def tree_positions():
 tower()
 stadium()
 district()
+landmark_roofs()
 eaton_centre()
 waterfront()
 parking_lots()

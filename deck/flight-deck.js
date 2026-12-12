@@ -93,8 +93,11 @@ export function flightChart(button, atlas, bounds) {
     ctx = canvas.getContext("2d");
   const address = button.querySelector(".street");
   const [north, east, south, west] = bounds;
-  const airWidth = 3150,
-    airHeight = 4900;
+  const airWest = west + 600,
+    airNorth = north - 600;
+  const airWidth = airWest - east + 600,
+    airHeight = 2350 - airNorth;
+  const strip = airWest + 155;
   const map = document.createElement("canvas");
   map.width = airWidth / 2;
   map.height = airHeight / 2;
@@ -104,28 +107,28 @@ export function flightChart(button, atlas, bounds) {
   g.fillRect(0, 0, airWidth, airHeight);
   g.fillStyle = "#174968";
   g.beginPath();
-  g.moveTo(0, 3100);
-  g.lineTo(airWidth, 2500);
+  g.moveTo(0, 1295 - airNorth);
+  g.lineTo(airWidth, -270 - airNorth);
   g.lineTo(airWidth, airHeight);
   g.lineTo(0, airHeight);
   g.fill();
-  g.drawImage(atlas, 950 - west, north + 2550, west - east, south - north);
+  g.drawImage(atlas, airWest - west, north - airNorth, west - east, south - north);
   g.fillStyle = "#2a5657";
   g.beginPath();
-  g.roundRect(960, 3220, 280, 900, 130);
+  g.roundRect(strip - 145, 670 - airNorth, 280, 900, 130);
   g.fill();
   g.strokeStyle = "#e6bf76";
   g.lineWidth = 10;
   g.setLineDash([32, 28]);
   g.beginPath();
-  g.moveTo(1105, 2820);
-  g.lineTo(1105, 4820);
+  g.moveTo(strip, 270 - airNorth);
+  g.lineTo(strip, 2270 - airNorth);
   g.stroke();
   g.setLineDash([]);
   g.fillStyle = "#f4f9ed";
-  g.fillRect(1082, 3290, 46, 760);
+  g.fillRect(strip - 23, 740 - airNorth, 46, 760);
   g.fillStyle = "#1a2c3c";
-  g.fillRect(1099, 3310, 12, 720);
+  g.fillRect(strip - 6, 760 - airNorth, 12, 720);
   let last;
   return (p, force) => {
     const full = button.ariaExpanded === "true";
@@ -149,10 +152,10 @@ export function flightChart(button, atlas, bounds) {
       canvas.height = Math.round(h * dpr);
     }
     const scale = full ? Math.min((w - 10) / airWidth, (h - 10) / airHeight) : w / 3400;
-    const left = full ? (w - airWidth * scale) / 2 : w / 2 - (950 - p.z) * scale;
-    const top = full ? (h - airHeight * scale) / 2 : h / 2 - (2550 + p.x) * scale;
-    const X = (z) => left + (950 - z) * scale,
-      Y = (x) => top + (2550 + x) * scale;
+    const left = full ? (w - airWidth * scale) / 2 : w / 2 - (airWest - p.z) * scale;
+    const top = full ? (h - airHeight * scale) / 2 : h / 2 - (p.x - airNorth) * scale;
+    const X = (z) => left + (airWest - z) * scale,
+      Y = (x) => top + (x - airNorth) * scale;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = "#0c1725";
     ctx.fillRect(0, 0, w, h);

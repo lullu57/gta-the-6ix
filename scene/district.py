@@ -5,11 +5,13 @@ import math
 from collections import defaultdict
 from pathlib import Path
 
+from area import BOUNDS
 from shapely import (
     LineString,
     MultiLineString,
     Point,
     Polygon,
+    STRtree,
     box,
     line_merge,
     prepare,
@@ -20,7 +22,8 @@ from shapely.affinity import scale
 ROOT = Path(__file__).resolve().parent.parent
 data = json.loads((ROOT / "scene/toronto.json").read_text())
 features = json.loads((ROOT / "scene/neighbourhood.json").read_text())["features"]
-area = box(-1950, -275, 380, 1670)
+area = box(*BOUNDS)
+core = box(-1950, -275, 380, 1670)
 extent = area.buffer(75, join_style="mitre")
 landmarks = {7969701, 24008403, 33296458, 32742038, 34320520, 197447638, 1086987729}
 parking = (177, 230, 239, 293, 300, 307, 395, 405, 490, 499, 545, 552)
@@ -129,6 +132,10 @@ reserved = union_all(special).buffer(0)
 clearance = roadway.buffer(1.2)
 
 
+for shape in (extent, reserved, clearance, roadway, lake, core):
+    prepare(shape)
+
+
 def get_buildings():
     for b in data["buildings"]:
         if b["id"] in landmarks or len(b["points"]) < 3:
@@ -140,7 +147,7 @@ def get_buildings():
             shape = shape.difference(reserved.buffer(0.15))
         if clearance.intersects(shape):
             shape = shape.difference(clearance)
-        for piece in parts(shape.simplify(0.28)):
+        for piece in parts(shape.simplify(0.28 if core.intersects(shape) else 0.65)):
             if piece.area > 14 and piece.area / piece.length > 0.35:
                 h = b["height"] or (
                     5 if piece.area < 95 else 12 if piece.area < 450 else 20
@@ -163,6 +170,13 @@ for name, width, _, line in roads:
     for xy in line.coords:
         junctions[xy][name] = max(width, junctions[xy].get(name, 0))
 junctions = {xy: widths for xy, widths in junctions.items() if len(widths) >= 2}
+
+
+crossings = STRtree([Point(xy) for xy in junctions])
+
+
+def near_crossing(geometry, margin):
+    return crossings.query(geometry, predicate="dwithin", distance=margin).size > 0
 
 
 def pose(line, s, offset=0, span=2):
@@ -205,13 +219,22 @@ def parking_lanes():
         "Navy Wharf Court",
     }
     for name, width, one, line in roads:
-        if name not in side_streets or one or line.length < 100:
+        if (
+            name not in side_streets
+            or one
+            or line.length < 100
+            or not core.intersects(line)
+        ):
             continue
         for s in range(38, int(line.length) - 18, 29):
             pocket = bay(line, s - 10, s + 10, width / 2)
-            if structures.distance(pocket) < 3 or lake.distance(pocket) < 4:
+            if (
+                not core.contains(pocket)
+                or structures.dwithin(pocket, 3)
+                or lake.dwithin(pocket, 4)
+            ):
                 continue
-            if any(Point(xy).distance(pocket) < 13 for xy in junctions):
+            if near_crossing(pocket, 13):
                 continue
             seats = [pose(line, s + d, width / 2 + 1.23) for d in (-3.25, 3.25)]
             if min(roadway.distance(Point(p)) for p, _ in seats) < 1.1:
