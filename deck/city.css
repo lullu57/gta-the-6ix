@@ -1472,3 +1472,173 @@ body:has(a[href^="/__dev/open"]) [data-testid="dashboard"] {
     overflow: auto;
   }
 }
+
+/* the two airport tabs launch departures. the service card follows the selected flight. */
+[data-flight="true"] :is([data-testid="bishop"], [data-testid="pearson"]) {
+  height: 42px;
+  box-sizing: border-box;
+  top: 20px !important;
+  width: 67px;
+  padding: 0 !important;
+  font-weight: 650;
+  font-size: 13px !important;
+  border: 0;
+  letter-spacing: 0.45px;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+}
+[data-testid="world"] [data-testid="bishop"] {
+  left: 198px !important;
+  border-radius: 22px 7px 7px 22px !important;
+}
+[data-testid="world"] [data-testid="pearson"] {
+  left: 267px !important;
+  border-radius: 7px 22px 22px 7px !important;
+}
+[data-testid="world"][data-airport="YTZ"] [data-testid="bishop"],
+[data-testid="world"][data-airport="YYZ"] [data-testid="pearson"] {
+  background: #84f4dc !important;
+  color: #0b2b32 !important;
+  box-shadow: 0 2px 8px #071d2c33;
+}
+[data-testid="world"]:has(.atlas[aria-expanded="true"]) :is([data-testid="bishop"], [data-testid="pearson"]) {
+  visibility: hidden;
+}
+.service {
+  position: absolute;
+  top: 78px;
+  left: 20px;
+  padding: 12px 15px;
+  border-radius: 16px;
+  background: var(--glass);
+  box-shadow: var(--rim);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.service div {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+.service strong {
+  color: #8afae0;
+  font-size: 15px;
+}
+.service span {
+  font-weight: 620;
+}
+.service small {
+  display: block;
+  margin-top: 4px;
+  color: #c5d5e4;
+  font-size: 12px;
+}
+[data-flight="true"] .road-view .atlas[aria-expanded="true"] {
+  width: min(92vw, 1080px, 118vh);
+  height: min(68vw, 767px, 85vh);
+}
+@media (min-height: 521px) {
+  [data-flight="true"] .road-view[data-camera="driver"] .atlas:not([aria-expanded="true"]) {
+    top: max(165px, 21%);
+  }
+}
+@media (max-width: 970px), (pointer: coarse), (max-height: 520px) {
+  [data-flight="true"] :is([data-testid="bishop"], [data-testid="pearson"]) {
+    width: 55px;
+    height: 38px;
+    top: 12px !important;
+  }
+  [data-testid="world"] [data-testid="bishop"] {
+    left: 171px !important;
+  }
+  [data-testid="world"] [data-testid="pearson"] {
+    left: 228px !important;
+  }
+  [data-flight="true"] [data-testid="approach"] {
+    left: 105px !important;
+    top: 12px !important;
+    height: 38px;
+    padding: 0 12px !important;
+  }
+  .service {
+    top: 61px;
+    left: 10px;
+    padding: 8px 10px;
+    font-size: 11px;
+    border-radius: 12px;
+  }
+  .service strong {
+    font-size: 12px;
+  }
+  .service small {
+    font-size: 10px;
+    margin-top: 2px;
+  }
+}
+@media (max-width: 685px) {
+  [data-testid="world"] [data-testid="bishop"] {
+    left: 76px !important;
+    top: 59px !important;
+  }
+  [data-testid="world"] [data-testid="pearson"] {
+    left: 133px !important;
+    top: 59px !important;
+  }
+  [data-flight="true"] [data-testid="approach"] {
+    left: 10px !important;
+    top: 59px !important;
+  }
+  .service {
+    top: 106px;
+  }
+  [data-flight="true"] .flight-bearing {
+    right: 58px;
+    left: auto;
+    transform: none;
+  }
+  [data-flight="true"] .flight-message {
+    top: 106px;
+    left: auto;
+    right: 10px;
+    transform: none;
+    max-width: 48%;
+    flex-direction: column;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.25;
+  }
+}
+@media (max-height: 520px) {
+  .service {
+    left: auto;
+    right: 10px;
+    top: 104px;
+  }
+  [data-flight="true"] .flight-message {
+    top: 62px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+  }
+}
+@media (max-height: 520px) and (max-width: 685px) {
+  .service {
+    display: none;
+  }
+  [data-flight="true"] .road-view .atlas:not([aria-expanded="true"]) {
+    top: 106px;
+  }
+}
+@media (max-width: 355px) {
+  [data-flight="true"] .flight-bearing {
+    padding: 0 8px;
+    gap: 3px;
+  }
+  .service div {
+    gap: 6px;
+  }
+  .service {
+    font-size: 10px;
+  }
+}

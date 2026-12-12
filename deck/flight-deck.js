@@ -1,20 +1,36 @@
 // the flight resource owns all motion. these instruments only read its published state.
-import { coastline } from "./horizon.js";
+
 const heading = (angle) => ((Math.round((angle * 180) / Math.PI + 90) % 360) + 360) % 360;
 const bearing = (angle) => String(heading(angle) || 360).padStart(3, "0") + "°";
 
 export function flightPose(raw) {
   if (!raw) return null;
   const fields = raw.split(",").map(Number);
-  if (fields.length !== 11 || !fields.every(Number.isFinite)) return null;
-  const [x, y, z, heading, pitch, bank, speed, throttle, verticalSpeed, state, turnback] = fields;
-  return { x, y, z, heading, pitch, bank, speed, throttle, verticalSpeed, state, turnback };
+  if (fields.length !== 13 || !fields.every(Number.isFinite)) return null;
+  const [x, y, z, heading, pitch, bank, speed, throttle, verticalSpeed, state, turnback, type, runway] =
+    fields;
+  return {
+    x,
+    y,
+    z,
+    heading,
+    pitch,
+    bank,
+    speed,
+    throttle,
+    verticalSpeed,
+    state,
+    turnback,
+    jet: type === 1,
+    runway,
+  };
 }
 
 export function createInstruments(view) {
   const box = document.createElement("div");
   box.className = "flight-deck";
   box.innerHTML = `
+    <div class="service" title="Simulated airline service"><div><strong></strong><span></span></div><small></small></div>
     <div class="flight-bearing"><span class="compass"></span><strong></strong></div>
     <div class="flight-data">
       <div><span>Airspeed</span><strong class="airspeed"></strong> km/h</div>
@@ -42,7 +58,28 @@ export function createInstruments(view) {
     set(title, text);
     set(hint, detail);
   }
-  return (p) => {
+  const service = find(".service");
+  let strips,
+    arriving = false,
+    previous;
+  function render(p) {
+    const strip = strips[p.runway];
+    const { along, cross, aligned } = positionOnStrip(p, strip);
+    const inbound = aligned && Math.abs(cross) < 90;
+    if (!previous || previous.jet !== p.jet || p.state === 0) arriving = false;
+    if (p.state === 2 && along < 0 && inbound && p.y < 110 && p.verticalSpeed < 0) arriving = true;
+    if (p.state === 4) arriving = true;
+    previous = p;
+    const site = strip.code;
+    const scheduled = site === (p.jet ? "YYZ" : "YTZ");
+    const number = p.jet ? (arriving ? "AC 403" : "AC 402") : arriving ? "PD 2458" : "PD 2457";
+    set(service.querySelector("strong"), scheduled ? number : "Dash 8-400");
+    set(
+      service.querySelector("span"),
+      scheduled ? (arriving ? "YUL → " + site : site + " → YUL") : site + " · Free flight",
+    );
+    set(service.querySelector("small"), p.jet ? "Air Canada · A220-300" : "Porter · Dash 8-400");
+    const runway = strip.name.split("/")[0];
     const direction = heading(p.heading);
     set(airspeed, String(Math.round(p.speed * 3.6)));
     set(altitude, String(Math.round(p.y)));
@@ -66,69 +103,110 @@ export function createInstruments(view) {
     if (p.turnback) return notice("Turning back", "Edge of flight area");
     if (p.state === 0)
       return notice(
-        "Island runway 36",
+        strip.airport + " · " + runway,
         touch.matches ? "Push the stick up to take off" : "Hold W to take off",
       );
     if (p.state === 1 || p.state === 4)
-      return notice("Takeoff", p.throttle < 0.6 ? "Increase throttle" : "Liftoff at 83 km/h");
-    const inbound = p.x >= 740 && p.x <= 2350 && Math.abs(p.z + 155) < 150 && Math.sin(p.heading) < -0.9;
-    const approaching = p.x > 1500 && inbound && p.y < 140;
+      return notice(
+        "Takeoff",
+        p.throttle < 0.6 ? "Increase throttle" : p.jet ? "Liftoff at 256 km/h" : "Liftoff at 209 km/h",
+      );
+    const approaching = along < 220 && inbound && p.y < 140 && p.verticalSpeed < 0;
     if (approaching)
       return notice(
-        "Final approach  ·  36",
+        "Final approach · " + runway,
         touch.matches ? "Hold Brake through touchdown" : "Hold Space through touchdown",
       );
-    if (p.y >= 719) return notice("Altitude limit", "720 m");
+    if (p.y >= 1599) return notice("Altitude limit", "1,600 m");
     if (p.y < 95 && !inbound && p.x < 510)
       return notice("Low altitude", touch.matches ? "Climb to clear the skyline" : "Hold ↑ to climb");
     if (p.y > 20 && p.y < 95 && inbound && p.verticalSpeed > 0)
-      return notice("Climbing", touch.matches ? "Use the stick to bank" : "Release W to hold throttle");
+      return notice("Climbing", touch.matches ? "Use the stick to bank" : "Use ↑ ↓ to adjust pitch");
+
     notice("");
+  }
+  render.setAirports = (sites) => {
+    strips = sites.flatMap((s) =>
+      s.runways.map((r) => ({ ...r, code: s.code, airport: s.code === "YTZ" ? "Billy Bishop" : "Pearson" })),
+    );
+  };
+  return render;
+}
+
+function positionOnStrip(p, { points: [[x, z], [x2, z2]] }) {
+  const len = Math.hypot(x2 - x, z2 - z),
+    dx = (x2 - x) / len,
+    dz = (z2 - z) / len;
+  return {
+    along: (p.x - x) * dx + (p.z - z) * dz,
+    cross: (p.z - z) * dx - (p.x - x) * dz,
+    aligned: Math.sin(p.heading) * dx - Math.cos(p.heading) * dz > 0.92,
   };
 }
 
-// the flight chart shares the ground map's cached street texture. the runway is
-// beyond its southern boundary, so give the plane its own north-up viewport.
-export function flightChart(button, atlas, bounds, lake) {
+// the full chart shows the flight boundary. the inset follows the aircraft.
+export function flightChart(button, atlas, bounds, region) {
   const canvas = button.querySelector("canvas"),
     ctx = canvas.getContext("2d");
   const address = button.querySelector(".street");
   const [north, east, south, west] = bounds;
-  const airWest = west + 600,
-    airNorth = north - 600;
-  const airWidth = airWest - east + 600,
-    airHeight = 2350 - airNorth;
-  const strip = airWest + 155;
+  const airNorth = -14400,
+    airWest = 25700,
+    airWidth = 34500,
+    airHeight = 23000;
   const map = document.createElement("canvas");
-  map.width = airWidth / 2;
-  map.height = airHeight / 2;
+  map.width = 3450;
+  map.height = 2300;
   const g = map.getContext("2d");
-  g.scale(0.5, 0.5);
-  g.fillStyle = "#142334";
-  g.fillRect(0, 0, airWidth, airHeight);
+  g.scale(0.1, 0.1);
   g.fillStyle = "#174968";
-  coastline(g, lake, airNorth, airWest);
+  g.fillRect(0, 0, airWidth, airHeight);
+  const tileWidth = (region.width * region.step) / region.tiles.length;
+  region.tiles.forEach((t, i) =>
+    g.drawImage(
+      t.image,
+      airWest - region.west + tileWidth * i,
+      region.north - airNorth,
+      tileWidth,
+      region.height * region.step,
+    ),
+  );
+  g.fillStyle = "#081a32ad";
+  g.fillRect(0, 0, airWidth, airHeight);
   g.drawImage(atlas, airWest - west, north - airNorth, west - east, south - north);
-  g.fillStyle = "#2a5657";
-  g.beginPath();
-  g.roundRect(strip - 145, 670 - airNorth, 280, 900, 130);
-  g.fill();
-  g.strokeStyle = "#e6bf76";
-  g.lineWidth = 10;
-  g.setLineDash([32, 28]);
-  g.beginPath();
-  g.moveTo(strip, 270 - airNorth);
-  g.lineTo(strip, 2270 - airNorth);
-  g.stroke();
-  g.setLineDash([]);
-  g.fillStyle = "#f4f9ed";
-  g.fillRect(strip - 23, 740 - airNorth, 46, 760);
-  g.fillStyle = "#1a2c3c";
-  g.fillRect(strip - 6, 760 - airNorth, 12, 720);
+  for (const site of region.airports) {
+    g.beginPath();
+    for (const [x, z] of site.outline) g.lineTo(airWest - z, x - airNorth);
+    g.fillStyle = "#294e51";
+    g.fill();
+    for (const strip of site.runways) {
+      const [[x, z], [x2, z2]] = strip.points;
+      const l = Math.hypot(x - x2, z - z2);
+      const a = (z - z2) / l,
+        b = (x2 - x) / l;
+      g.lineWidth = 11;
+      g.strokeStyle = "#e5b96c";
+      g.setLineDash([75, 64]);
+      g.beginPath();
+      g.moveTo(airWest - z - a * 1600, x - airNorth - b * 1600);
+      g.lineTo(airWest - z2 + a * 500, x2 - airNorth + b * 500);
+      g.stroke();
+      g.setLineDash([]);
+      g.lineWidth = strip.width;
+      g.strokeStyle = "#eef4ee";
+      g.beginPath();
+      g.moveTo(airWest - z, x - airNorth);
+      g.lineTo(airWest - z2, x2 - airNorth);
+      g.stroke();
+    }
+  }
+  const glyph = new Path2D(
+    "M0 -12 Q2 -12 2 -4 L11 1 L11 4 L2 2 L1.5 8 L5 10 L5 12 L0 11 L-5 12 L-5 10 L-1.5 8 L-2 2 L-11 4 L-11 1 L-2 -4 Q-2 -12 0 -12",
+  );
   let last;
   return (p, force) => {
-    const full = button.ariaExpanded === "true";
-    const w = canvas.clientWidth,
+    const full = button.ariaExpanded === "true",
+      w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return;
     if (
@@ -137,7 +215,7 @@ export function flightChart(button, atlas, bounds, lake) {
       last.full === full &&
       last.w === w &&
       last.h === h &&
-      Math.hypot(p.x - last.x, p.z - last.z) < 1 &&
+      Math.hypot(p.x - last.x, p.z - last.z) < 2 &&
       Math.abs(p.heading - last.heading) < 0.01
     )
       return;
@@ -147,7 +225,9 @@ export function flightChart(button, atlas, bounds, lake) {
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
     }
-    const scale = full ? Math.min((w - 10) / airWidth, (h - 10) / airHeight) : w / 3400;
+    const scale = full
+      ? Math.min((w - 14) / airWidth, (h - 14) / airHeight)
+      : w / (p.y > 190 ? 10500 : p.jet ? 7100 : 4100);
     const left = full ? (w - airWidth * scale) / 2 : w / 2 - (airWest - p.z) * scale;
     const top = full ? (h - airHeight * scale) / 2 : h / 2 - (p.x - airNorth) * scale;
     const X = (z) => left + (airWest - z) * scale,
@@ -170,36 +250,45 @@ export function flightChart(button, atlas, bounds, lake) {
       ctx.fillStyle = "#f9fafc";
       ctx.fillText(text, x, y);
     }
-    for (const [x, z, text] of [
-      [-209, -357, "CN Tower"],
-      [-1710, -930, "Eaton Centre"],
-      [1120, -155, "Island runway"],
-    ]) {
-      if (x < 0) {
+    if (full) {
+      for (const {
+        tower: [x, z],
+        code,
+      } of region.airports) {
         ctx.beginPath();
-        ctx.arc(X(z), Y(x), 3, 0, Math.PI * 2);
-        ctx.fillStyle = "#ffcc70";
+        ctx.arc(X(z), Y(x), 4, 0, Math.PI * 2);
+        ctx.fillStyle = "#7dffe2";
         ctx.fill();
+        label(
+          code + (w > 540 ? (code === "YTZ" ? " · Billy Bishop" : " · Pearson") : ""),
+          X(z),
+          Y(x) + (code === "YTZ" ? 36 : -26),
+        );
       }
-      if (full) label(text, X(z) + (x > 0 ? 60 : 0), Y(x) - 8);
+      label("CN Tower", X(-357), Y(-209) - 10);
     }
     ctx.save();
     ctx.translate(X(p.z), Y(p.x));
     ctx.rotate(p.heading + Math.PI / 2);
-    const glyph = new Path2D(
-      "M0 -12 Q2 -12 2 -4 L11 1 L11 4 L2 2 L1.5 8 L5 10 L5 12 L0 11 L-5 12 L-5 10 L-1.5 8 L-2 2 L-11 4 L-11 1 L-2 -4 Q-2 -12 0 -12",
-    );
     ctx.lineJoin = "round";
     ctx.stroke(glyph);
     ctx.fillStyle = "#75ffda";
     ctx.fill(glyph);
     ctx.restore();
-    label("N", w - 14, 16);
-    const dist = Math.hypot(1120 - p.x, -155 - p.z);
+    label("N", w - 19, 24);
+    if (full) label("Simulated traffic", w / 2, h - 24);
+    const site = region.airports[p.runway >= 2 ? 1 : 0];
+    const runway = site.runways[p.runway >= 2 ? p.runway - 2 : p.runway];
+    const [[a, b], [c, d]] = runway.points;
+    const dx = (a + c) / 2 - p.x,
+      dz = (b + d) / 2 - p.z;
+    const dist = Math.hypot(dx, dz);
     const title =
-      dist < 392 && Math.abs(p.z + 155) < 60
-        ? "Island runway"
-        : "RWY  ·  " + bearing(Math.atan2(1120 - p.x, 155 + p.z)) + "  " + (dist / 1000).toFixed(1) + " km";
+      site.code +
+      " · " +
+      (dist < Math.hypot(a - c, b - d) / 2 + 100
+        ? "RWY " + runway.name.split("/")[0]
+        : bearing(Math.atan2(dx, -dz)) + " " + (dist / 1000).toFixed(1) + " km");
     if (address.textContent !== title) address.textContent = title;
   };
 }

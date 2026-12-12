@@ -68,172 +68,241 @@ async function perf(page) {
     return { fps: Math.round(renders / duration), refresh: Math.round(frames / duration) };
   });
 }
-try {
+async function pearson() {
   const page = await openGame({ viewport: { width: 1440, height: 900 } });
   const key = page.keyboard;
-  const ground = await page.getByTestId("city-pose").textContent();
-  const canvas = await page.locator(".road-view > canvas").elementHandle();
-  await shot(page, "street");
-  await key.press("f");
+  await key.press("p");
   await phase(page, 0);
   await camera(page, "chase");
-  console.log("Runway", await pose(page));
-  await shot(page, "runway");
-  await key.press("m");
-  await page.locator(".atlas[aria-expanded=true]").waitFor();
-  await shot(page, "chart");
-  await key.press("Escape");
+  const start = await pose(page);
+  assert.deepEqual(start.slice(11), [1, 2]);
+  assert.ok(start[0] < -3700 && start[2] > 21700);
+  assert.match(await page.locator(".service").innerText(), /AC 402/);
+  await shot(page, "pearson");
+  await page.getByRole("button", { name: "Terminal", exact: true }).click();
+  await camera(page, "tower");
+  await shot(page, "terminal-yyz");
   await key.down("w");
   await phase(page, 1);
-  await phase(page, 2, 10000);
+  await camera(page, "chase");
+  await phase(page, 2, 40000);
   await key.up("w");
-  await page.waitForTimeout(2300);
-  await shot(page, "liftoff");
+  await page.waitForTimeout(4000);
   const climbing = await pose(page);
-  assert.ok(climbing[1] > 5 && climbing[8] > 4 && climbing[7] > 0.99);
-  console.log("Takeoff", climbing);
+  assert.ok(climbing[1] > 10 && climbing[6] > 71);
+  await shot(page, "jet-takeoff");
   await key.press("c");
   await camera(page, "driver");
-  await shot(page, "cockpit");
+  await shot(page, "jet-pilot");
   await key.press("c");
   await camera(page, "cinematic");
-  await shot(page, "cinema");
+  await shot(page, "jet-cinema");
   await key.press("c");
   await camera(page, "chase");
-  await page.waitForFunction(
-    () => Number(document.querySelector("[data-testid=flight]").textContent.split(",")[0]) < 500,
-    null,
-    { timeout: 35000 },
-  );
-  await shot(page, "harbour");
-  const sample = await perf(page);
-  console.log("Five seconds over the waterfront", sample);
-  assert.ok(sample.fps >= Math.min(60, sample.refresh) * 0.75);
-  await key.press("t");
-  await camera(page, "tower");
-  await shot(page, "tower");
-  await key.press("Escape");
-  await camera(page, "chase");
-  await page.waitForFunction(
-    () => Number(document.querySelector("[data-testid=flight]").textContent.split(",")[0]) < -5,
-    null,
-    { timeout: 15000 },
-  );
-  await shot(page, "stadium");
-  const straight = await pose(page);
-  assert.ok(Math.abs(straight[2] + 155) < 1 && straight[1] > 300);
-  await key.down("a");
-  await key.down("ArrowUp");
-  await page.waitForTimeout(1250);
-  await key.up("a");
-  await key.up("ArrowUp");
-  const turning = await pose(page);
-  assert.ok(
-    turning[4] > 0.2 && turning[5] < -0.32 && turning[3] < straight[3] - 0.08 && turning[1] > straight[1],
-    JSON.stringify(turning),
-  );
-  console.log("Bank and climb", turning);
-  await shot(page, "bank");
-  await page.mouse.move(670, 300);
-  await page.mouse.down();
-  await page.mouse.move(930, 470, { steps: 10 });
-  await page.mouse.up();
-  await camera(page, "free");
-  await shot(page, "orbit");
-  await page.getByTestId("relaunch").click();
-  await phase(page, 0);
-  await camera(page, "chase");
+  console.log("Five seconds over Pearson", await perf(page));
   await key.press("l");
   await phase(page, 2);
   await key.down("Space");
-  await shot(page, "approach");
-  await phase(page, 4, 46500);
+  await shot(page, "jet-arrival");
+  assert.match(await page.locator(".service").innerText(), /AC 403/);
+  await phase(page, 4, 46000);
   await page.waitForFunction(
     () => Number(document.querySelector("[data-testid=flight]").textContent.split(",")[6]) === 0,
     null,
-    { timeout: 7000 },
+    { timeout: 26000 },
   );
   await key.up("Space");
-  await shot(page, "landed");
-  console.log("Landed", await pose(page));
-  await key.press("x");
+  await shot(page, "jet-parked");
+  console.log("A220 landed", await pose(page));
+  await key.press("y");
   await phase(page, 0);
-  await page.getByTestId("approach").click();
-  await phase(page, 2);
-  await key.down("w");
-  await key.down("ArrowUp");
-  await page.waitForTimeout(650);
-  const power = await pose(page);
-  await key.up("ArrowUp");
-  await key.up("w");
-  assert.ok(power[4] > 0.2 && power[7] > 0.6, JSON.stringify(power));
-  await key.press("l");
-  await phase(page, 2);
-  await key.down("ArrowDown");
-  await phase(page, 5, 16000);
-  await key.up("ArrowDown");
-  await shot(page, "recover");
-  await key.press("x");
-  await phase(page, 0);
-  await page.getByTestId("plane").click();
-  await phase(page, -1);
-  assert.ok(await canvas.evaluate((el) => el.isConnected));
-  assert.equal(await page.getByTestId("city-pose").textContent(), ground);
-  await key.press("e");
-  await page.locator("[data-walking=true]").waitFor();
-  await key.press("f");
-  await phase(page, 0);
-  await key.press("f");
-  await phase(page, -1);
-  assert.equal((await page.getByTestId("city-pose").textContent()).split(",")[6], "1");
-  await key.press("e");
-  await page.locator("[data-walking=false]").waitFor();
-  await key.press("r");
-  await page.locator(".event-picker").waitFor();
-  await page.locator(".courses .eaton").click();
-  await page.locator('.timing[data-phase="ready"]').waitFor();
-  await key.down("w");
-  await page.locator('.timing[data-phase="racing"]').waitFor();
-  await key.up("w");
-  await key.press("f");
-  await phase(page, 0);
-  await key.press("f");
-  await phase(page, -1);
-  await page.locator(".timing").waitFor({ state: "hidden", timeout: 2000 });
-  assert.ok(await page.locator(".events").isVisible());
+  assert.deepEqual((await pose(page)).slice(11), [0, 0]);
   await page.close();
-  const phone = await openGame({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  await shot(phone, "mobile-street");
-  await phone.getByTestId("plane").tap();
-  await phase(phone, 0);
-  await shot(phone, "mobile-runway");
-  const stick = await phone.getByTestId("drive").boundingBox();
-  const session = await phone.context().newCDPSession(phone);
-  const touch = (type, y) =>
-    session.send("Input.dispatchTouchEvent", {
-      type,
-      touchPoints: type === "touchEnd" ? [] : [{ x: stick.x + stick.width / 2, y, id: 1 }],
-    });
-  await touch("touchStart", stick.y + stick.height / 2);
-  await touch("touchMove", stick.y + 4);
-  await phase(phone, 2, 12000);
-  await touch("touchEnd");
-  await phone.waitForTimeout(950);
-  await shot(phone, "mobile-takeoff");
-  await phone.locator(".camera").tap();
-  await camera(phone, "driver");
-  await shot(phone, "mobile-cockpit");
-  await phone.getByTestId("approach").tap();
-  await camera(phone, "chase");
-  await phone.setViewportSize({ width: 844, height: 390 });
-  await phone.waitForTimeout(600);
-  await shot(phone, "landscape");
-  await phone.getByTestId("relaunch").tap();
-  await phase(phone, 0);
-  await phone.getByTestId("plane").tap();
-  await phase(phone, -1);
+}
+try {
+  if (process.env.AIRPORT !== "YTZ") await pearson();
+  if (process.env.AIRPORT !== "YYZ") {
+    const page = await openGame({ viewport: { width: 1440, height: 900 } });
+    const key = page.keyboard;
+    const ground = await page.getByTestId("city-pose").textContent();
+    const canvas = await page.locator(".road-view > canvas").elementHandle();
+    await shot(page, "street");
+    await key.press("f");
+    await phase(page, 0);
+    await camera(page, "chase");
+    console.log("Runway", await pose(page));
+    await shot(page, "runway");
+    await key.press("t");
+    await camera(page, "tower");
+    await shot(page, "terminal-ytz");
+    await key.press("t");
+    await camera(page, "chase");
+    assert.deepEqual((await pose(page)).slice(11), [0, 0]);
+    assert.match(await page.locator(".service").innerText(), /PD 2457/);
+    await key.press("m");
+    await page.locator(".atlas[aria-expanded=true]").waitFor();
+    await shot(page, "chart");
+    await key.press("Escape");
+    await key.down("w");
+    await phase(page, 1);
+    await phase(page, 2, 35000);
+    await key.up("w");
+    await page.waitForTimeout(2300);
+    await shot(page, "liftoff");
+    const climbing = await pose(page);
+    assert.ok(climbing[1] > 5 && climbing[8] > 4 && climbing[7] > 0.99);
+    console.log("Takeoff", climbing);
+    await key.press("c");
+    await camera(page, "driver");
+    await shot(page, "cockpit");
+    await key.press("c");
+    await camera(page, "cinematic");
+    await shot(page, "cinema");
+    await key.press("c");
+    await camera(page, "chase");
+    await page.waitForFunction(
+      () => Number(document.querySelector("[data-testid=flight]").textContent.split(",")[2]) < -450,
+      null,
+      { timeout: 35000 },
+    );
+    await shot(page, "harbour");
+    const sample = await perf(page);
+    console.log("Five seconds over the waterfront", sample);
+    assert.ok(sample.fps >= Math.min(60, sample.refresh) * 0.75);
+    await key.press("t");
+    await camera(page, "tower");
+    await shot(page, "tower");
+    await key.press("Escape");
+    await camera(page, "chase");
+    await page.waitForFunction(
+      () => Number(document.querySelector("[data-testid=flight]").textContent.split(",")[2]) < -1700,
+      null,
+      { timeout: 15000 },
+    );
+    await shot(page, "islands");
+    const straight = await pose(page);
+    assert.ok(straight[2] < -1700 && straight[1] > 250 && straight[9] === 2);
+    await key.down("a");
+    await key.down("ArrowUp");
+    await page.waitForTimeout(2000);
+    await key.up("a");
+    await key.up("ArrowUp");
+    const turning = await pose(page);
+    assert.ok(
+      turning[4] > 0.2 && turning[5] < -0.32 && turning[3] < straight[3] - 0.08 && turning[1] > straight[1],
+      JSON.stringify(turning),
+    );
+    console.log("Bank and climb", turning);
+    await shot(page, "bank");
+    await page.mouse.move(670, 300);
+    await page.mouse.down();
+    await page.mouse.move(930, 470, { steps: 10 });
+    await page.mouse.up();
+    await camera(page, "free");
+    await shot(page, "orbit");
+    await page.getByTestId("relaunch").click();
+    await phase(page, 0);
+    await camera(page, "chase");
+    await key.press("l");
+    await phase(page, 2);
+    await key.down("Space");
+    await shot(page, "approach");
+    assert.match(await page.locator(".service").innerText(), /PD 2458/);
+    await phase(page, 4, 46500);
+    await page.waitForFunction(
+      () => Number(document.querySelector("[data-testid=flight]").textContent.split(",")[6]) === 0,
+      null,
+      { timeout: 26000 },
+    );
+    await key.up("Space");
+    await shot(page, "landed");
+    console.log("Landed", await pose(page));
+    await key.press("x");
+    await phase(page, 0);
+    await page.getByTestId("approach").click();
+    await phase(page, 2);
+    await key.down("w");
+    await key.down("ArrowUp");
+    await page.waitForTimeout(1050);
+    const power = await pose(page);
+    await key.up("ArrowUp");
+    await key.up("w");
+    assert.ok(power[4] > 0.2 && power[7] > 0.6, JSON.stringify(power));
+    await key.press("l");
+    await phase(page, 2);
+    await key.down("ArrowDown");
+    await phase(page, 5, 16000);
+    await key.up("ArrowDown");
+    await shot(page, "recover");
+    await key.press("x");
+    await phase(page, 0);
+    await page.getByTestId("plane").click();
+    await phase(page, -1);
+    assert.ok(await canvas.evaluate((el) => el.isConnected));
+    assert.equal(await page.getByTestId("city-pose").textContent(), ground);
+    await key.press("e");
+    await page.locator("[data-walking=true]").waitFor();
+    await key.press("f");
+    await phase(page, 0);
+    await key.press("f");
+    await phase(page, -1);
+    assert.equal((await page.getByTestId("city-pose").textContent()).split(",")[6], "1");
+    await key.press("e");
+    await page.locator("[data-walking=false]").waitFor();
+    await key.press("r");
+    await page.locator(".event-picker").waitFor();
+    await page.locator(".courses .eaton").click();
+    await page.locator('.timing[data-phase="ready"]').waitFor();
+    await key.down("w");
+    await page.locator('.timing[data-phase="racing"]').waitFor();
+    await key.up("w");
+    await key.press("f");
+    await phase(page, 0);
+    await key.press("f");
+    await phase(page, -1);
+    await page.locator(".timing").waitFor({ state: "hidden", timeout: 2000 });
+    assert.ok(await page.locator(".events").isVisible());
+    await page.close();
+    const phone = await openGame({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await shot(phone, "mobile-street");
+    await phone.getByTestId("plane").tap();
+    await phase(phone, 0);
+    await shot(phone, "mobile-runway");
+    await phone.getByTestId("pearson").tap();
+    await phase(phone, 0);
+    assert.equal((await pose(phone))[11], 1);
+    await shot(phone, "mobile-pearson");
+    await phone.getByTestId("bishop").tap();
+    await phase(phone, 0);
+    assert.equal((await pose(phone))[11], 0);
+    const stick = await phone.getByTestId("drive").boundingBox();
+    const session = await phone.context().newCDPSession(phone);
+    const touch = (type, y) =>
+      session.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: type === "touchEnd" ? [] : [{ x: stick.x + stick.width / 2, y, id: 1 }],
+      });
+    await touch("touchStart", stick.y + stick.height / 2);
+    await touch("touchMove", stick.y + 4);
+    await phase(phone, 2, 35000);
+    await touch("touchEnd");
+    await phone.waitForTimeout(950);
+    await shot(phone, "mobile-takeoff");
+    await phone.locator(".camera").tap();
+    await camera(phone, "driver");
+    await shot(phone, "mobile-cockpit");
+    await phone.getByTestId("approach").tap();
+    await camera(phone, "chase");
+    await phone.setViewportSize({ width: 844, height: 390 });
+    await phone.waitForTimeout(600);
+    await shot(phone, "landscape");
+    await phone.getByTestId("relaunch").tap();
+    await phase(phone, 0);
+    await phone.getByTestId("plane").tap();
+    await phase(phone, -1);
+  }
   assert.deepEqual(errors, []);
-  console.log("Flight, landing, crash recovery, return to car, walking, events and touch passed.");
+  console.log("Commercial flight checks passed.");
 } finally {
   await browser.close();
 }

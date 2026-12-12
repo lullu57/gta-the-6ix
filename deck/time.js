@@ -467,7 +467,7 @@ export function createTime(scene, renderer, sky, street, district) {
         .setHex(0x18243e)
         .lerp(flight ? fogAir : fogDay, s.day)
         .lerp(overcast, s.twilight * 0.83);
-      scene.fog.density = flight ? 0.00048 : 0.00115;
+      scene.fog.density = flight ? 0.000235 : 0.00115;
       desired.set(s.x, Math.max(0.06, s.y), s.z).normalize();
     }
     if (

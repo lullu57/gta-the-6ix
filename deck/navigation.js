@@ -13,7 +13,7 @@ const landmarks = [
   [-2200.4, 439.2, "U of T"],
   [-897.44, -1640.67, "St. Lawrence"],
 ];
-export function navigation(button, district, lake) {
+export function navigation(button, district, region) {
   const {
     roads,
     buildings,
@@ -291,7 +291,7 @@ export function navigation(button, district, lake) {
   draw.flight = (p) => {
     const fromGround = Boolean(last);
     last = null;
-    chart ??= flightChart(button, atlas, district.bounds, lake);
+    chart ??= flightChart(button, atlas, district.bounds, region);
     chart(p, fromGround);
   };
   return draw;

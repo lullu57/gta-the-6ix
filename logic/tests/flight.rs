@@ -16,7 +16,7 @@ fn published(game: &Game, name: &str) -> String {
         .into()
 }
 
-fn flight(game: &Game) -> [f32; 11] {
+fn flight(game: &Game) -> [f32; 13] {
     let fields: Vec<f32> = published(game, "flight")
         .split(',')
         .map(|v| v.parse().unwrap())
@@ -42,7 +42,7 @@ fn plane_freezes_ground_and_returns_to_the_same_walker() {
     assert_eq!(pose.split(',').nth(6), Some("1"));
     tap(&mut g, "KeyF");
     let start = flight(&g);
-    assert_eq!(start[0], 1440.);
+    assert_eq!(&start[11..], &[0., 0.]);
     assert_eq!(start[9], 0.);
     g.hold("KeyW", 1800.);
     assert_eq!(flight(&g)[9], 1.);
@@ -55,50 +55,92 @@ fn plane_freezes_ground_and_returns_to_the_same_walker() {
 }
 
 #[test]
-fn depart_over_downtown_and_bank_back_at_the_boundary() {
+fn switch_airports_from_the_car_and_in_flight() {
     let mut g = game();
-    tap(&mut g, "KeyF");
-    g.hold("KeyW", 7000.);
-    let airborne = flight(&g);
-    assert_eq!(airborne[9], 2., "{airborne:?}");
-    assert!(airborne[1] > 4. && airborne[8] > 4.);
-    let mut turned = false;
-    let mut northmost = airborne[0];
-    for _ in 0..175 {
-        g.run(1000.);
-        let p = flight(&g);
-        assert_eq!(p[9], 2., "{p:?}");
-        assert!(
-            p[0] > -4230. && p[0] < 2350. && p[2] > -3600. && p[2] < 2400.,
-            "{p:?}"
-        );
-        if p[0] < -200. {
-            assert!(p[1] > 300. && p[1] < 321., "{p:?}");
-        }
-        northmost = northmost.min(p[0]);
-        turned |= p[10] == 1.;
-    }
-    let inbound = flight(&g);
+    let car = published(&g, "pose");
+    tap(&mut g, "KeyP");
+    let jet = flight(&g);
+    assert_eq!(&jet[11..], &[1., 2.]);
     assert!(
-        northmost < -3630. && turned && inbound[10] == 0. && inbound[0] > -1500.,
-        "{inbound:?}"
+        (jet[0] + 3752.7).abs() < 1. && (jet[2] - 21902.).abs() < 1.,
+        "{jet:?}"
     );
+    g.hold("KeyW", 2500.);
+    tap(&mut g, "KeyX");
+    assert_eq!(flight(&g), jet);
+    tap(&mut g, "KeyY");
+    let dash = flight(&g);
+    assert_eq!(&dash[11..], &[0., 0.]);
+    assert!(
+        (dash[0] - 1452.6).abs() < 1. && (dash[2] - 900.4).abs() < 1.,
+        "{dash:?}"
+    );
+    g.hold("KeyW", 23000.);
+    tap(&mut g, "KeyP");
+    assert_eq!(flight(&g), jet);
+    tap(&mut g, "KeyF");
+    assert_eq!(published(&g, "flight"), "");
+    assert_eq!(published(&g, "pose"), car);
+    tap(&mut g, "KeyF");
+    assert_eq!(flight(&g), dash);
 }
 
 #[test]
-fn approach_and_brake_land_on_runway_36() {
-    let mut g = game();
-    tap(&mut g, "KeyF");
-    tap(&mut g, "KeyL");
-    let initial = flight(&g);
-    assert!((initial[1] - 82.).abs() < 1. && initial[9] == 2.);
-    g.hold("Space", 39000.);
-    let end = flight(&g);
-    assert_eq!(end[9], 4., "{end:?}");
-    assert!(end[1] == 0. && end[6] == 0. && end[7] == 0. && end[8] == 0.);
-    assert!((1200.0..1300.0).contains(&end[0]), "{end:?}");
-    g.hold("KeyW", 7000.);
-    assert_eq!(flight(&g)[9], 2.);
+fn both_departures_clear_obstacles_and_bank_back_at_the_boundary() {
+    for (key, hold, cruise, altitude) in
+        [("KeyY", 20000., 112., 420.), ("KeyP", 27500., 141., 610.)]
+    {
+        let mut g = game();
+        tap(&mut g, key);
+        g.hold("KeyW", hold);
+        let airborne = flight(&g);
+        assert_eq!(airborne[9], 2., "{airborne:?}");
+        assert!(airborne[1] > 4. && airborne[8] > 4., "{airborne:?}");
+        let mut turned = false;
+        let mut inbound = false;
+        for second in 0..175 {
+            g.run(1000.);
+            let p = flight(&g);
+            assert_eq!(p[9], 2., "{key} {second} {p:?}");
+            assert!(
+                (-14400.0..8600.0).contains(&p[0]) && (-8800.0..25700.0).contains(&p[2]),
+                "{p:?}"
+            );
+            if second == 83 {
+                assert!(
+                    (altitude - p[1]).abs() < 2. && (cruise - p[6]).abs() < 7.,
+                    "{p:?}"
+                );
+            }
+            turned |= p[10] == 1.;
+            inbound |= turned && p[10] == 0.;
+        }
+        assert!(inbound, "{key} {:?}", flight(&g));
+    }
+}
+
+#[test]
+fn assisted_approach_lands_stops_and_can_depart_again_at_both_airports() {
+    for (key, speed, stop_time, takeoff_time) in
+        [("KeyY", 60., 41000., 20000.), ("KeyP", 69., 46000., 27500.)]
+    {
+        let mut g = game();
+        tap(&mut g, key);
+        let start = flight(&g);
+        tap(&mut g, "KeyL");
+        let initial = flight(&g);
+        assert!(
+            initial[1] > 70. && initial[9] == 2. && (initial[6] - speed).abs() < 1.,
+            "{initial:?}"
+        );
+        g.hold("Space", stop_time);
+        let end = flight(&g);
+        assert_eq!(end[9], 4., "{end:?}");
+        assert!(end[1] == 0. && end[6] == 0. && end[7] == 0. && end[8] == 0.);
+        assert_eq!(&end[11..], &start[11..]);
+        g.hold("KeyW", takeoff_time);
+        assert_eq!(flight(&g)[9], 2., "{:?} after {end:?}", flight(&g));
+    }
 }
 
 #[test]
@@ -107,12 +149,12 @@ fn power_can_change_while_the_pilot_pitches_up_or_down() {
     tap(&mut g, "KeyF");
     tap(&mut g, "KeyL");
     g.key_down("ArrowUp");
-    g.hold("KeyW", 700.);
+    g.hold("KeyW", 1050.);
     g.key_up("ArrowUp");
     let climb = flight(&g);
     assert!(climb[4] > 0.2 && climb[7] > 0.75, "{climb:?}");
     g.key_down("ArrowDown");
-    g.hold("KeyS", 700.);
+    g.hold("KeyS", 1050.);
     g.key_up("ArrowDown");
     let descent = flight(&g);
     assert!(descent[4] < -0.2 && descent[7] < 0.35, "{descent:?}");
@@ -128,10 +170,10 @@ fn pitch_and_bank_can_be_combined_without_changing_engine_power() {
     g.key_up("ArrowUp");
     let rising = flight(&g);
     assert!(
-        rising[4] > 0.2 && rising[5] > 0.47 && rising[3] > -1.5 && rising[7] == 0.29,
+        rising[4] > 0.2 && rising[5] > 0.47 && rising[3] > -0.25 && rising[7] == 0.29,
         "{rising:?}"
     );
-    g.run(1500.);
+    g.run(2100.);
     let level = flight(&g);
     assert!(level[4].abs() < 0.02 && level[5].abs() < 0.02);
     g.hold("ArrowDown", 700.);
@@ -159,7 +201,7 @@ fn diving_into_the_lake_crashes_and_x_resets_the_plane() {
 fn flight_control_and_turn_inertia_survive_restore() {
     let mut g = game();
     tap(&mut g, "KeyF");
-    g.hold("KeyW", 12500.);
+    g.hold("KeyW", 29500.);
     g.key_down("KeyA");
     g.run(520.);
     let mut restored = game();
@@ -174,25 +216,14 @@ fn flight_control_and_turn_inertia_survive_restore() {
 }
 
 #[test]
-fn a_low_pass_intersects_the_skyline_before_ground_contact() {
-    let mut g = game();
-    tap(&mut g, "KeyF");
-    tap(&mut g, "KeyL");
-    // without the approach brake the plane levels off above the lake.
-    g.run(115000.);
-    let hit = flight(&g);
-    assert!(hit[0] < 350. && hit[1] > 75. && hit[9] == 5., "{hit:?}");
-}
-
-#[test]
 fn holding_up_levels_at_the_ceiling() {
     let mut g = game();
     tap(&mut g, "KeyF");
-    g.hold("KeyW", 7000.);
-    g.hold("ArrowUp", 68000.);
+    g.hold("KeyW", 21000.);
+    g.hold("ArrowUp", 89500.);
     let p = flight(&g);
     assert!(
-        p[1] > 719. && p[1] <= 720. && p[8].abs() < 0.1 && p[9] == 2.,
+        p[1] > 1599. && p[1] <= 1600. && p[8].abs() < 0.1 && p[9] == 2.,
         "{p:?}"
     );
 }
@@ -203,7 +234,7 @@ fn a_stalled_plane_drops_its_nose_and_recovers_under_power() {
     tap(&mut g, "KeyF");
     g.hold("KeyW", 24500.);
     g.key_down("KeyS");
-    for _ in 0..175 {
+    for _ in 0..470 {
         g.run(100.);
         if flight(&g)[9] == 3. {
             break;
@@ -216,10 +247,10 @@ fn a_stalled_plane_drops_its_nose_and_recovers_under_power() {
         stall[9] == 3. && stall[4] < -0.1 && stall[8] < -3.,
         "{stall:?}"
     );
-    g.hold("KeyW", 3000.);
+    g.hold("KeyW", 4200.);
     let recovered = flight(&g);
     assert!(
-        recovered[9] == 2. && recovered[6] > 21. && recovered[8].abs() < 0.5,
+        recovered[9] == 2. && recovered[6] > 48. && recovered[8].abs() < 0.5,
         "{recovered:?}"
     );
 }

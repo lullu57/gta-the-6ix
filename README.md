@@ -4,7 +4,7 @@
 
 Start beside Rogers Centre on Bremner Boulevard. Follow the teal route along Bremner, Lower Simcoe, Front and Yonge to the Eaton Centre entrance by Dundas. Look up at the pedestrian bridge where it crosses Queen, or get out at the mall and walk around the square. For the waterfront, turn right on Rees Street and right again under the Gardiner onto Queens Quay West.
 
-For a first flight, press **F** or click **Fly**. Hold **W** until the plane lifts off, then release it. Stay on the initial heading to cross the harbour and pass the CN Tower. Press **T** as you approach for a view looking back at the plane and the tower.
+For a first flight, press **F** or click **Fly** for a Porter Dash 8-400 at Billy Bishop. Press **P** or select **YYZ** for an Air Canada A220-300 at Pearson. Hold **W** through liftoff, then release it. Press **C** for the cockpit or **T** for a terminal panorama while stopped. Starting the takeoff roll brings the camera back to the plane.
 
 The playable web district covers 19.25 km² of central Toronto, from the waterfront north to Bloor and beyond. Press **M** and choose a gold landmark label for directions to Kensington, U of T, Queen’s Park, the ROM, St. Lawrence Market or the Distillery District. The map contains 11,811 mapped building shapes, 174 parks and 415 street names across 240.8 km of roads, counting each side of a divided road separately. The roads and footprints come from local map extracts. The skyline, glass atrium, storefronts, props and road widths are artistic reconstructions. Four Queen Street blocks marked for construction use their open alignment in the game. The Gardiner is overhead scenery. Driving and walking are at street level. This build runs the single-player game. The multiplayer prototype runs separately. There is no ambient vehicle traffic or access to building interiors.
 
@@ -33,7 +33,7 @@ Open [the local game](http://127.0.0.1:8765/). All city geometry, textures, ligh
 | A / D or left / right | Steer. You control the car through curves and intersections. |
 | Space | Hold the handbrake. Steer while braking to slide. |
 | E | Get out below about 5 km/h. Get back in within 3.5 m of your car. |
-| F or Fly | Switch from driving or walking to the island runway. F or Street brings you back. |
+| F or Fly | Switch from driving or walking to Billy Bishop. F or Street brings you back. |
 | W / S and A / D on foot | Walk forward or backward and turn. The gold dot marks the parked car. |
 | C | Cycle through chase, driver and cinematic cameras. |
 | Hold Q | Look behind the car in a driving camera. Release to return. |
@@ -56,20 +56,27 @@ Pedestrians walk along 1,709 sidewalk routes and 3,185 crossing paths. They walk
 
 ## Flying
 
-Runway 36/18 is a fictional 760 m airstrip on Lake Ontario. It faces downtown and is separate from the real Billy Bishop airport. The plane lifts off at 83 km/h and climbs toward 320 m until you take over pitch or cut power. Keep the wings level on the runway. Once airborne, you can climb to 720 m. The plane banks back toward the centre as it approaches the edge of the 6.58 by 6 km flight area. The outlying skyline is scenery.
+The game recreates the Toronto end of four scheduled Montréal services. It uses example aircraft assignments, which can vary by date. Departures begin on the runway. Choose **Land** to join an inbound service on final approach. The other planes and their movements are simulated locally. There is no live flight feed or playable Montréal airport.
+
+| Start | Aircraft | Departure to YUL | Arrival from YUL | Liftoff in game |
+| --- | --- | --- | --- | --- |
+| Y or YTZ, Billy Bishop 08 | Porter Dash 8-400 | [PD2457](https://info.flightmapper.net/flight/Porter_Airlines_PD_2457) | [PD2458](https://info.flightmapper.net/flight/Porter_Airlines_PD_2458) | 209 km/h |
+| P or YYZ, Pearson 05 | Air Canada A220-300 | [AC402](https://info.flightmapper.net/flight/Air_Canada_AC_402) | [AC403](https://info.flightmapper.net/flight/Air_Canada_AC_403) | 256 km/h |
+
+With power on, the Dash climbs toward 420 m and the A220 toward 610 m until you take over pitch. The flight area spans 34.5 by 23 km with a 1,600 m ceiling and an automatic turn near the boundary. You can fly the Dash between airports. It can land on Billy Bishop 08/26 or any of Pearson's five runways in either direction. The jet uses Pearson only. Billy Bishop's shorter 06/24 is scenery for these aircraft.
 
 | Flight control | What it does |
 | --- | --- |
 | W / S | Increase or decrease throttle. Releasing the key holds the current setting. Add power to recover from a stall. |
 | A / D or left / right | Steer on the ground or bank in the air. Release to level the wings. |
 | Up / down | Pitch up to climb or down to descend. |
-| L or Practice landing | Start on final approach, already lined up with runway 36. Hold Space through touchdown until stopped. |
+| L or Land | Start on final approach to the selected runway. Hold Space through touchdown until stopped. |
 | Space | Set a gentle glide and approach speed in the air. Brake on the runway. |
 | X or Reset | Return to the start of the runway, including after a crash. |
-| C / Q / T | Cycle chase, cockpit and cinematic views, hold to look behind, or toggle the CN Tower view. Drag to look around and press Escape to recenter. |
+| C / Q / T | Cycle chase, cockpit and cinematic views, hold to look behind, or look toward the terminal while stopped, Pearson in the west or the CN Tower downtown. Drag to look around and press Escape to recenter. |
 | M | Open the flight chart. The small map shows the bearing and distance to the runway. |
 
-On touchscreens, move the stick up or down for throttle and sideways to bank. Use Climb, Descend and Brake on the left. Switching to the plane ends any unfinished event and pauses the street simulation. Returning to the street resumes the car or walker where you left them.
+On touchscreens, move the stick up or down for throttle and sideways to bank. Use Climb, Descend and Brake on the left. Hold Brake through touchdown until stopped. Switching to the plane ends any unfinished event and pauses the street simulation. Returning to the street resumes the car or walker where you left them.
 
 ## Driving and events
 
@@ -94,7 +101,7 @@ Exact runs the Rust simulation at 60 ticks per second. The driver in `logic/src/
 
 The web renderer uses the impact velocity to spin each broken object into the air, then settles it against the street and sidewalks. Debris can pass through walls or other vehicles, and downed props no longer block driving. A wheel can briefly intersect a curb because the car follows the surface height at its centre. The native fallback is the earlier simplified environment.
 
-`logic/src/flight.rs` simulates the plane, including lift-off assistance, banking, stalls, landing and collisions. The web aircraft, cockpit and airfield are built locally in `deck/`. The aircraft samples heights at the nose and across the wings against a 3 m grid generated from the downtown meshes, plus simplified boxes at the airport. The grid records the highest surface in each cell, so there is no flying under overhangs.
+`logic/src/flight.rs` simulates the plane, including lift-off assistance, banking, stalls, landing and collisions. The web aircraft, cockpits, terminal façades and airfield lighting are built locally in `deck/`. The aircraft samples heights at the nose and across the wings against a 3 m grid generated from the downtown meshes, plus building footprints and tower volumes at both airports. Runways share the same mapped endpoints in the simulation, on the ground and on the chart. The two airports use a common flat datum. Outlying buildings, traffic and parked planes are visual scenery. The grid records the highest surface in each cell, so there is no flying under overhangs.
 
 The simulation publishes speed and pose through `app.contract`. The web renderer in `deck/city.js` uses this pose to update the camera, vehicle, sound, moving minimap and street name. Street geometry, collision locations and the map use one coordinate system. Local X points south and Z points west, with the origin at 43.6407061, -79.3915229. Nearby trees use the full crown mesh. More distant blocks use fewer leaves or are culled. Static shadows refresh as the player crosses the district.
 
@@ -107,6 +114,9 @@ uv run scene/build.py
 uv run scene/footways.py
 bun scene/collisions.mjs
 bun scene/airspace.mjs
+uv run scene/airports.py /path/to/Toronto.osm.pbf
+uv run scene/region.py /path/to/Toronto.osm.pbf
+bun scene/airports.mjs
 bun install --cwd scene --frozen-lockfile
 bun run --cwd scene build
 bun exact.mjs web-build
@@ -117,6 +127,7 @@ bun exact.mjs web-build
 ```sh
 bun scene/collisions.mjs --check
 bun scene/airspace.mjs --check
+bun scene/airports.mjs --check
 bun test scene/
 bun exact.mjs test-rust
 bun exact.mjs contract build app.contract --json
@@ -142,7 +153,7 @@ Contains information licensed under the [Open Government Licence - Toronto](http
 
 For a future transit pass, the [TTC schedule feed](https://open.toronto.ca/dataset/ttc-routes-and-schedules/) has stop coordinates, route shapes, service calendars and stop times. The December 20, 2026 to January 2, 2027 schedule contains 519 distinct stop IDs inside the current bounds. Of those, 222 appear on streetcar trips, including 40 on the 501 Queen. These are directional stop IDs, so opposite platforms can count separately. This is a schedule snapshot. The game does not yet simulate transit or receive live arrivals.
 
-The road, building footprints, height data and tree locations are derived from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The extracted data in `scene/toronto.json`, `scene/neighbourhood.json`, `deck/district.json`, `deck/footways.json`, `logic/src/district.rs`, `logic/src/route.rs`, `logic/src/airspace.rs` and `logic/src/skyline.bin` are available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Some building heights use storey estimates. The landmark profiles, façade patterns, widths, parking pockets and other details are artistic reconstructions.
+Airport layouts, regional scenery, roads, building footprints, height data and tree locations are derived from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The extracted data in `scene/toronto.json`, `scene/neighbourhood.json`, `deck/district.json`, `deck/footways.json`, `logic/src/district.rs`, `logic/src/route.rs`, `logic/src/airspace.rs`, `logic/src/airports.rs`, `deck/airports.json`, `deck/region.json`, `deck/region-0.webp`, `deck/region-1.webp` and `logic/src/skyline.bin` are available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Some building heights use storey estimates. The landmark profiles, façade patterns, widths, parking pockets and other details are artistic reconstructions.
 
 [Poly Haven](https://polyhaven.com/license) provides the CC0 photographs and HDR environments. The assets are [Asphalt 02](https://polyhaven.com/a/asphalt_02), [Concrete Pavement 02](https://polyhaven.com/a/concrete_pavement_02), [Concrete Wall 004](https://polyhaven.com/a/concrete_wall_004), [Red Brick 03](https://polyhaven.com/a/red_brick_03), [Grass Path 2](https://polyhaven.com/a/grass_path_2), [Tree Small 02](https://polyhaven.com/a/tree_small_02), [Kloofendal 48d Partly Cloudy Pure Sky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) and [Urban Street 01](https://polyhaven.com/a/urban_street_01). The sky and reflection photographs were taken outside this simulated street.
 

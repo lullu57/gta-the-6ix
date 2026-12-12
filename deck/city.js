@@ -8,6 +8,8 @@ import { navigation } from "./navigation.js";
 import { createProps } from "./props.js";
 import { createRaces } from "./race.js";
 import { createAircraft } from "./aircraft.js";
+import { loadRegion } from "./horizon.js";
+import { createAirTraffic } from "./air-traffic.js";
 import { createAirfield } from "./airfield.js";
 import { flightPose, createInstruments } from "./flight-deck.js";
 import { crowdActivity } from "./activity.js";
@@ -67,6 +69,7 @@ function mount(world) {
     lastFlight = "",
     roadRig,
     airRig,
+    airTraffic,
     airfield;
   let groundView = "chase";
   const tach = el(".tach");
@@ -103,7 +106,9 @@ function mount(world) {
     const subject = flight || pose;
     if (flight && !airRig) airRig = createAircraft(scene, camera);
     rig = flight ? airRig : roadRig;
-    airfield(flight, dt);
+    const hour = clock.update(now);
+    airfield(flight, dt, hour);
+    airTraffic(flight, dt);
     const animating = !transit.active && rig.update(subject, dt);
     if (view.dataset.camera !== rig.mode) {
       view.dataset.camera = rig.mode;
@@ -114,12 +119,20 @@ function mount(world) {
           : { chase: "Chase", driver: "Driver", cinematic: "Cinema", free: "Free look" }[rig.mode] ||
               "Camera",
       );
-      label(
-        look,
-        rig.mode === "tower" || rig.mode === "intro" ? (flight ? "Plane view" : "Road view") : "CN Tower",
-      );
     }
-    const hour = clock.update(now);
+    const viewName =
+      rig.mode === "tower" || rig.mode === "intro"
+        ? flight
+          ? "Plane view"
+          : "Road view"
+        : flight
+          ? rig.landmark
+          : "CN Tower";
+    if (look.textContent !== viewName) {
+      label(look, viewName);
+      look.title = viewName + " (T)";
+    }
+
     const { eye, active: peopleMoving } = transit.update(pose, dt, flight, hour, camera, walkers);
     lighting.update(eye, hour, flight, broken);
     trees?.(flight || eye);
@@ -180,7 +193,7 @@ function mount(world) {
         roadRig.park(pose);
         groundView = driveMode;
         driveMode = "chase";
-        camera.far = 6500;
+        camera.far = 11500;
         camera.near = 0.55;
       } else {
         airRig?.hide();
@@ -204,6 +217,7 @@ function mount(world) {
       }
       if (flight.state === 5 && previous?.state !== 5) sound.crash(previous || flight);
       if (flight.state === 4 && previous?.state !== 4) sound.beep(true);
+      world.dataset.airport = flight.jet ? "YYZ" : "YTZ";
       instruments(flight);
     }
     sound.update(flight || pose);
@@ -386,7 +400,9 @@ function mount(world) {
       if (e.code === "KeyQ" && rig.rearView(true)) schedule();
       if (e.code === "KeyM") toggleMap();
       if (
-        ["KeyW", "KeyA", "KeyS", "KeyD", "KeyE", "KeyF", "KeyL", "KeyX", "Space"].includes(e.code) ||
+        ["KeyW", "KeyA", "KeyS", "KeyD", "KeyE", "KeyF", "KeyY", "KeyP", "KeyL", "KeyX", "Space"].includes(
+          e.code,
+        ) ||
         e.code.startsWith("Arrow")
       ) {
         clock.close();
@@ -470,8 +486,9 @@ function mount(world) {
     renderer = new T.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
     view.prepend(renderer.domElement);
-    const [asset, maps, sky, street, cars, district, activity, footways, transitAssets, pace] =
+    const [region, asset, maps, sky, street, cars, district, activity, footways, transitAssets, pace] =
       await Promise.all([
+        loadRegion(signal),
         new T.GLTFLoader().loadAsync(new URL("bremner.glb", import.meta.url).href),
         textures(),
         environment("kloofendal_48d_partly_cloudy_puresky"),
@@ -504,9 +521,11 @@ function mount(world) {
       beep: sound.beep,
       reset: () => world.querySelector("[data-testid=restart]").click(),
     });
-    drawMap = navigation(map, district, asset.scene.getObjectByName("lake"));
+    drawMap = navigation(map, district, region);
     roadRig = rig = createCameraRig(scene, camera, cars, district, parking);
-    airfield = createAirfield(scene, district, maps);
+    airfield = createAirfield(scene, { ...district, region }, maps, region.airports);
+    airTraffic = createAirTraffic(scene, region.airports);
+    instruments.setAirports(region.airports);
     walkers = createPedestrians(scene, district, renderer, crowdActivity(activity.sites), footways);
     transit = cityTransit(view, scene, renderer, cars, district, transitAssets, {
       signal,

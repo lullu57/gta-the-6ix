@@ -1,399 +1,375 @@
-// a fictional island strip aligned with local north. the pavement is at wheel height zero.
 import * as T from "./three.js";
 import { canvasMap, randomStream } from "./surfaces.js";
-import { plantTrees } from "./trees.js";
 import { horizon } from "./horizon.js";
+import { sunlight } from "./time.js";
+import { axis, equipment, layer } from "./airport-geometry.js";
+import { buildTerminals } from "./airport-terminals.js";
 
-// distant canopies use cutouts, while the runway uses the full branch models.
-function canopy() {
-  const random = randomStream(417);
-  const map = canvasMap(256, 256, (ctx) => {
-    ctx.fillStyle = "#665644";
-    ctx.fillRect(122, 170, 12, 86);
-    for (let i = 0; i < 1700; i++) {
-      const angle = random() * Math.PI * 2;
-      const r = Math.sqrt(random()) * (0.85 + 0.085 * Math.sin(angle * 11) + 0.065 * Math.sin(angle * 7));
-      const x = 128 + 112 * r * Math.cos(angle),
-        y = 106 + 95 * r * Math.sin(angle);
-      const tint = 202 + random() * 55 - y * 0.36;
-      ctx.fillStyle = "rgb(" + tint + " " + tint + " " + tint + ")";
-      ctx.beginPath();
-      ctx.arc(x, y, 3 + random() * 9, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  });
-  map.flipY = true;
-  return new T.MeshBasicMaterial({ map, side: T.DoubleSide, alphaTest: 0.42 });
-}
-
-function batches(group) {
-  const boxes = [],
-    lamps = [],
-    trees = [];
-  const add = (list, x, y, z, w, h, d, colour, angle = 0) => list.push([x, y, z, w, h, d, colour, angle]);
-  const box = (...data) => add(boxes, ...data);
-  const light = (...data) => add(lamps, ...data);
-  const crown = (...data) => add(trees, ...data);
-  function instances(data, geometry, material, shadow) {
-    const mesh = new T.InstancedMesh(geometry, material, data.length);
-    const temp = new T.Object3D();
-    data.forEach(([x, y, z, w, h, d, colour, angle], i) => {
-      temp.position.set(x, y, z);
-      temp.scale.set(w, h, d);
-      temp.rotation.y = angle;
-      temp.updateMatrix();
-      mesh.setMatrixAt(i, temp.matrix);
-      mesh.setColorAt(i, new T.Color(colour));
+function markingAtlas(names) {
+  const random = randomStream(61);
+  const map = canvasMap(1024, 1024, (ctx) => {
+    names.forEach((name, i) => {
+      ctx.save();
+      ctx.translate((i % 4) * 256 + 128, Math.floor(i / 4) * 256);
+      ctx.fillStyle = "#f1eee3";
+      ctx.font = "bold 188px Arial";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.scale(1, 1.51);
+      ctx.fillText(name, 0, 90, 234);
+      ctx.restore();
     });
-    mesh.castShadow = shadow;
-    mesh.receiveShadow = shadow;
-    group.add(mesh);
-  }
-  function finish() {
-    const cube = new T.BoxGeometry();
-    instances(boxes, cube, new T.MeshStandardMaterial({ roughness: 0.73 }), true);
-    instances(lamps, cube, new T.MeshBasicMaterial({ toneMapped: false }), false);
-    instances(
-      trees,
-      T.mergeGeometries([
-        new T.PlaneGeometry(),
-        new T.PlaneGeometry().rotateY(Math.PI / 2),
-        new T.PlaneGeometry().rotateX(-Math.PI / 2),
-      ]),
-      canopy(),
-      false,
-    );
-  }
-  return { box, light, crown, finish };
-}
-
-function surface(group, material, x, y, z, w, d, repeat = 0) {
-  const geometry = new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2);
-  if (repeat) {
-    const uv = geometry.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w) / repeat, (uv.getY(i) * d) / repeat);
-  }
-  const layer = new T.Mesh(geometry, material);
-  layer.position.set(x, y, z);
-  layer.receiveShadow = true;
-  group.add(layer);
-  return layer;
-}
-
-function island(group, scene, parts, maps) {
-  const localTrees = [];
-  const random = randomStream(423);
-  const points = [],
-    uv = [],
-    colours = [];
-  function vertex(x, y, z, c) {
-    points.push(x, y, z);
-    uv.push(x / 24 + z / 80, z / 26 - x / 80);
-    colours.push(c, c, c);
-  }
-  // continuous sloped shoreline with a protected central strip for the runway.
-  function spit(x, z, length, span, angle, airport = false) {
-    const slice = (t) => {
-      const distance = t * length * 0.5;
-      const radius = (1 - Math.abs(t) ** (airport ? 8 : 2)) ** 0.5 * span * 0.5;
-      const translate = (side) => {
-        const sideZ = side * radius * (airport ? 0.92 + random() * 0.08 : 0.77 + random() * 0.22);
-        return [
-          x + distance * Math.cos(angle) - sideZ * Math.sin(angle),
-          z + distance * Math.sin(angle) + sideZ * Math.cos(angle),
-        ];
-      };
-      return [translate(-1), translate(1)];
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.fillStyle = "#0004";
+    for (let i = 0; i < 9000; i++)
+      ctx.fillRect(random() * 1024, random() * 1024, 1 + random() * 3, 1 + random() * 3);
+  });
+  return (group) => {
+    const material = new T.MeshStandardMaterial({
+      map,
+      side: T.DoubleSide,
+      alphaTest: 0.32,
+      polygonOffset: true,
+      polygonOffsetUnits: -7,
+    });
+    const labels = layer(group, material, 0.112);
+    return {
+      label(name, line, s, w, length) {
+        const index = names.indexOf(name),
+          x = (index % 4) / 4,
+          y = Math.floor(index / 4) / 4;
+        labels.strip(line, s, 0, length, w, [
+          [x, y + 0.25],
+          [x, y],
+          [x + 0.25, y],
+          [x + 0.25, y + 0.25],
+        ]);
+      },
+      finish: labels.finish,
     };
-    let [left, right] = slice(-1);
-    const steps = Math.round(length / 25);
-    for (let i = 1; i <= steps; i++) {
-      const [a, b] = slice((i / steps) * 2 - 1);
-      const shade = 0.82 + random() * 0.18;
-      const y = -0.095;
-      for (const [u, v] of [left, right, b, b, a, left]) vertex(u, y, v, shade);
-      for (const [start, end, side] of [
-        [left, a, -1],
-        [right, b, 1],
-      ]) {
-        const edge = (p, top) =>
-          vertex(
-            p[0] + (top ? 0 : -side * 4 * Math.sin(angle)),
-            top ? y : -1.4,
-            p[1] + (top ? 0 : side * 4 * Math.cos(angle)),
-            top ? 0.53 : 0.25,
-          );
-        edge(start, true);
-        edge(start, false);
-        edge(end, false);
-        edge(end, false);
-        edge(end, true);
-        edge(start, true);
+  };
+}
+
+function pavement(group, scene, airport, parts, label) {
+  const { box, light } = parts;
+  const random = randomStream(781);
+  const layers = [];
+  function ground(name, y, repeat, color, units) {
+    const material = scene.getObjectByName(name).material.clone();
+    material.color.setHex(color);
+    material.polygonOffset = true;
+    material.polygonOffsetUnits = -units;
+    const part = layer(group, material, y, repeat);
+    layers.push(part);
+    return part;
+  }
+  const grass = ground("grass", 0.006, 48, 0x8fae7c, 1);
+
+  // blend three differently scaled passes so a single photographed grass patch
+  // never resolves into a repeating grid on approach.
+  grass.material.customProgramCacheKey = () => "airport-grass";
+  grass.material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <map_fragment>",
+      `
+     vec2 uv = vMapUv;
+     vec2 wide = mat2(.36,-.23,.23,.36)*uv;
+     vec4 base = texture2D(map,uv);
+     vec4 mid = texture2D(map,wide);
+     vec4 farGrass = texture2D(map,mat2(.067,.074,-.074,.067)*uv);
+     float weight = smoothstep(1.,5.,length(fwidth(uv))*42.);
+     diffuseColor *= mix(.6*base+.26*mid+.14*farGrass,.16*base+.39*mid+.45*farGrass,weight);
+   `,
+    );
+  };
+  const shore = ground("concrete", 0, 6, 0x7c7971, 0);
+  const apron = ground("concrete", 0.03, 20, 0xd8d7cd, 2);
+  const taxi = ground("asphalt", 0.045, 14, 0xb5b6b6, 3);
+  const gold = ground("yellow", 0.058, 10, 0xffcb24, 4);
+  const shoulder = ground("asphalt", 0.064, 18, 0x8d8d89, 5);
+  const runway = ground("asphalt", 0.077, 12, 0x969ba3, 6);
+  const white = ground("white", 0.093, 12, 0xffffff, 7);
+
+  // retain the asphalt grain under the brighter, faded paint.
+  white.material.color.multiplyScalar(2.65);
+  gold.material.color.multiplyScalar(2.2);
+  const rubber = layer(
+    group,
+    new T.MeshBasicMaterial({
+      color: 0x151416,
+      transparent: true,
+      opacity: 0.2,
+      depthWrite: false,
+      side: T.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetUnits: -8,
+    }),
+    0.105,
+  );
+  layers.push(rubber);
+  grass.polygon(airport.outline);
+  if (airport.code === "YTZ") {
+    const p = airport.outline;
+
+    // overlap the raster shore at the island's southern park boundary.
+    const edge = ground("grass", -0.046, 42, 0x9eb781, 0);
+    p.forEach((a, i) => {
+      const b = p[(i + 1) % p.length];
+      shore.wall(a, b, -2, 0.01, axis(a, b).length / 4);
+      if (a[0] > 1340 && a[1] < 880) {
+        const l = axis(a, b);
+        edge.strip(l, -4, 7, l.length + 8, 17);
       }
-      for (let j = 0; j < (airport ? 6 : 13); j++) {
-        const f = 0.02 + random() * 0.96;
-        const px = a[0] * f + b[0] * (1 - f) + random() * 15 - 7;
-        const pz = a[1] * f + b[1] * (1 - f) + random() * 7 - 3.5;
-        if (airport && (Math.abs(pz + 155) < 61 || (pz < -155 && px > 865 && px < 1460))) continue;
-        if (airport && maps) {
-          localTrees.push([px, pz]);
-          continue;
-        }
-        const h = 6 + random() * 10;
-        parts.crown(
-          px,
-          h * 0.51,
-          pz,
-          h * 0.76,
-          h,
-          h * 0.74,
-          [0x537647, 0x2a4a30, 0x395d39, 0x6d8449][j % 4],
-          random(),
+    });
+    apron.polygon([
+      [1099, 173],
+      [1196, 459],
+      [1151, 469],
+      [1052, 181],
+    ]);
+    apron.polygon([
+      [1035, 205],
+      [1109, 390],
+      [1064, 419],
+      [977, 231],
+    ]);
+  }
+
+  for (const points of airport.aprons) apron.polygon(points);
+  // bridge the gap between mapped stand centrelines and the apron perimeter.
+  for (const { points } of airport.parking) {
+    for (let i = 1; i < points.length; i++) {
+      const line = axis(points[i - 1], points[i]);
+      apron.strip(line, 0, 0, line.length, airport.code === "YYZ" ? 15 : 10);
+    }
+  }
+  for (const { points, kind } of airport.buildings) {
+    if (kind !== "terminal") continue;
+    for (let i = 1; i < points.length; i++) {
+      const line = axis(points[i - 1], points[i]);
+      apron.strip(line, -2, 0, line.length + 4, 18);
+    }
+  }
+  for (const { width, points } of airport.taxiways) {
+    const w = width || (airport.code === "YTZ" ? 16 : 23);
+    let spacing = 19;
+    for (let i = 1; i < points.length; i++) {
+      const line = axis(points[i - 1], points[i]);
+      if (line.length < 0.01) continue;
+      const { point, length } = line;
+      taxi.strip(line, 0, 0, length, w);
+      gold.strip(line, 0, 0, length, 0.25);
+      if (i > 1) {
+        // rounded fillets cover the wedges between adjacent segments at bends.
+        taxi.polygon(
+          Array.from({ length: 12 }, (_, j) =>
+            point((Math.cos((j * Math.PI) / 6) * w) / 2, (Math.sin((j * Math.PI) / 6) * w) / 2),
+          ),
         );
       }
-      left = a;
-      right = b;
+      for (; spacing < length; spacing += 45) {
+        for (const side of [-1, 1]) light(point(spacing, side * (w / 2 + 0.45)), 0.27, 0x3475ff, 0.26);
+      }
+      spacing -= length;
     }
   }
-  spit(1120, -155, 964, 336, 0, true);
-  spit(1950, -873, 1230, 285, -0.2);
-  spit(1820, -1580, 1110, 470, 0.42);
-  spit(2230, -1670, 780, 246, 0.66);
-  spit(2720, -1350, 1350, 498, 0.62);
-  spit(2420, -310, 1170, 397, 0.51);
-  spit(2135, 265, 960, 480, 0.44);
-  const geo = new T.BufferGeometry();
-  for (const [key, arr, n] of [
-    ["position", points, 3],
-    ["uv", uv, 2],
-    ["color", colours, 3],
-  ])
-    geo.setAttribute(key, new T.Float32BufferAttribute(arr, n));
-  geo.computeVertexNormals();
-  const grass = scene.getObjectByName("grass").material.clone();
-  grass.vertexColors = true;
-  const land = new T.Mesh(geo, grass);
-  land.receiveShadow = true;
-  group.add(land);
-  return maps ? plantTrees(group, localTrees, maps) : null;
-}
-
-function markings(number) {
-  const random = randomStream(61);
-  const map = canvasMap(512, 4096, (ctx, w, h) => {
-    ctx.scale(w / 46, h / 380);
-    ctx.translate(23, 380);
-    const stripe = (x, s, width, length) => ctx.fillRect(x - width / 2, -s - length, width, length);
-    ctx.fillStyle = "#07091122";
-    for (let i = 0; i < 1500; i++) {
-      const side = random() < 0.5 ? -1 : 1;
-      const x = side * (0.45 + random() ** 2 * 3.5);
-      stripe(x, 10 + random() * 348, 0.04 + random() * 0.17, random() * 23);
-    }
-    ctx.fillStyle = "#090a0c65";
-    for (let i = -4; i <= 4; i++) stripe(i * 5.5, 0, 0.066, 380);
-    ctx.fillStyle = "#f8f6e9eb";
-    stripe(0, 4, 44, 1.35);
-    for (const side of [-1, 1]) {
-      stripe(side * 21.3, 5, 0.46, 375);
-      for (let i = 0; i < 6; i++) stripe(side * (2.95 + i * 3.09), 10, 1.66, 31);
-      stripe(side * 10.8, 166, 5, 31);
-      for (let i = 0; i < 2; i++) stripe(side * (9.5 + i * 2.7), 283, 1.58, 21);
-    }
-    for (let s = 115; s < 380; s += 44) stripe(0, s, 0.66, Math.min(25, 380 - s));
-    ctx.save();
-    ctx.scale(1, 2.08);
-    ctx.font = "bold 13px Arial";
+  const windPoints = [];
+  const distanceSigns = canvasMap(512, 64, (ctx) => {
+    ctx.fillStyle = "#15181b";
+    ctx.fillRect(0, 0, 512, 64);
+    ctx.fillStyle = "#faf6df";
+    ctx.font = "bold 59px Arial";
     ctx.textAlign = "center";
-    ctx.fillText(number, 0, -39, 19);
-    ctx.restore();
-    ctx.globalCompositeOperation = "destination-out";
-    ctx.fillStyle = "#0005";
-    for (let i = 0; i < 5000; i++)
-      stripe(random() * 46 - 23, random() * 380, 0.07 + random() * 0.1, random() * 0.62);
+    for (let i = 0; i < 8; i++) ctx.fillText(i + 1, i * 64 + 32, 53);
   });
-  map.flipY = true;
-  return new T.MeshBasicMaterial({
-    map,
-    transparent: true,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -2,
-  });
-}
-
-function pavement(group, scene, { box, light }) {
-  const pavement = scene.getObjectByName("asphalt").material.clone();
-  pavement.roughness = 0.81;
-  pavement.polygonOffset = true;
-  pavement.polygonOffsetFactor = -0.5;
-  surface(group, pavement, 1120, 0, -155, 760, 46, 11);
-  for (const side of [-1, 1]) {
-    const paint = surface(group, markings(side === 1 ? "36" : "18"), 1120 + side * 190, 0.012, -155, 46, 380);
-    paint.rotation.y = (side * Math.PI) / 2;
-    for (let x = 740; x <= 1500; x += 20) {
-      box(x, 0.12, -155 + side * 23.4, 0.34, 0.31, 0.34, 0x444548);
-      light(x, 0.375, -155 + side * 23.4, 0.28, 0.24, 0.28, 0xfff7d6);
-    }
-    const end = 1120 + 380 * side;
-    for (let n = -10; n <= 10; n++) {
-      box(end, 0.08, -155 + n * 2, 0.45, 0.16, 0.54, 0x294146);
-      light(end, 0.19, -155 + n * 2, 0.36, 0.12, 0.36, 0x3fffa0);
-    }
-    for (let n = 0; n < 6; n++) {
-      box(end + side * (10 + n * 8), 0.09, -155, 0.31, 0.28, 2.3, 0xfaf4c8);
-      light(end + side * (10 + n * 8), 0.34, -155, 0.27, 0.22, 2.3, 0xffed8c);
-    }
-  }
-  const taxi = scene.getObjectByName("asphalt").material.clone();
-  taxi.color.setHex(0xb7b7b6);
-  const gold = new T.MeshBasicMaterial({ color: 0xe4ac2b, polygonOffset: true, polygonOffsetFactor: -1 });
-  surface(group, taxi, 1110, -0.012, -202, 674, 14, 10);
-  surface(group, gold, 1110, 0.011, -202, 657, 0.21);
-  for (const x of [780, 1087, 1440]) {
-    surface(group, taxi, x, -0.012, -186.5, 14, 17, 10);
-    surface(group, gold, x, 0.018, -193, 0.22, 18);
-    for (const s of [-1, 1]) {
-      light(x + 7.35 * s, 0.24, -189, 0.34, 0.34, 0.34, 0x58bbfc);
-      box(x + 13 * s, 0.59, -184, 0.34, 1.12, 3.8, 0x9c2717);
-      box(x + 13 * s, 0.13, -184, 0.6, 0.26, 4.1, 0x50565a);
-    }
-  }
-  surface(group, taxi, 1200, -0.012, -239, 422, 60, 12);
-  for (let i = 0; i < 10; i++) {
-    const x = 1012 + i * 42;
-    surface(group, gold, x, 0.01, -227, 0.2, 36);
-    surface(group, gold, x, 0.01, -245, 9, 0.2);
-  }
-}
-
-function buildings(group, scene, { box, light }) {
-  const glass = scene.getObjectByName("glass").material;
-  for (let i = 0; i < 5; i++) {
-    const x = 1016 + 64 * i;
-    box(x, 5.7, -266, 57, 11.4, 32, 0xabc0c5);
-    box(x, 11.68, -266, 58, 0.56, 34, 0xe8ece9);
-    box(x, 5, -249.84, 48, 10, 0.38, 0x627984);
-    for (let j = -3; j <= 3; j++) {
-      box(x + j * 7, 4.91, -249.59, 0.14, 9.75, 0.25, 0x354756);
-      box(x + j * 7, 8.61, -249.48, 6.63, 1.3, 0.16, 0x213946);
-    }
-    box(x, 10.83, -249.5, 57, 0.71, 0.68, i % 2 ? 0xb12d23 : 0x183f59);
-    for (let j = -2; j <= 2; j++) box(x + j * 10, 12.4, -266, 3.7, 1.03, 2, 0x96aaaf);
-  }
-  const x = 1342,
-    z = -249;
-  box(x, 4.3, z, 44, 8.6, 25, 0xd3d8d4);
-  box(x, 4.9, z + 12.6, 43, 4.24, 0.35, 0x233544);
-  box(x, 8.52, z, 46, 0.53, 27, 0x56616c);
-  for (let i = -6; i <= 6; i++) box(x + 3.2 * i, 4.9, z + 12.89, 0.24, 5, 0.69, 0xcbd5db);
-  box(x, 13, z, 8, 26, 9, 0xb8c8ca);
-  box(x, 23, z, 14, 1, 14, 0xe9e5da);
-  const cab = new T.Mesh(new T.CylinderGeometry(7.3, 5.97, 5, 8), glass);
-  cab.position.set(x, 26, z);
-  cab.castShadow = true;
-  group.add(cab);
-  box(x, 28.66, z, 14, 0.86, 14, 0xe9e5da);
-  box(x, 29.28, z, 11, 0.58, 11, 0xa84034);
-  box(x, 32.2, z, 0.31, 6, 0.31, 0xe5e1db);
-  light(x, 35.37, z, 0.6, 0.47, 0.6, 0xff3927);
-  for (let i = 0; i < 14; i++) {
-    const px = 949 + i * 36;
-    box(px, 5.2, -225, 0.25, 10.4, 0.25, 0x3c414c);
-    box(px, 10.49, -225, 2.3, 0.32, 0.79, 0x394655);
-    light(px, 10.33, -224.8, 2.07, 0.13, 0.68, 0xfff3dc);
-  }
-}
-
-function marina({ box }) {
-  // fishing launches and short finger piers along the western breakwater.
-  const random = randomStream(12);
-  box(702, -0.32, 26, 4, 0.65, 143, 0x8c7461);
-  box(716, -0.5, 63, 29, 0.58, 3, 0x8c7461);
-  for (let i = 0; i < 6; i++) {
-    const z = 23 + i * 13;
-    box(693, -0.51, z, 15, 0.5, 1.1, 0x987e66);
-    for (const x of [686, 700]) box(x, -0.55, z, 0.47, 2.3, 0.47, 0x675d52);
-    for (const side of [-1, 1]) {
-      if (random() > 0.76) continue;
-      const x = 693,
-        p = z + side * 3.1;
-      box(x, -0.93, p, 12, 1.1, 3.8, i % 2 ? 0x253950 : 0x803827);
-      box(x, -0.23, p, 12, 0.44, 3.85, 0xf7f6e6);
-      box(x + 1, 0.55, p, 5.2, 1.1, 3.25, 0x2f4d5a);
-      box(x + 1, 1.21, p, 5.5, 0.22, 3.41, 0xeeeee7);
-      box(x + 2, 2.56, p, 0.12, 2.67, 0.12, 0xdddada);
-    }
-  }
-}
-
-function wind(group, { box }) {
-  const socks = [];
-  const cloth = [0xe5431e, 0xf9f6e5].map(
-    (color) => new T.MeshStandardMaterial({ color, side: T.DoubleSide }),
+  const sign = layer(
+    group,
+    new T.MeshStandardMaterial({
+      map: distanceSigns,
+      emissiveMap: distanceSigns,
+      emissive: 0xffffff,
+      emissiveIntensity: 0.37,
+    }),
+    0,
   );
-  for (const [x, z] of [
-    [1371, -116],
-    [817, -115],
-  ]) {
-    box(x, 0.31, z, 2, 0.68, 2, 0x454c51);
-    for (let i = 0; i < 6; i++) box(x, i + 1, z, 0.17, 1, 0.17, i % 2 ? 0xec4c28 : 0xecece8);
-    const sock = new T.Object3D();
-    sock.position.set(x, 6.43, z);
-    for (let i = 0; i < 5; i++) {
-      const ring = new T.Mesh(
-        new T.CylinderGeometry(0.66 - 0.081 * (i + 1), 0.66 - 0.081 * i, 0.87, 16, 1, true),
-        cloth[i % 2],
-      );
-      ring.rotation.z = -Math.PI / 2;
-      ring.position.x = (i + 0.5) * 0.87;
-      ring.castShadow = true;
-      sock.add(ring);
+  layers.push(sign);
+  for (const { name, width, points } of airport.runways) {
+    const [a, b] = [points[0], points.at(-1)];
+    const line = axis(a, b);
+    const w = width || 45;
+    const length = line.length;
+    const long = length > 2000;
+    const names = name.split("/");
+    // align each painted designator with the end it describes, irrespective of osm way order.
+    const bearing = Math.atan2(-line.dz, -line.dx);
+    if (Math.cos(bearing - (parseInt(names[0], 10) * Math.PI) / 18) < 0) names.reverse();
+    shoulder.strip(line, 0, 0, length, w + (long ? 10 : 3.4));
+    runway.strip(line, 0, 0, length, w);
+    for (const side of [-1, 1]) {
+      white.strip(line, 4, side * (w / 2 - 0.78), length - 8, 0.43);
+      const count = Math.round(length / (long ? 45 : 30));
+      for (let i = 0; i <= count; i++) {
+        const p = line.point((i * length) / count, side * (w / 2 + 1.2));
+        box(p, 0.19, 0.39, 0.31, 0.39, 0x444548);
+        light(p, 0.43, 0xfff8db, 0.51);
+      }
     }
-    socks.push(sock);
-    group.add(sock);
+    const start = names.some((n) => /[LR]$/.test(n)) ? 118 : 94;
+    const n = Math.floor((length - 2 * start) / 51);
+    for (let i = 0; i < n; i++) {
+      const s = start + ((length - 2 * start) * (i + 0.5)) / n;
+      white.strip(line, s - 15, 0, 30, 0.62);
+      if (long) light(line.point(s, 0.48), 0.14, 0xfff9de, 0.25);
+    }
+    for (const [i, end] of [line, axis(b, a)].entries()) {
+      const { point, angle } = end;
+      const id = names[i];
+      for (let d = 1; d <= 8; d++) {
+        const s = length - d * 304.8;
+        if (s < 95 || s > length - 95) continue;
+        const v = -w / 2 - 6.4;
+        box(point(s, v), 1.11, 1.97, 1.96, 0.27, 0x1a1c1e, angle);
+        box(point(s, v), 0.14, 2.25, 0.28, 0.72, 0x515351, angle);
+        sign.wall(point(s - 0.15, v - 0.92), point(s - 0.15, v + 0.92), 0.2, 2, 1 / 8, 1, (d - 1) / 8);
+      }
+      label(id.slice(0, 2), end, 50, Math.min(20, w * 0.68), 32);
+      if (id.length > 2) label(id[2], end, 87, 11, 24);
+      white.strip(end, 3, 0, 1.8, w - 0.8);
+      const count = w >= 55 ? 8 : w >= 40 ? 6 : 4;
+      const key = (w / 2 - 1) / (count + 0.5);
+      const distance = long ? 305 : Math.min(215, length * 0.24);
+      for (const side of [-1, 1]) {
+        for (let k = 0; k < count; k++) white.strip(end, 10, side * (k + 1) * key, 30, key * 0.55);
+        const offset = Math.min(10.2, w * 0.235);
+        white.strip(end, distance, side * offset, long ? 46 : 32, Math.min(5.8, w * 0.14));
+        for (const [s, bars] of long
+          ? [
+              [154, 3],
+              [465, 2],
+              [615, 2],
+              [765, 1],
+              [915, 1],
+            ]
+          : [[distance + 132, 2]]) {
+          if (s + 30 > length / 2) continue;
+          for (let j = 0; j < bars; j++) white.strip(end, s, side * (offset - 1 + j * 2.6), 23, 1.46);
+        }
+        // rubber and tyre tracks concentrate around the touchdown zones.
+        for (let j = 0; j < (long ? 320 : 135); j++) {
+          const v = side * (0.6 + random() ** 1.55 * (long ? 5 : 2.8));
+          rubber.strip(
+            end,
+            71 + random() * Math.min(length * 0.37, 660),
+            v,
+            2 + random() * 42,
+            0.04 + random() * 0.21,
+          );
+        }
+        for (let j = 0; j < 9; j++) light(point(1, (side * (j + 1) * w) / 18), 0.26, 0x27ffa4, 0.51);
+      }
+      for (let j = 1; j <= (long ? 15 : 3); j++) {
+        const s = -j * (long ? 31 : 9);
+        const span = j === 5 || j === 10 ? 6 : 1;
+        box(point(s), 0.14, span * 3 + 0.8, 0.18, 0.41, 0x747471, angle);
+        for (let k = -span; k <= span; k++) light(point(s, k * 1.5), 0.37, 0xffe6aa, 0.57);
+      }
+      if (length > 1150) {
+        windPoints.push(point(distance * 0.67, w / 2 + 31));
+        for (let k = 0; k < 4; k++) {
+          const p = point(distance, -w / 2 - 11 - k * 4);
+          box(p, 0.41, 1.5, 0.77, 1, 0xddd4bc, angle);
+          light(p, 0.89, k < 2 ? 0xff311a : 0xfff7dc, 0.86);
+        }
+      }
+    }
   }
+  return { windPoints, gold, finish: () => layers.forEach((l) => l.finish()) };
+}
+function wind(group, { box }, points) {
+  const map = canvasMap(16, 160, (ctx) => {
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = i % 2 ? "#f9f6e5" : "#e5431e";
+      ctx.fillRect(0, i * 32, 16, 32);
+    }
+  });
+  const cloth = new T.MeshStandardMaterial({ map, side: T.DoubleSide });
+  const tube = new T.CylinderGeometry(0.255, 0.66, 4.35, 16, 1, true);
+  tube.rotateZ(-Math.PI / 2).translate(2.175, 0, 0);
+  const socks = new T.InstancedMesh(tube, cloth, points.length);
+  socks.castShadow = true;
+  group.add(socks);
+  for (const point of points) {
+    box(point, 0.31, 2, 0.68, 2, 0x454c51);
+    for (let i = 0; i < 6; i++) box(point, i + 1, 0.17, 1, 0.17, i % 2 ? 0xec4c28 : 0xecece8);
+  }
+  const temp = new T.Object3D();
   let time = 0;
   return (dt) => {
     time += dt;
-    socks.forEach((sock, i) => {
-      sock.rotation.set(
+    points.forEach(([x, z], i) => {
+      temp.position.set(x, 6.43, z);
+      temp.rotation.set(
         0,
         -0.84 + Math.sin(time * 1.23 + i) * 0.08,
         -0.16 + Math.sin(time * 3 + i) * 0.049,
         "YXZ",
       );
+      temp.updateMatrix();
+      socks.setMatrixAt(i, temp.matrix);
     });
+    socks.instanceMatrix.needsUpdate = true;
   };
 }
 
-export function createAirfield(scene, district, maps) {
+function airportScene(parent, scene, airport, makeLabels) {
+  const group = new T.Object3D();
+  group.name = airport.code;
+  parent.add(group);
+  const parts = equipment(group);
+  const labels = makeLabels(group);
+  const ground = pavement(group, scene, airport, parts, labels.label);
+  const windows = buildTerminals(group, scene, airport, parts, ground.gold);
+  const flutter = wind(group, parts, ground.windPoints);
+  labels.finish();
+  ground.finish();
+  const beacons = parts.finish();
+  const center = airport.tower;
+  const radius = Math.max(...airport.outline.map(([x, z]) => Math.hypot(x - center[0], z - center[1])));
+  return (p, dt, dark) => {
+    group.visible = Math.hypot(p.x - center[0], p.z - center[1]) < radius + 7800;
+    if (!group.visible) return;
+    flutter(dt);
+    windows(dark);
+    beacons(dark);
+  };
+}
+
+export function createAirfield(scene, district, maps, airports) {
   const lake = scene.getObjectByName("lake");
   const group = new T.Object3D();
+  group.name = "Airports";
   group.visible = false;
-  group.name = "Island runway";
   scene.add(group);
   let animate;
-  return (pose, dt) => {
+  return (pose, dt, hour = 13) => {
     group.visible = Boolean(pose);
     lake.visible = !pose;
     if (!pose) return;
     if (!animate) {
-      const parts = batches(group);
-      const trees = island(group, scene, parts, maps);
-      pavement(group, scene, parts);
-      buildings(group, scene, parts);
-      marina(parts);
-      const flutter = wind(group, parts);
-      parts.finish();
+      const ids = new Set(["L", "R"]);
+      for (const airport of airports) {
+        for (const runway of airport.runways)
+          for (const end of runway.name.split("/")) ids.add(end.slice(0, 2));
+      }
+      const labels = markingAtlas([...ids]);
+      const fields = airports.map((airport) => airportScene(group, scene, airport, labels));
       const waves = horizon(group, scene, district);
-      animate = (p, t) => {
-        trees?.(p);
-        flutter(t);
+      animate = (p, t, clock) => {
+        const dark = sunlight(clock).lights;
+        for (const update of fields) update(p, t, dark);
         waves(t);
       };
     }
-    animate(pose, dt);
+    animate(pose, dt, hour);
   };
 }

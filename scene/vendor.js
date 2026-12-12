@@ -22,6 +22,7 @@ export {
   Quaternion,
   Scene,
   ShaderMaterial,
+  ShapeUtils,
   TextureLoader,
   Vector2,
   Vector3,

@@ -1,4 +1,5 @@
 use exact_game::*;
+mod airports;
 mod airspace;
 mod district;
 mod flight;
@@ -137,6 +138,8 @@ impl Game for TorontoDrive {
             .button("brake", &["Space"])
             .button("interact", &["KeyE"])
             .button("plane", &["KeyF"])
+            .button("bishop", &["KeyY"])
+            .button("pearson", &["KeyP"])
             .button("relaunch", &["KeyX"])
             .button("approach", &["KeyL"])
             .button("climb", &["ArrowUp"])

@@ -1,16 +1,105 @@
-use super::{airspace, district::BOUNDS};
+use super::{
+    airports::{self, BOUNDS, RUNWAYS},
+    airspace,
+};
 use exact_game::*;
-use std::f32::consts::FRAC_PI_2;
 
-const ROTATE: f32 = 23.;
-const STALL: f32 = 17.;
-const CRUISE: f32 = 320.;
-const CEILING: f32 = 720.;
-const STRIP_Z: f32 = -155.;
-const NORTH: f32 = BOUNDS[0] - 600.;
-const SOUTH: f32 = 2350.;
-const EAST: f32 = BOUNDS[1] - 600.;
-const WEST: f32 = BOUNDS[3] + 600.;
+const CEILING: f32 = 1600.;
+const GLIDE: f32 = 0.05236;
+
+// local flight profiles are tuned for the game's scale. speeds are metres per
+// second and attitudes are in radians. cruise here is the low-altitude circuit.
+struct Profile {
+    rotate: f32,
+    stall: f32,
+    approach: f32,
+    cruise: f32,
+    height: f32,
+    power: f32,
+    decel: f32,
+    climb: f32,
+    bank: f32,
+    response: f32,
+    half_span: f32,
+    wing_height: f32,
+    nose: f32,
+}
+
+const DASH: Profile = Profile {
+    rotate: 58.,
+    stall: 45.,
+    approach: 60.,
+    cruise: 112.,
+    height: 420.,
+    power: 4.1,
+    decel: 4.8,
+    climb: 0.205,
+    bank: 0.84,
+    response: 2.,
+    half_span: 14.21,
+    wing_height: 4.6,
+    nose: 16.4,
+};
+const A220: Profile = Profile {
+    rotate: 71.,
+    stall: 52.,
+    approach: 69.,
+    cruise: 141.,
+    height: 610.,
+    power: 3.55,
+    decel: 4.1,
+    climb: 0.18,
+    bank: 0.70,
+    response: 1.45,
+    half_span: 17.55,
+    wing_height: 3.,
+    nose: 19.35,
+};
+
+struct Runway {
+    start: Vec2,
+    direction: Vec2,
+    length: f32,
+    width: f32,
+    pearson: bool,
+}
+
+impl Runway {
+    fn at(index: u8) -> Self {
+        let [x, z, x2, z2, width, airport] = RUNWAYS[index as usize];
+        let start = Vec2::new(x, z);
+        let line = Vec2::new(x2, z2) - start;
+        Self {
+            start,
+            direction: line.normalize(),
+            length: line.length(),
+            width,
+            pearson: airport == 1.,
+        }
+    }
+
+    fn contains(&self, position: Vec2) -> bool {
+        let offset = position - self.start;
+        (0.0..=self.length).contains(&self.direction.dot(offset))
+            && self.direction.perp_dot(offset).abs() <= self.width * 0.5
+    }
+
+    fn accepts(&self, jet: bool) -> bool {
+        if jet {
+            self.pearson && self.length >= 1700.
+        } else {
+            self.length >= 1000.
+        }
+    }
+}
+
+// the first runway in each airport's group is the selected departure end.
+fn base(jet: bool) -> u8 {
+    RUNWAYS
+        .iter()
+        .position(|row| (row[5] == 1.) == jet)
+        .expect("missing airport") as u8
+}
 
 // these discriminants are the flight states published to the web instruments.
 #[derive(Clone, Copy, Default, PartialEq, Data)]
@@ -24,9 +113,11 @@ enum Phase {
     Crashed,
 }
 
-#[derive(Resource)]
+#[derive(Default, Resource)]
 pub(super) struct Flight {
     active: bool,
+    jet: bool,
+    runway: u8,
     phase: Phase,
     position: Vec2,
     altitude: f32,
@@ -40,70 +131,32 @@ pub(super) struct Flight {
     return_turn: f32,
 }
 
-impl Default for Flight {
-    fn default() -> Self {
-        Self {
-            active: false,
-            phase: Phase::Ready,
-            position: Vec2::new(1440., STRIP_Z),
-            altitude: 0.,
-            heading: -FRAC_PI_2,
-            pitch: 0.,
-            bank: 0.,
-            speed: 0.,
-            throttle: 0.,
-            vertical: 0.,
-            departure: false,
-            return_turn: 0.,
-        }
-    }
-}
-
-// the island is generated at runtime, outside the downtown elevation grid.
-fn roof(x: f32, z: f32) -> f32 {
-    if (1335. ..=1349.).contains(&x) && (-256. ..=-242.).contains(&z) {
-        return 35.;
-    }
-    if (1319. ..=1365.).contains(&x) && (-263. ..=-235.).contains(&z) {
-        return 9.;
-    }
-    if (987. ..=1301.).contains(&x) && (-283. ..=-249.).contains(&z) && (x - 987.) % 64. <= 58. {
-        return 12.;
-    }
-    airspace::roof(x, z)
-}
-
 // the ground simulation is frozen while flying, including the parked car and props.
 pub(super) fn tick(w: &mut World, input: &Input) -> bool {
     let active = w.resource::<Flight>().active;
     let toggle = input.pressed("plane");
-    if !active && !toggle {
+    let bishop = input.pressed("bishop");
+    let pearson = input.pressed("pearson");
+    if !active && !toggle && !bishop && !pearson {
         return false;
     }
     let dt = w.dt();
     let mut flight = w.resource_mut::<Flight>();
-    if toggle || input.pressed("relaunch") {
-        *flight = Flight {
-            active: active != toggle,
-            ..Flight::default()
+    if bishop || pearson {
+        *flight = Flight::spawn(pearson, base(pearson));
+    } else if toggle {
+        *flight = if active {
+            Flight::default()
+        } else {
+            Flight::spawn(false, base(false))
         };
+    } else if input.pressed("relaunch") {
+        *flight = Flight::spawn(flight.jet, flight.runway);
     } else if input.pressed("approach") {
-        *flight = Flight {
-            active: true,
-            phase: Phase::Airborne,
-            position: Vec2::new(2170., STRIP_Z),
-            altitude: 82.,
-            speed: 26.,
-            pitch: -0.095,
-            vertical: -2.47,
-            throttle: 0.29,
-            ..Flight::default()
-        };
+        *flight = Flight::final_approach(flight.jet, flight.runway);
     } else {
         let drive = input.stick("yoke");
-        let climb = input.held("climb");
-        let descend = input.held("descend");
-        let pitch = u8::from(climb) as f32 - u8::from(descend) as f32;
+        let pitch = u8::from(input.held("climb")) as f32 - u8::from(input.held("descend")) as f32;
         if flight.phase == Phase::Crashed
             || (flight.speed == 0. && flight.throttle == 0. && drive.y <= 0.)
         {
@@ -117,12 +170,43 @@ pub(super) fn tick(w: &mut World, input: &Input) -> bool {
 }
 
 impl Flight {
+    fn profile(&self) -> &'static Profile {
+        if self.jet { &A220 } else { &DASH }
+    }
+
+    fn spawn(jet: bool, runway: u8) -> Self {
+        let strip = Runway::at(runway);
+        Self {
+            active: true,
+            jet,
+            runway,
+            position: strip.start + strip.direction * 55.,
+            heading: math::atan2(strip.direction.x, -strip.direction.y),
+            ..Self::default()
+        }
+    }
+
+    fn final_approach(jet: bool, runway: u8) -> Self {
+        let mut flight = Self::spawn(jet, runway);
+        let profile = flight.profile();
+        let strip = Runway::at(runway);
+        let lead = profile.approach * 20.;
+        flight.phase = Phase::Airborne;
+        flight.position = strip.start - strip.direction * lead;
+        flight.altitude = (lead + 220.) * math::tan(GLIDE);
+        flight.speed = profile.approach;
+        flight.throttle = 0.29;
+        flight.pitch = 0.025;
+        flight.vertical = -profile.approach * math::sin(GLIDE);
+        flight
+    }
+
     fn pose(&self) -> String {
         if !self.active {
             return String::new();
         }
         format!(
-            "{:.3},{:.3},{:.3},{:.5},{:.5},{:.5},{:.3},{:.4},{:.3},{},{}",
+            "{:.3},{:.3},{:.3},{:.5},{:.5},{:.5},{:.3},{:.4},{:.3},{},{},{},{}",
             self.position.x,
             self.altitude,
             self.position.y,
@@ -133,7 +217,9 @@ impl Flight {
             self.throttle,
             self.vertical,
             self.phase as u8,
-            u8::from(self.return_turn != 0.)
+            u8::from(self.return_turn != 0.),
+            u8::from(self.jet),
+            self.runway,
         )
     }
 
@@ -141,12 +227,8 @@ impl Flight {
         Vec2::new(math::sin(self.heading), -math::cos(self.heading))
     }
 
-    fn over_strip(&self) -> bool {
-        (740.0..=1500.0).contains(&self.position.x) && (self.position.y - STRIP_Z).abs() <= 23.
-    }
-
-    fn stop(&mut self, phase: Phase) {
-        self.phase = phase;
+    fn crash(&mut self) {
+        self.phase = Phase::Crashed;
         self.speed = 0.;
         self.vertical = 0.;
         self.throttle = 0.;
@@ -163,24 +245,30 @@ impl Flight {
     }
 
     fn roll(&mut self, steer: f32, brake: bool, dt: f32) {
+        let model = self.profile();
         if brake {
             self.throttle = 0.;
         }
-        let drag = 0.48 + 0.0023 * self.speed * self.speed;
         let acceleration = if brake {
-            -9.5
+            -model.decel
         } else {
-            6.6 * self.throttle - drag
+            model.power * self.throttle - 0.30 - 0.00013 * self.speed * self.speed
         };
         self.speed = (self.speed + acceleration * dt).max(0.);
-        self.heading += steer * (self.speed * 0.045).min(0.43) * dt;
+        self.heading += steer * (self.speed * 0.009).min(0.16) * dt;
         self.position += self.forward() * self.speed * dt;
-        if !self.over_strip() {
-            self.stop(Phase::Crashed);
-        } else if self.speed >= ROTATE && self.throttle > 0.55 {
+        let nose_up = if self.throttle > 0.55 {
+            (self.speed / model.rotate - 0.90).clamp(0., 0.1)
+        } else {
+            0.
+        };
+        self.pitch += (nose_up - self.pitch) * (model.response * dt);
+        if !Runway::at(self.runway).contains(self.position) {
+            self.crash();
+        } else if self.speed >= model.rotate && self.throttle > 0.55 {
             self.phase = Phase::Airborne;
             self.departure = true;
-        } else if self.phase != Phase::Landed {
+        } else if self.phase != Phase::Landed || self.throttle > 0. {
             self.phase = if self.speed > 0. {
                 Phase::Rolling
             } else {
@@ -189,40 +277,44 @@ impl Flight {
         }
     }
 
-    // reserve enough space for the bank to build and the entire turn radius.
+    // reserve the bank-in distance and turn radius at the current airspeed.
     // lock the side of the turn until inbound, even at a head-on approach.
     fn guard_airspace(&mut self) {
+        let [north, east, south, west] = BOUNDS;
         let p = self.position;
         let forward = self.forward();
-        let home = Vec2::new((NORTH + SOUTH) * 0.5, (EAST + WEST) * 0.5) - p;
+        let home = Vec2::new((north + south) * 0.5, (east + west) * 0.5) - p;
+        let margin = (self.speed * self.speed / 13. + self.speed * 2.5 + 340.).max(1300.);
         if self.return_turn != 0. {
             if home.normalize_or_zero().dot(forward) > 0.94 {
                 self.return_turn = 0.;
             }
-        } else if (p.x < NORTH + 420. && forward.x < 0.)
-            || (p.x > SOUTH - 420. && forward.x > 0.)
-            || (p.y < EAST + 420. && forward.y < 0.)
-            || (p.y > WEST - 420. && forward.y > 0.)
+        } else if (p.x < north + margin && forward.x < 0.)
+            || (p.x > south - margin && forward.x > 0.)
+            || (p.y < east + margin && forward.y < 0.)
+            || (p.y > west - margin && forward.y > 0.)
         {
             self.return_turn = forward.perp_dot(home).signum();
         }
     }
 
     fn fly(&mut self, steer: f32, elevator: f32, brake: bool, dt: f32) {
+        let model = self.profile();
         self.guard_airspace();
         let returning = self.return_turn != 0.;
         if returning {
             self.throttle = self.throttle.max(0.8);
         }
         let approach = brake && !returning;
-        if elevator != 0. || approach || self.throttle < 0.55 || self.altitude >= CRUISE - 1. {
+        if elevator != 0. || approach || self.throttle < 0.55 || self.altitude >= model.height - 1.
+        {
             self.departure = false;
         }
 
         // a coordinated turn trades vertical lift for lateral acceleration.
         // as load increases, a banked wing stalls sooner.
-        let stall_speed = STALL / math::cos(self.bank).sqrt();
-        let stalled = self.speed < stall_speed + if self.phase == Phase::Stalled { 2. } else { 0. };
+        let stall_speed = model.stall / math::cos(self.bank).sqrt();
+        let stalled = self.speed < stall_speed + if self.phase == Phase::Stalled { 3. } else { 0. };
         self.phase = if stalled {
             Phase::Stalled
         } else {
@@ -231,83 +323,158 @@ impl Flight {
         let bank = if stalled {
             0.
         } else if returning {
-            self.return_turn
+            self.return_turn * 0.98
         } else {
-            steer * 0.95
+            steer * model.bank
         };
-        self.bank += (bank - self.bank) * (3.5 * dt);
-        self.heading += 9.81 * math::tan(self.bank) / self.speed.max(STALL) * dt;
+        // keep the wingtips out of the pavement as the wheels leave the ground.
+        let bank_limit = (self.altitude * 0.055 + 0.10).min(1.);
+        self.bank += (bank.clamp(-bank_limit, bank_limit) - self.bank) * model.response * dt;
+        self.heading += 9.81 * math::tan(self.bank) / self.speed.max(model.stall) * dt;
 
-        let pitch = if stalled {
-            -0.34
+        // flare above the runway. the approach attitude is slightly nose-up
+        // despite the descending flight path.
+        let flare = ((10. - self.altitude) / 10.).clamp(0., 1.);
+        let glide = approach && !stalled && elevator == 0.;
+        let target = if stalled {
+            -0.24
         } else if returning || self.departure {
-            ((CRUISE - self.altitude) * 0.0045).clamp(0., 0.245)
-        } else if elevator != 0. {
-            elevator * 0.34
-        } else if approach {
-            -0.095
+            ((model.height - self.altitude) * 0.0024).clamp(0., model.climb)
+        } else if glide {
+            -GLIDE + 0.035 * flare
         } else {
-            0.
+            elevator * 0.29
         };
-        let ceiling = ((CEILING - self.altitude) * 0.008).max(0.);
-        self.pitch += (pitch.min(ceiling) - self.pitch) * (2.8 * dt);
+        let climb = target.min(((CEILING - self.altitude) * 0.003).max(0.));
+        let response = model.response * dt;
+        let attitude = if glide { 0.025 + 0.055 * flare } else { climb };
+        self.pitch += (attitude - self.pitch) * response;
+        let vertical = self.speed * math::sin(climb) - if stalled { 3.5 } else { 0. };
+        self.vertical += (vertical - self.vertical) * response;
 
-        // the air brake targets a stable final approach. the throttle otherwise
-        // stays where the pilot left it, with drag growing as airspeed squared.
         if approach {
-            self.throttle = 0.29;
-        }
-        let drag = 0.48 + 0.0023 * self.speed * self.speed + 0.58 * self.bank.abs();
-        let brake_drag = if approach {
-            ((self.speed - 26.) * 1.8).clamp(0., 7.)
+            self.throttle = 0.29 * (1. - flare);
+            let correction = model.approach - self.speed;
+            self.speed += correction.clamp(-model.decel * dt, model.power * dt);
         } else {
-            0.
-        };
-        let accel = 6.6 * self.throttle - drag - 6.2 * math::sin(self.pitch) - brake_drag;
-        self.speed = (self.speed + accel * dt).clamp(11., 63.);
-        self.vertical = self.speed * math::sin(self.pitch) - if stalled { 2.5 } else { 0. };
-        self.position += self.forward() * (self.speed * math::cos(self.pitch) * dt);
+            let fraction = self.speed / model.cruise;
+            let drag = 0.40 + (model.power - 0.40) * fraction * fraction + 0.6 * self.bank.abs();
+            let acceleration =
+                model.power * self.throttle - drag - 6.2 * self.vertical / self.speed;
+            self.speed =
+                (self.speed + acceleration * dt).clamp(model.stall * 0.7, model.cruise * 1.25);
+        }
+        let horizontal = (self.speed * self.speed - self.vertical * self.vertical)
+            .max(0.)
+            .sqrt();
+        self.position += self.forward() * (horizontal * dt);
         self.altitude = (self.altitude + self.vertical * dt).clamp(0., CEILING);
         if self.hits_building() {
-            self.stop(Phase::Crashed);
+            self.crash();
         } else if self.altitude <= 0. {
-            let aligned = self.forward().y.abs() <= 0.36;
-            if self.over_strip()
-                && aligned
-                && self.bank.abs() < 0.32
-                && self.vertical > -5.
-                && self.speed < 38.
-                && !stalled
-            {
-                self.phase = Phase::Landed;
-                self.throttle = 0.;
-                self.pitch = 0.;
-                self.vertical = 0.;
-                self.bank = 0.;
-            } else {
-                self.stop(Phase::Crashed);
-            }
+            self.touch_down(stalled);
         }
     }
 
-    fn hits_building(&self) -> bool {
-        let nose = self.forward();
-        let right = Vec2::new(-nose.y, nose.x);
-        let across = right * math::cos(self.bank);
-        let drop = math::sin(self.bank);
-        for span in [-5., -2.5, 0., 2.5, 5.] {
-            let p = self.position + span * across;
-            let floor = roof(p.x, p.y);
-            let height = if span == 0. {
-                self.altitude
-            } else {
-                self.altitude + 1.8 - span * drop
-            };
-            if (floor > 0. && height <= floor) || height < 0. {
-                return true;
+    // runway identity follows a successful landing, including an arrival on
+    // the reciprocal heading or a dash flight between the two airports.
+    fn touch_down(&mut self, stalled: bool) {
+        if !stalled
+            && self.bank.abs() < 0.17
+            && self.vertical > -5.
+            && self.speed < self.profile().approach + 12.
+        {
+            for i in 0..RUNWAYS.len() {
+                let strip = Runway::at(i as u8);
+                let alignment = self.forward().dot(strip.direction);
+                if strip.accepts(self.jet)
+                    && strip.contains(self.position)
+                    && alignment.abs() > 0.97
+                {
+                    self.phase = Phase::Landed;
+                    self.runway = i as u8;
+                    self.heading = math::atan2(strip.direction.x, -strip.direction.y)
+                        + if alignment < 0. {
+                            std::f32::consts::PI
+                        } else {
+                            0.
+                        };
+                    self.throttle = 0.;
+                    self.vertical = 0.;
+                    self.bank = 0.;
+                    return;
+                }
             }
         }
-        let tip = self.position + nose * 3.;
-        roof(tip.x, tip.y) >= self.altitude + 1.
+        self.crash();
+    }
+
+    fn hits_building(&self) -> bool {
+        let model = self.profile();
+        let nose = self.forward();
+        let across = Vec2::new(-nose.y, nose.x) * math::cos(self.bank);
+        let drop = math::sin(self.bank);
+        let hits = |p: Vec2, height: f32| {
+            let floor = airspace::roof(p.x, p.y).max(airports::roof(p.x, p.y));
+            (floor > 0. && height <= floor) || height < 0.
+        };
+        if hits(self.position, self.altitude) {
+            return true;
+        }
+        for i in 1..=7 {
+            let fraction = i as f32 / 7.;
+            for sign in [-1., 1.] {
+                let span = sign * model.half_span * fraction;
+                let wing = self.position + span * across;
+                if hits(wing, self.altitude + model.wing_height - span * drop) {
+                    return true;
+                }
+                let body = self.position + sign * model.nose * fraction * nose;
+                if hits(
+                    body,
+                    self.altitude + 2. + sign * model.nose * fraction * math::sin(self.pitch),
+                ) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_low_pass_intersects_the_tower_and_the_airport_control_building() {
+        for (x, z, height) in [(-209., -357., 300.), (1147., 610., 20.)] {
+            let mut flight = Flight::final_approach(false, base(false));
+            flight.position = Vec2::new(x, z);
+            flight.altitude = height;
+            flight.step(Vec2::ZERO, 0., false, 1. / 60.);
+            assert!(flight.phase == Phase::Crashed, "{}", flight.pose());
+        }
+    }
+
+    #[test]
+    fn reciprocal_touchdowns_select_the_new_runway_and_exclude_unsuitable_strips() {
+        for jet in [false, true] {
+            for index in 0..RUNWAYS.len() as u8 {
+                let strip = Runway::at(index);
+                let mut flight = Flight::final_approach(jet, base(jet));
+                flight.position = strip.start + strip.direction * (strip.length - 230.);
+                flight.altitude = 0.005;
+                flight.heading = math::atan2(-strip.direction.x, strip.direction.y);
+                flight.step(Vec2::ZERO, 0., true, 1. / 60.);
+                if index >= 2 || (index == 0 && !jet) {
+                    assert!(flight.phase == Phase::Landed, "{index} {}", flight.pose());
+                    assert_eq!(flight.runway, index);
+                    assert!(flight.forward().dot(strip.direction) < -0.999);
+                } else {
+                    assert!(flight.phase == Phase::Crashed, "{index} {}", flight.pose());
+                }
+            }
+        }
     }
 }
