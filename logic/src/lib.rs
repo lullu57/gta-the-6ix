@@ -11,7 +11,7 @@ pub struct Options {
     pub restart: bool,
 }
 
-fn publish_position(w: &mut World) {
+fn publish_position(w: &mut World, ticks: u64) {
     let d = w.resource::<Driver>();
     let p = d.position;
     let height = if d.walking { 1.68 } else { 1.55 };
@@ -19,7 +19,7 @@ fn publish_position(w: &mut World) {
     let direction = d.forward();
     let speed = d.signed_speed();
     let pose = format!(
-        "{:.3},{:.3},{:.5},{:.3},{:.3},{:.5},{},{:.3},{:.3},{:.3},{:.3}",
+        "{:.3},{:.3},{:.5},{:.3},{:.3},{:.5},{},{:.3},{:.3},{:.3},{:.3},{:.0},{},{:.3},{:.3}",
         p.x,
         p.y,
         d.heading,
@@ -30,8 +30,20 @@ fn publish_position(w: &mut World) {
         speed,
         d.steering,
         d.slip,
-        d.impact
+        d.impact,
+        d.rpm,
+        d.gear,
+        d.throttle,
+        d.brake,
     );
+    w.publish("parked", d.parked_pose());
+    w.publish("broken", d.broken.as_str());
+    if w.published("pose")
+        .is_some_and(|old| old.as_str() == Some(pose.as_str()))
+    {
+        return;
+    }
+    w.publish("ticks", ticks as f64);
     *w.require_mut::<Transform>("camera") = Transform::at(eye.x, eye.y, eye.z)
         .looking_at(eye + Vec3::new(direction.x, 0., direction.y), Vec3::Y);
     w.publish("pose", pose);
@@ -133,7 +145,7 @@ impl Game for TorontoDrive {
                 },
             ),
         );
-        publish_position(w);
+        publish_position(w, 0);
     }
 
     fn tick(w: &mut World, input: &Input, _: &Options) {
@@ -145,7 +157,7 @@ impl Game for TorontoDrive {
             dt,
         );
         if changed {
-            publish_position(w);
+            publish_position(w, w.tick_end().tick);
         }
     }
 }

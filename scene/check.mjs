@@ -18,8 +18,9 @@ async function load(page) {
   if (await close.isVisible()) await close.click();
   await page.locator(".road-view .loading").waitFor({ state: "detached", timeout: 30000 });
   await page.waitForFunction(
-    () => document.querySelector("[data-testid=city-pose]")?.textContent?.split(",").length === 11,
+    () => document.querySelector("[data-testid=city-pose]")?.textContent?.split(",").length === 15,
   );
+  await page.waitForTimeout(550);
   await page.getByTestId("world").focus();
 }
 async function shot(page, name) {
@@ -111,8 +112,7 @@ async function waterfront(page) {
 
 async function waitPose(page, index, expected) {
   await page.waitForFunction(
-    ([i, v]) =>
-      Number(document.querySelector("[data-testid=city-pose]")?.textContent.split(",")[i]) === v,
+    ([i, v]) => Number(document.querySelector("[data-testid=city-pose]")?.textContent.split(",")[i]) === v,
     [index, expected],
     { timeout: 5000 },
   );
@@ -188,10 +188,68 @@ try {
   assert.ok(activeAudio, "driving input should unlock audio");
   assert.ok(sample.impact > 0, "holding straight into the bend should graze parked cars");
   assert.ok(sample.fps >= Math.min(60, sample.refresh) * 0.8);
+  assert.ok(
+    (await page.getByTestId("parked").textContent()).length > 0,
+    "a parked vehicle should move after a hit",
+  );
+  await shot(page, "shunt");
   await page.keyboard.up("w");
   await page.keyboard.down("Space");
   await waitPose(page, 7, 0);
   await page.keyboard.up("Space");
+  await reset();
+  assert.equal(await page.getByTestId("parked").textContent(), "");
+  await page.keyboard.down("w");
+  await page.waitForFunction(() => Number(document.querySelector("[data-testid=ticks]").textContent) > 0);
+  const t0 = Number(await page.getByTestId("ticks").textContent());
+  await page.waitForFunction(
+    (t) => Number(document.querySelector("[data-testid=ticks]").textContent) >= t + 94,
+    t0,
+  );
+  await page.keyboard.down("a");
+  await page.waitForFunction(
+    () => document.querySelector("[data-testid=broken]")?.textContent?.length > 0,
+    null,
+    { timeout: 4500 },
+  );
+  await page.keyboard.up("a");
+  await page.keyboard.up("w");
+  await page.keyboard.down("Space");
+  await page.waitForFunction(() => Number(document.querySelector(".road-view").dataset.flying) > 0, null, {
+    timeout: 1200,
+  });
+  const collisions = await page.getByTestId("broken").textContent();
+  const kinds = await page.evaluate(async (rows) => {
+    const { props } = await (await fetch("/deck/district.json")).json();
+    return rows.split(";").map((r) => props[Number(r.split(",")[0])].kind);
+  }, collisions);
+  console.log("Breakaway", collisions, kinds);
+  await page.waitForTimeout(130);
+  await shot(page, "impact");
+  assert.ok(kinds.includes("lamp"));
+  await waitPose(page, 7, 0);
+  await page.keyboard.up("Space");
+  await page.waitForFunction(() => Number(document.querySelector(".road-view").dataset.flying) === 0, null, {
+    timeout: 14500,
+  });
+  assert.ok((await page.getByTestId("broken").textContent()).length > 0);
+  await shot(page, "settled");
+  await reset();
+  assert.equal(await page.getByTestId("broken").textContent(), "");
+  await page.keyboard.down("w");
+  await page.waitForTimeout(1450);
+  await page.keyboard.down("d");
+  await page.keyboard.down("Space");
+  await page.waitForFunction(
+    () => Number(document.querySelector("[data-testid=city-pose]").textContent.split(",")[9]) > 0.4,
+    null,
+    { timeout: 2200 },
+  );
+  await page.waitForTimeout(210);
+  await shot(page, "drift");
+  await page.keyboard.up("Space");
+  await page.keyboard.up("d");
+  await page.keyboard.up("w");
   await reset();
   await page.keyboard.down("s");
   await page.waitForTimeout(800);
@@ -225,9 +283,7 @@ try {
   await page.keyboard.down("w");
   await page.waitForTimeout(1600);
   await page.keyboard.up("w");
-  await page.waitForFunction(
-    () => document.querySelector("[data-testid=world]").dataset.near === "false",
-  );
+  await page.waitForFunction(() => document.querySelector("[data-testid=world]").dataset.near === "false");
   assert.equal(await page.getByTestId("interact").isVisible(), false);
   await shot(page, "parked");
   await page.keyboard.down("s");

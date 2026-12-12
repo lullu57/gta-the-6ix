@@ -1,4 +1,6 @@
 export {
+  AdditiveBlending,
+  BoxGeometry,
   BufferGeometry,
   CanvasTexture,
   Color,
@@ -16,6 +18,7 @@ export {
   Object3D,
   PerspectiveCamera,
   PlaneGeometry,
+  Quaternion,
   Scene,
   TextureLoader,
   Vector2,
@@ -28,5 +31,6 @@ export {
   PCFShadowMap,
   HemisphereLight,
 } from "three";
+export { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 export { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 export { HDRLoader } from "three/addons/loaders/HDRLoader.js";

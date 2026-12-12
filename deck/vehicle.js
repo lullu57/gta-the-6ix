@@ -1,5 +1,5 @@
 import * as T from "./three.js";
-import { canvasMap } from "./surfaces.js";
+import { canvasMap, randomStream } from "./surfaces.js";
 
 const scale = 2.39;
 const radius = 0.35;
@@ -164,7 +164,112 @@ function curbHeight(scene) {
   };
 }
 
-export function createVehicle(scene, sedan) {
+// reuse a rolling strip of tyre marks and a small pool of billboards. nothing
+// is allocated or drawn until the rear tyres actually lose lateral grip.
+function skidEffects(scene, camera) {
+  const rubber = canvasMap(64, 32, (ctx, w, h) => {
+    ctx.fillStyle = "#141414";
+    for (const start of [1, 14, 27, 40, 53]) ctx.fillRect(start, 0, 10, h);
+  });
+  const marks = new T.InstancedMesh(
+    new T.PlaneGeometry(0.21, 1).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({ map: rubber, transparent: true, opacity: 0.52, depthWrite: false }),
+    512,
+  );
+  marks.name = "tyre-marks";
+  marks.count = 0;
+  marks.frustumCulled = false;
+  scene.add(marks);
+  const random = randomStream(905);
+  const haze = canvasMap(96, 96, (ctx) => {
+    for (let i = 0; i < 18; i++) {
+      const x = 24 + random() * 48,
+        y = 24 + random() * 48;
+      const g = ctx.createRadialGradient(x, y, 1, x, y, 24);
+      g.addColorStop(0, "#dedede80");
+      g.addColorStop(1, "#bbbbbb00");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 96, 96);
+    }
+  });
+  const plane = new T.PlaneGeometry(1, 1);
+  const smoke = Array.from({ length: 16 }, () => {
+    const cloud = new T.Mesh(
+      plane,
+      new T.MeshBasicMaterial({
+        map: haze,
+        transparent: true,
+        depthWrite: false,
+      }),
+    );
+    cloud.visible = false;
+    scene.add(cloud);
+    return cloud;
+  });
+  const previous = [new T.Vector3(), new T.Vector3()];
+  const tyre = new T.Vector3(),
+    mark = new T.Object3D();
+  let cursor = 0,
+    plume = 0,
+    wait = 0,
+    fresh = true;
+  function reset() {
+    for (const cloud of smoke) cloud.visible = false;
+    marks.count = cursor = plume = wait = 0;
+    fresh = true;
+  }
+  function update(pose, dt, surface, sliding) {
+    const { carX, carZ, carHeading, slip } = pose;
+    if (sliding) {
+      const c = Math.cos(carHeading),
+        s = Math.sin(carHeading);
+      wait -= dt;
+      for (const [i, from] of previous.entries()) {
+        const offset = i ? 0.76 : -0.76;
+        tyre.set(carX - s * 1.295 + c * offset, surface + 0.033, carZ + c * 1.295 + s * offset);
+        const length = from.distanceTo(tyre);
+        if (fresh || length > 4) from.copy(tyre);
+        else if (length > 0.13) {
+          mark.position.lerpVectors(from, tyre, 0.5);
+          mark.rotation.y = Math.atan2(tyre.x - from.x, tyre.z - from.z);
+          mark.scale.z = length + 0.035;
+          mark.updateMatrix();
+          marks.setMatrixAt(cursor, mark.matrix);
+          cursor = (cursor + 1) % marks.instanceMatrix.count;
+          marks.count = Math.min(marks.count + 1, marks.instanceMatrix.count);
+          marks.instanceMatrix.needsUpdate = true;
+          from.copy(tyre);
+        }
+        if (wait <= 0) {
+          const cloud = smoke[plume];
+          plume = (plume + 1) % smoke.length;
+          cloud.position.copy(tyre);
+          cloud.userData.age = 0;
+          cloud.userData.amount = slip * (0.32 + 0.14 * random());
+          cloud.visible = true;
+        }
+      }
+      if (wait <= 0) wait = 0.075;
+    }
+    fresh = !sliding;
+    let active = false;
+    for (const cloud of smoke) {
+      if (!cloud.visible) continue;
+      const age = (cloud.userData.age += dt);
+      cloud.visible = age < 0.62;
+      cloud.position.y += dt * 0.84;
+      cloud.position.x += dt * 0.43;
+      cloud.scale.setScalar(0.5 + age * 3.1);
+      cloud.material.opacity = cloud.userData.amount * Math.max(0, 1 - age / 0.62);
+      if (camera) cloud.quaternion.copy(camera.quaternion);
+      active ||= cloud.visible;
+    }
+    return active;
+  }
+  return { reset, update };
+}
+
+export function createVehicle(scene, sedan, camera) {
   const { body, wheels } = sedanParts(sedan);
   const ground = curbHeight(scene);
   const lights = tailLights(body);
@@ -172,33 +277,55 @@ export function createVehicle(scene, sedan) {
   const car = new T.Object3D();
   car.add(body, ...wheels, contactShadow());
   scene.add(car);
+  let effects;
   let velocity = 0,
     acceleration = 0,
     spin = 0,
     elevation = 0;
 
-  return function updateVehicle(pose, dt, visible) {
-    const { carX, carZ, carHeading, steering, walking, impact } = pose;
+  function updateVehicle(pose, dt, visible) {
+    const { carX, carZ, carHeading, steering, walking, impact, slip, brake = 0 } = pose;
     const speed = walking ? 0 : pose.speed;
     const delta = (speed - velocity) / Math.max(dt, 1 / 120);
     velocity = speed;
     acceleration += (Math.max(-16, Math.min(16, delta)) - acceleration) * (1 - Math.exp(-12 * dt));
     spin = (spin + (speed * dt) / radius) % (Math.PI * 2);
     car.visible = visible;
-    if (!visible) return false;
-
     const surface = ground(carX, carZ);
     elevation += (surface - elevation) * (1 - Math.exp(-22 * dt));
+    const sliding = !walking && slip > 0.35 && Math.abs(speed) > 4;
+    if (sliding && !effects) effects = skidEffects(scene, camera);
+    const smoking = effects?.update(pose, dt, surface, sliding);
     car.position.set(carX, 0.016 + elevation, carZ);
     car.rotation.y = Math.PI - carHeading;
     for (const pivot of wheels) {
-      const steer = pivot.position.z > 0 ? (-0.43 * steering) / (1 + 0.013 * speed * speed) : 0;
+      const steer = pivot.position.z > 0 ? (-0.49 * steering) / (1 + 0.014 * speed * speed) : 0;
       pivot.rotation.set(spin, steer, 0, "YXZ");
     }
-    body.rotation.x = -0.00155 * acceleration + impact * 0.01;
-    body.rotation.z = -0.026 * steering * Math.min(1, Math.abs(speed) * 0.11);
-    const braking = acceleration * Math.sign(speed || 1) < -4 || impact > 0.08;
+    const pitch = -0.002 * acceleration + impact * 0.022;
+    const roll = -0.032 * steering * Math.min(1, Math.abs(speed) * 0.11) * (1 + 0.3 * slip);
+    body.rotation.x += (pitch - body.rotation.x) * (1 - Math.exp(-15 * dt));
+    body.rotation.z += (roll - body.rotation.z) * (1 - Math.exp(-10 * dt));
+    const braking = brake > 0.02 || impact > 0.08;
     lights.emissiveIntensity = braking ? 4 : 0.65;
-    return Math.abs(acceleration) > 0.02 || Math.abs(surface - elevation) > 0.001;
+    return (
+      smoking ||
+      Math.abs(acceleration) > 0.02 ||
+      Math.abs(surface - elevation) > 0.001 ||
+      Math.abs(body.rotation.x - pitch) + Math.abs(body.rotation.z - roll) > 0.0001
+    );
+  }
+  function reset() {
+    velocity = acceleration = spin = elevation = 0;
+    body.rotation.set(0, 0, 0);
+    effects?.reset();
+  }
+  return {
+    update: updateVehicle,
+    reset,
+    body,
+    get elevation() {
+      return elevation;
+    },
   };
 }

@@ -1,17 +1,10 @@
 // local x is south, local z is west. every view of the map faces north.
+import { shortName as abbreviate, eaton } from "./routes.js";
 const landmarks = [
+  [...eaton, "Eaton Centre"],
   [-209, -357, "CN Tower"],
   [-92, -192, "Rogers Centre"],
 ];
-const abbreviate = (name) =>
-  name
-    .replace("Boulevard", "Blvd")
-    .replace("Street", "St")
-    .replace("Avenue", "Ave")
-    .replace("Crescent", "Cres")
-    .replace("Court", "Ct")
-    .replace(" West", " W");
-
 export function navigation(button, district) {
   const {
     roads,
@@ -23,10 +16,11 @@ export function navigation(button, district) {
   const width = west - east,
     height = south - north;
   const atlas = document.createElement("canvas");
-  atlas.width = width * 2;
-  atlas.height = height * 2;
+  const density = Math.min(2, 3200 / Math.max(width, height));
+  atlas.width = Math.ceil(width * density);
+  atlas.height = Math.ceil(height * density);
   const pen = atlas.getContext("2d");
-  pen.setTransform(2, 0, 0, 2, 2 * west, -2 * north);
+  pen.setTransform(density, 0, 0, density, density * west, -density * north);
   pen.fillStyle = "#142334";
   pen.fillRect(-west, north, width, height);
   function path(points) {
@@ -76,13 +70,16 @@ export function navigation(button, district) {
   const ctx = canvas.getContext("2d");
   const address = button.querySelector(".street");
   let last;
-  return function draw(pose) {
+  let transform;
+  function draw(pose, nav) {
     const full = button.getAttribute("aria-expanded") === "true";
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return;
     if (
       last &&
+      last.route === nav.route &&
+      last.gate === nav.next &&
       w === last.w &&
       h === last.h &&
       full === last.full &&
@@ -91,7 +88,7 @@ export function navigation(button, district) {
       Math.abs(pose.heading - last.heading) < 0.01
     )
       return;
-    last = { ...pose, w, h, full };
+    last = { ...pose, w, h, full, route: nav.route, gate: nav.next };
     const label = street(pose);
     if (address.textContent !== label) address.textContent = label;
     const dpr = Math.min(2, devicePixelRatio);
@@ -102,6 +99,7 @@ export function navigation(button, district) {
     const scale = full ? Math.min((w - 20) / width, (h - 20) / height) : w / (pose.walking ? 118 : 332);
     const left = full ? (w - width * scale) / 2 : w / 2 - (west - pose.z) * scale;
     const top = full ? (h - height * scale) / 2 : h / 2 - (pose.x - north) * scale;
+    transform = { left, top, scale };
     const X = (z) => left + (west - z) * scale,
       Y = (x) => top + (x - north) * scale;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -115,6 +113,34 @@ export function navigation(button, district) {
     ctx.setLineDash([]);
     ctx.lineJoin = "round";
     ctx.textAlign = "center";
+    if (nav.route) {
+      const { points, lengths } = nav.route;
+      ctx.lineJoin = ctx.lineCap = "round";
+      ctx.beginPath();
+      const [ax, az] = nav.route.at(nav.along);
+      ctx.moveTo(X(az), Y(ax));
+      for (let j = 1; j < points.length; j++) {
+        if (lengths[j] < nav.along) continue;
+        if (!full && lengths[j] - nav.along > 450) break;
+        ctx.lineTo(X(points[j][1]), Y(points[j][0]));
+      }
+      ctx.strokeStyle = "#0d3344";
+      ctx.lineWidth = full ? 6 : 5;
+      ctx.stroke();
+      ctx.strokeStyle = "#61f3da";
+      ctx.lineWidth = full ? 3.5 : 3;
+      ctx.stroke();
+      for (const goal of [nav.goal, nav.next]) {
+        if (!goal) continue;
+        ctx.fillStyle = goal === nav.goal ? "#ffc053" : "#49dfc8";
+        ctx.beginPath();
+        ctx.arc(X(goal[1]), Y(goal[0]), 5, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.strokeStyle = "#fcfefa";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    }
     function labelAt(text, x, y, colour) {
       ctx.fillStyle = colour;
       ctx.strokeStyle = "#0b1726";
@@ -126,6 +152,13 @@ export function navigation(button, district) {
       ctx.font = "500 12px system-ui";
       const avoid = [];
       for (const name of [
+        "Yonge St",
+        "Dundas St W",
+        "Queen St W",
+        "Bay St",
+        "University Ave",
+        "King St W",
+        "Church St",
         "Front St W",
         "Queens Quay W",
         "Bremner Blvd",
@@ -166,7 +199,8 @@ export function navigation(button, district) {
       ctx.fill();
       if (full) {
         ctx.font = "600 12px system-ui";
-        labelAt(title, X(z), Y(x) - 8, "#ffdc97");
+        const py = Y(x) + (title === "Rogers Centre" && w < 500 ? 15 : -10);
+        labelAt(title, X(z), py, "#ffdc97");
       }
     }
     if (pose.walking) {
@@ -206,5 +240,15 @@ export function navigation(button, district) {
     ctx.restore();
     ctx.font = "bold 11px system-ui";
     labelAt("N", w - 17, 19, "#fff");
+  }
+  draw.location = (cx, cy) => {
+    if (!transform) return null;
+    const { left, top, scale } = transform;
+    const rect = canvas.getBoundingClientRect();
+    const x = (cy - rect.top - top) / scale + north,
+      z = west - (cx - rect.left - left) / scale;
+    if (x < north || x > south || z < east || z > west) return null;
+    return [x, z];
   };
+  return draw;
 }

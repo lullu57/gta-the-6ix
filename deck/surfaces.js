@@ -1,7 +1,7 @@
 import * as T from "./three.js";
 
 export function randomStream(seed) {
-  return () => ((seed = Math.imul(1664525, seed) + 1013904223 >>> 0) / 4294967296);
+  return () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
 }
 
 export function canvasMap(width, height, draw) {
@@ -18,6 +18,10 @@ export function canvasMap(width, height, draw) {
 }
 
 const signs = {
+  eaton: ["CF  TORONTO EATON CENTRE", "#f9fbff", "#15181d", 9],
+  eatoncf: ["CF", "#ffffff", "#171a20", 1],
+  eatonentry: ["ENTRANCE", "#e8f6fc", "#182029", 5],
+  square: ["Sankofa Square", "#ffffff", "#1a407c", 5],
   rogers: ["ROGERS CENTRE", "#db1726", "#bdbbb1", 8],
   aquarium: ["Ripley’s   AQUARIUM OF CANADA", "#143864", "#d8e1e5", 6],
   banner: ["TORONTO", "#fafaff", "#093273", 0.4],
@@ -27,83 +31,220 @@ const signs = {
   simcoe: ["Lower Simcoe  St", "#fff", "#13558b", 4.6],
 };
 for (const [name, label] of Object.entries({
-  front:"Front St W", spadina:"Spadina Ave", york:"York St", quay:"Queens Quay W",
-  bluejays:"Blue Jays Way", lakeshore:"Lake Shore Blvd W", navywharf:"Navy Wharf Ct", harbour:"Harbour St",
-})) signs[name] = [label,"#fff","#13558b",4.6];
-for (let i = 5; i <= 9; i++) signs["gate"+i] = ["GATE   "+i, "#fff", "#0d326c", 4.6];
+  queen: "Queen St",
+  yonge: "Yonge St",
+  dundas: "Dundas St",
+  bay: "Bay St",
+  king: "King St",
+  university: "University Ave",
+  richmond: "Richmond St",
+  adelaide: "Adelaide St",
+  church: "Church St",
+  wellington: "Wellington St",
+  front: "Front St W",
+  spadina: "Spadina Ave",
+  york: "York St",
+  quay: "Queens Quay W",
+  bluejays: "Blue Jays Way",
+  lakeshore: "Lake Shore Blvd W",
+  navywharf: "Navy Wharf Ct",
+  harbour: "Harbour St",
+}))
+  signs[name] = [label, "#fff", "#13558b", 4.6];
+for (let i = 5; i <= 9; i++) signs["gate" + i] = ["GATE   " + i, "#fff", "#0d326c", 4.6];
 
 function lettering([text, ink, background, ratio]) {
-  return canvasMap(Math.round(256*ratio), 256, (ctx,w,h) => {
+  return canvasMap(Math.round(256 * ratio), 256, (ctx, w, h) => {
     ctx.fillStyle = background;
-    ctx.fillRect(0,0,w,h);
+    ctx.fillRect(0, 0, w, h);
     if (text === "TORONTO") {
       ctx.fillStyle = "#006fb2";
       ctx.beginPath();
-      ctx.moveTo(0,0); ctx.lineTo(0,h); ctx.lineTo(w,h*.65); ctx.fill();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, h);
+      ctx.lineTo(w, h * 0.65);
+      ctx.fill();
       ctx.fillStyle = "white";
-      ctx.beginPath(); ctx.arc(w*.5,h*.22,w*.32,0,2*Math.PI); ctx.fill();
+      ctx.beginPath();
+      ctx.arc(w * 0.5, h * 0.22, w * 0.32, 0, 2 * Math.PI);
+      ctx.fill();
       ctx.fillStyle = "#da2837";
       ctx.font = "bold 42px Georgia";
-      ctx.fillText("T",w*.35,h*.28);
-      ctx.translate(w*.5,h*.65);
-      ctx.rotate(-Math.PI/2);
+      ctx.fillText("T", w * 0.35, h * 0.28);
+      ctx.translate(w * 0.5, h * 0.65);
+      ctx.rotate(-Math.PI / 2);
       ctx.font = "bold 30px Arial";
       ctx.fillStyle = ink;
       ctx.textAlign = "center";
-      ctx.fillText(text,0,10,h*.59);
+      ctx.fillText(text, 0, 10, h * 0.59);
       return;
     }
     ctx.fillStyle = ink;
     ctx.textAlign = "center";
-    ctx.font = "bold "+(text === "ROGERS CENTRE" ? 242 : 172)+"px Arial";
+    ctx.font = "bold " + (text === "ROGERS CENTRE" ? 242 : 172) + "px Arial";
+    if (text === "CF" || text.startsWith("CF  ") || text === "ENTRANCE") {
+      ctx.textBaseline = "middle";
+      ctx.font = (text === "CF" ? "bold 164px" : "bold 120px") + " Arial";
+      ctx.letterSpacing = text === "CF" ? "-10px" : "7px";
+      ctx.fillText(text, w * 0.5, h * 0.53, w * 0.91);
+      return;
+    }
     if (text === "ROGERS CENTRE") {
       ctx.shadowColor = "#372621";
       ctx.shadowOffsetY = 9;
       ctx.shadowOffsetX = -5;
       ctx.shadowBlur = 7;
-      ctx.fillText(text,w*.5,h*.82,w*.96);
+      ctx.fillText(text, w * 0.5, h * 0.82, w * 0.96);
     } else {
       ctx.strokeStyle = ink;
       ctx.lineWidth = 5;
-      ctx.strokeRect(9,9,w-18,h-18);
-      ctx.fillText(text,w*.5,h*.72,w*.89);
+      ctx.strokeRect(9, 9, w - 18, h - 18);
+      ctx.fillText(text, w * 0.5, h * 0.72, w * 0.89);
     }
+  });
+}
+
+// a warm, lit display behind the mall's dark curtain wall.
+function displayWindow() {
+  return canvasMap(960, 576, (ctx, w, h) => {
+    const glow = ctx.createLinearGradient(0, 0, 0, h);
+    glow.addColorStop(0, "#423130");
+    glow.addColorStop(0.22, "#bb9a73");
+    glow.addColorStop(0.79, "#e3c398");
+    glow.addColorStop(1, "#704b38");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, w, h);
+    for (const x of [50, 368, 681]) {
+      ctx.fillStyle = "#473634";
+      ctx.fillRect(x, 138, 228, 320);
+      ctx.fillStyle = "#a27a5d";
+      ctx.fillRect(x + 12, 150, 204, 305);
+      for (let row = 0; row < 4; row++) {
+        let y = 208 + row * 69;
+        ctx.fillStyle = "#312b27";
+        ctx.fillRect(x + 8, y, 212, 8);
+        for (let i = 0; i < 4; i++) {
+          ctx.fillStyle = ["#f1dbc2", "#8f493b", "#4f5b61", "#503633"][(i + row) % 4];
+          ctx.fillRect(x + 21 + i * 47, y - 28, 37, 28);
+        }
+        ctx.fillStyle = "#ffe4b3";
+        ctx.fillRect(x + 10, y + 8, 208, 2);
+      }
+      const beam = ctx.createRadialGradient(x + 110, 86, 0, x + 110, 86, 232);
+      beam.addColorStop(0, "#fff8e1b5");
+      beam.addColorStop(1, "#ffcd8100");
+      ctx.fillStyle = beam;
+      ctx.fillRect(x - 80, 70, 400, 260);
+      ctx.fillStyle = "#fff9df";
+      ctx.fillRect(x + 86, 67, 51, 8);
+    }
+    for (const [x, y, width] of [
+      [256, 426, 166],
+      [570, 406, 196],
+      [434, 470, 212],
+    ]) {
+      ctx.fillStyle = "#d9c4af";
+      ctx.fillRect(x - width * 0.5, y, width, 528 - y);
+      ctx.fillStyle = "#f8edd9";
+      ctx.fillRect(x - width * 0.5, y, width, 11);
+      ctx.fillStyle = "#2b3137";
+      ctx.fillRect(x - 46, y - 60, 92, 60);
+      ctx.strokeStyle = "#3a3228";
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(x, y - 58, 24, Math.PI, 2 * Math.PI);
+      ctx.stroke();
+    }
+    const glass = ctx.createLinearGradient(0, 0, w, h);
+    glass.addColorStop(0.15, "#2936435a");
+    glass.addColorStop(0.46, "#b2d1e060");
+    glass.addColorStop(0.48, "#3444533b");
+    glass.addColorStop(1, "#16253273");
+    ctx.fillStyle = glass;
+    ctx.fillRect(0, 0, w, h);
+    for (const x of [0, 316, 634, 952]) {
+      ctx.fillStyle = "#232c30";
+      ctx.fillRect(x, 0, 9, h);
+    }
+  });
+}
+
+function billboard(portrait) {
+  return canvasMap(portrait ? 576 : 1024, portrait ? 1024 : 576, (ctx, w, h) => {
+    const gradient = ctx.createLinearGradient(0, 0, w, h);
+    gradient.addColorStop(0, portrait ? "#ff593d" : "#14104f");
+    gradient.addColorStop(1, portrait ? "#791443" : "#0070c8");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, w, h);
+    ctx.save();
+    ctx.translate(w * 0.78, h * 0.45);
+    ctx.rotate(-0.42);
+    for (let i = 0; i < 17; i++) {
+      ctx.lineWidth = 12;
+      ctx.beginPath();
+      ctx.ellipse(0, i * 13, 44 + 17 * i, 205 + i * 8, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = portrait ? "#ffca76" : "#67fff0";
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.shadowColor = "#0a081d70";
+    ctx.shadowBlur = 15;
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 34px Arial";
+    ctx.fillText(portrait ? "TORONTO" : "416  /  SOUND", 42, 65);
+    ctx.font = portrait ? "bold 134px Arial" : "italic bold 154px Arial";
+    if (portrait) {
+      ctx.fillText("ALL", 34, 746);
+      ctx.fillText("NIGHT", 34, 868, 504);
+      ctx.font = "bold 36px Arial";
+      ctx.fillText("YONGE  +  DUNDAS", 38, 970);
+    } else {
+      ctx.fillText("PULSE", 41, 362, 700);
+      ctx.font = "bold 51px Arial";
+      ctx.fillText("LIVE IN THE CITY", 56, 458);
+    }
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#0002";
+    for (let i = 0; i < h; i += 4) ctx.fillRect(0, i, w, 1);
   });
 }
 
 function windows(name) {
   const random = randomStream(758);
-  const large = ["stadiumglass","entryglass","door"].includes(name);
-  const cols = large ? 4 : 16, rows = large ? 2 : 9;
-  const wall = {sand:"#bbb2a2",balcony:"#adc0c8",slate:"#485960",facade:"#8e999b"}[name] ?? "#82959e";
-  return canvasMap(cols*64,rows*96,(ctx,w,h) => {
+  const large = ["stadiumglass", "entryglass", "door"].includes(name);
+  const cols = large ? 4 : 16,
+    rows = large ? 2 : 9;
+  const wall =
+    { sand: "#bbb2a2", balcony: "#adc0c8", slate: "#485960", facade: "#8e999b" }[name] ?? "#82959e";
+  return canvasMap(cols * 64, rows * 96, (ctx, w, h) => {
     ctx.fillStyle = wall;
-    ctx.fillRect(0,0,w,h);
-    for (let x=0; x<w; x+=64) for (let y=0; y<h; y+=96) {
-      const gap = large ? 3 : name==="sand" ? 11 : 5;
-      const frame = large ? 5 : name==="balcony" ? 23 : 14;
-      const grey = random()*25;
-      const gradient = ctx.createLinearGradient(0,y,0,y+96);
-      gradient.addColorStop(0, "rgb("+(22+grey)+" "+(43+grey)+" "+(54+grey)+")");
-      gradient.addColorStop(1, "rgb("+(63+grey)+" "+(92+grey)+" "+(107+grey)+")");
-      ctx.fillStyle = gradient;
-      ctx.fillRect(x+gap,y+frame,64-gap-2,96-frame-2);
-      if (!large && random()<.36) {
-        ctx.fillStyle = random()<.86 ? "#bdc1bc85" : "#ffc477a0";
-        ctx.fillRect(x+gap,y+frame,62-gap,random()*(94-frame));
+    ctx.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 64)
+      for (let y = 0; y < h; y += 96) {
+        const gap = large ? 3 : name === "sand" ? 11 : 5;
+        const frame = large ? 5 : name === "balcony" ? 23 : 14;
+        const grey = random() * 25;
+        const gradient = ctx.createLinearGradient(0, y, 0, y + 96);
+        gradient.addColorStop(0, "rgb(" + (22 + grey) + " " + (43 + grey) + " " + (54 + grey) + ")");
+        gradient.addColorStop(1, "rgb(" + (63 + grey) + " " + (92 + grey) + " " + (107 + grey) + ")");
+        ctx.fillStyle = gradient;
+        ctx.fillRect(x + gap, y + frame, 64 - gap - 2, 96 - frame - 2);
+        if (!large && random() < 0.36) {
+          ctx.fillStyle = random() < 0.86 ? "#bdc1bc85" : "#ffc477a0";
+          ctx.fillRect(x + gap, y + frame, 62 - gap, random() * (94 - frame));
+        }
+        ctx.fillStyle = "#101e2c9c";
+        ctx.fillRect(x, y, 64, 4);
+        ctx.fillRect(x + gap, y + frame, 62 - gap, large ? 3 : 10);
+        if (name === "balcony") {
+          ctx.fillStyle = "#95afb999";
+          ctx.fillRect(x, y + 68, 64, 29);
+          ctx.fillStyle = "#273647";
+          ctx.fillRect(x, y + 65, 64, 3);
+          ctx.fillStyle = "#cfd2cc";
+          ctx.fillRect(x, y, 64, 6);
+        }
       }
-      ctx.fillStyle = "#101e2c9c";
-      ctx.fillRect(x,y,64,4);
-      ctx.fillRect(x+gap,y+frame,62-gap,large?3:10);
-      if (name==="balcony") {
-        ctx.fillStyle = "#95afb999";
-        ctx.fillRect(x,y+68,64,29);
-        ctx.fillStyle = "#273647";
-        ctx.fillRect(x,y+65,64,3);
-        ctx.fillStyle = "#cfd2cc";
-        ctx.fillRect(x,y,64,6);
-      }
-    }
   });
 }
 
@@ -111,64 +252,118 @@ export async function textures() {
   const loader = new T.TextureLoader();
   const entries = {};
   const pending = [];
-  function add(name,file,colour) {
-    pending.push(loader.loadAsync(new URL("materials/"+file+".jpg", import.meta.url).href).then(map=>{
-      map.wrapS = map.wrapT = T.RepeatWrapping;
-      map.flipY = false;
-      map.anisotropy = 8;
-      if (colour) map.colorSpace = T.SRGBColorSpace;
-      entries[name] = map;
-    }));
+  function add(name, file, colour) {
+    pending.push(
+      loader.loadAsync(new URL("materials/" + file + ".jpg", import.meta.url).href).then((map) => {
+        map.wrapS = map.wrapT = T.RepeatWrapping;
+        map.flipY = false;
+        map.anisotropy = 8;
+        if (colour) map.colorSpace = T.SRGBColorSpace;
+        entries[name] = map;
+      }),
+    );
   }
-  for (const [key,name] of Object.entries({road:"asphalt_02", paving:"concrete_pavement_02",
-    concrete:"concrete_wall_004", brick:"red_brick_03",grass:"grass_path_2"})) {
-    add(key,name+"_Diffuse",true);
-    if (key !== "grass") add(key+"Normal",name+"_nor_gl",false);
+  for (const [key, name] of Object.entries({
+    road: "asphalt_02",
+    paving: "concrete_pavement_02",
+    concrete: "concrete_wall_004",
+    brick: "red_brick_03",
+    grass: "grass_path_2",
+  })) {
+    add(key, name + "_Diffuse", true);
+    if (key !== "grass") add(key + "Normal", name + "_nor_gl", false);
   }
-  add("leaves","tree_small_02_leaves_diff",true);
-  add("opacity","tree_small_02_leaves_alpha",false);
-  add("bark","tree_small_02_branch_diff",true);
+  add("leaves", "tree_small_02_leaves_diff", true);
+  add("opacity", "tree_small_02_leaves_alpha", false);
+  add("bark", "tree_small_02_branch_diff", true);
   await Promise.all(pending);
   return entries;
 }
 
-export function applyMaterials(model,maps) {
-  function surface(map,colour,amount=.55) {
-    return {color:colour,map:maps[map],normalMap:maps[map+"Normal"],normalScale:new T.Vector2(amount,amount)};
+export function applyMaterials(model, maps) {
+  function surface(map, colour, amount = 0.55) {
+    return {
+      color: colour,
+      map: maps[map],
+      normalMap: maps[map + "Normal"],
+      normalScale: new T.Vector2(amount, amount),
+    };
   }
   const settings = {
-    asphalt:{...surface("road",0x92989d,.5),roughness:.63},
-    white:surface("road",0xffffff,.2), yellow:surface("road",0xffae18,.2),
-    gutter:surface("concrete",0x999694), stone:surface("concrete",0xc3c0bb),
-    concrete:surface("concrete",0xe7dfd1),tower:surface("concrete",0xe9e4da,.16),
-    path:surface("paving",0xe7e2dc), brick:surface("brick",0xffffff),
-    lake:{color:0x195667,roughness:.25,metalness:.31,envMapIntensity:1.3},
-    grass:{map:maps.grass,color:0x92ab6f}, roof:{color:0xedeff0,roughness:.6,metalness:.16},
-    steel:{color:0x9ba3a7,metalness:.64,roughness:.36}, seam:{color:0x575451},
-    roofedge:{color:0xbdc4c7,metalness:.5}, rim:{color:0xd5d8d8,metalness:.33,roughness:.38},
-    dark:{color:0x22262b}, lift:{color:0x28343a,metalness:.5},
-    glass:{color:0x20303d,metalness:.61,roughness:.14},
-    navy:{color:0x1b3345},cladding:{color:0x80909b,metalness:.63,roughness:.48},
-    wood:{map:maps.bark,color:0xb47d5c},hedge:{map:maps.grass,color:0x759755},drain:{color:0x292b29}, vent:{color:0x41474b},red:{color:0xc92e2c},
-    beacon:{color:0xef3019,emissive:0xff240e},green:{color:0x07e581,emissive:0x02f964,emissiveIntensity:2},
-    amber:{color:0xffae08},ivory:{color:0xf6f5e9},
+    bronze: { color: 0xbd7258, metalness: 0.76, roughness: 0.26, envMapIntensity: 1.7 },
+    skylight: {
+      color: 0x71b1c5,
+      metalness: 0.6,
+      roughness: 0.16,
+      transparent: true,
+      opacity: 0.68,
+      depthWrite: false,
+      envMapIntensity: 1.55,
+    },
+    asphalt: { ...surface("road", 0x92989d, 0.5), roughness: 0.63 },
+    white: surface("road", 0xffffff, 0.2),
+    yellow: surface("road", 0xffae18, 0.2),
+    gutter: surface("concrete", 0x999694),
+    stone: surface("concrete", 0xc3c0bb),
+    concrete: surface("concrete", 0xe7dfd1),
+    tower: surface("concrete", 0xe9e4da, 0.16),
+    path: surface("paving", 0xe7e2dc),
+    brick: surface("brick", 0xffffff),
+    lake: { color: 0x195667, roughness: 0.25, metalness: 0.31, envMapIntensity: 1.3 },
+    grass: { map: maps.grass, color: 0x92ab6f },
+    roof: { color: 0xedeff0, roughness: 0.6, metalness: 0.16 },
+    steel: { color: 0x9ba3a7, metalness: 0.64, roughness: 0.36 },
+    seam: { color: 0x575451 },
+    roofedge: { color: 0xbdc4c7, metalness: 0.5 },
+    rim: { color: 0xd5d8d8, metalness: 0.33, roughness: 0.38 },
+    dark: { color: 0x22262b },
+    lift: { color: 0x28343a, metalness: 0.5 },
+    glass: { color: 0x20303d, metalness: 0.61, roughness: 0.14 },
+    navy: { color: 0x1b3345 },
+    cladding: { color: 0x80909b, metalness: 0.63, roughness: 0.48 },
+    wood: { map: maps.bark, color: 0xb47d5c },
+    hedge: { map: maps.grass, color: 0x759755 },
+    drain: { color: 0x292b29 },
+    vent: { color: 0x41474b },
+    red: { color: 0xc92e2c },
+    beacon: { color: 0xef3019, emissive: 0xff240e },
+    green: { color: 0x07e581, emissive: 0x02f964, emissiveIntensity: 2 },
+    amber: { color: 0xffae08 },
+    ivory: { color: 0xf6f5e9 },
   };
-  for (const key of ["white","yellow"]) {
+  for (const key of ["white", "yellow"]) {
     // paint follows the aggregate roughness but stays visible against dark pavement
     settings[key].color = new T.Color(settings[key].color).multiplyScalar(4.8);
   }
-  for (const key of ["entryglass","stadiumglass","door","balcony","facade","sand","slate"]) {
-    settings[key] = {map:windows(key),metalness:.65,roughness:.115,envMapIntensity:1.15};
+  for (const key of ["entryglass", "stadiumglass", "door", "balcony", "facade", "sand", "slate"]) {
+    settings[key] = { map: windows(key), metalness: 0.65, roughness: 0.115, envMapIntensity: 1.15 };
   }
-  for (const [key,design] of Object.entries(signs)) settings[key] = {map:lettering(design)};
-  model.traverse(mesh => {
+  for (const [key, design] of Object.entries(signs)) settings[key] = { map: lettering(design) };
+  for (const key of ["eaton", "eatoncf", "eatonentry", "square"]) {
+    const map = settings[key].map;
+    Object.assign(settings[key], { emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.65 });
+  }
+  const display = displayWindow();
+  settings.mallwindow = {
+    map: display,
+    emissiveMap: display,
+    emissive: 0xffeee0,
+    emissiveIntensity: 0.52,
+    roughness: 0.24,
+    metalness: 0.18,
+  };
+  for (const key of ["led", "ledportrait"]) {
+    const map = billboard(key === "ledportrait");
+    settings[key] = { map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 1.35 };
+  }
+  model.traverse((mesh) => {
     if (!mesh.isMesh) return;
     const name = mesh.material.name;
-    if (!settings[name]) throw new Error("Missing surface "+name);
+    if (!settings[name]) throw new Error("Missing surface " + name);
     mesh.material.dispose();
-    mesh.material = new T.MeshStandardMaterial({roughness:.81,side:T.DoubleSide,...settings[name]});
-    if (["rogers","parking","aquarium","banner"].includes(name)) mesh.material.side = 0;
-    mesh.castShadow = !["asphalt","white","yellow","grass","path","gutter","lake"].includes(name);
+    mesh.material = new T.MeshStandardMaterial({ roughness: 0.81, side: T.DoubleSide, ...settings[name] });
+    if (["rogers", "parking", "aquarium", "banner"].includes(name)) mesh.material.side = 0;
+    mesh.castShadow = !["asphalt", "white", "yellow", "grass", "path", "gutter", "lake"].includes(name);
     mesh.receiveShadow = true;
   });
 }

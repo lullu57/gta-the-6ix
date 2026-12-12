@@ -382,6 +382,8 @@ def stadium():
 def district():
     # a stable per-building palette keeps the view deterministic after extending the map
     for shape, h, key in city.buildings:
+        if key == 4321312:
+            continue
         pts = [point(p) for p in shape.exterior.coords[:-1]]
         kind = random.Random(key).choice(
             ["facade", "slate", "balcony", "sand", "slate"]
@@ -508,6 +510,309 @@ def district():
     extrude(footprint(34320520), "entryglass", 14, 6)
 
 
+def lightbox(mat, centre, normal, width, height):
+    # face lettering outwards with a recessed frame and a solid back
+    normal = normal.normalized()
+    across = up.cross(normal)
+    angle = math.atan2(across.y, across.x)
+    box("dark", centre, width + 0.24, 0.32, height + 0.24, angle)
+    a = centre + normal * 0.182
+    wall(
+        mat,
+        a - across * width / 2,
+        a + across * width / 2,
+        a.z - height / 2,
+        a.z + height / 2,
+        fit=True,
+    )
+
+
+def queen_bridge():
+    # the adlaf bridge transitions from the old, arched department store
+    # opening to the rectangular mall entrance with alternating bronze ribs
+    b, a = [point(p) for p in city.data["mall"]["bridge"]]
+    axis = (b - a).normalized()
+    side = up.cross(axis)
+
+    def section(t, angle):
+        sine, cosine = math.sin(angle), math.cos(angle)
+        w = math.copysign(abs(cosine) ** (0.86 - 0.57 * t), cosine)
+        h = math.copysign(abs(sine) ** (0.84 - 0.55 * t), sine)
+        twist = 0.55 * math.sin(math.pi * t)
+        x = w * 2.52 * math.cos(twist) - h * 2.4 * math.sin(twist)
+        y = w * 2.52 * math.sin(twist) + h * 2.4 * math.cos(twist)
+        return a.lerp(b, t) + side * x + up * (10.7 + y + t * 0.28)
+
+    for i in range(26):
+        t = i / 26
+        for j in range(16):
+            v, w = tau * j / 16, tau * (j + 1) / 16
+            u = t + (0.76 - 0.6 * t) / 26
+            for mat, l, r in [("bronze", t, u), ("skylight", u, (i + 1) / 26)]:
+                quad(mat, section(l, v), section(l, w), section(r, w), section(r, v))
+    for sign in [-1, 1]:
+        p = a + side * (1.65 * sign)
+        q = b + side * (1.65 * sign)
+        tube("bronze", p + up * 9.28, q + up * 9.56, 0.106, 6)
+    quad(
+        "stone",
+        a - side * 1.85 + up * 8.94,
+        a + side * 1.85 + up * 8.94,
+        b + side * 1.85 + up * 9.22,
+        b - side * 1.85 + up * 9.22,
+    )
+
+
+def eaton_centre():
+    # the long axis of the mall follows yonge, about seventeen degrees off north
+    mall = city.data["mall"]
+    origin = point((-1301.68, 987.07))
+    north = Vector((-0.957, -0.29, 0)).normalized()
+    west = up.cross(north)
+    angle = math.atan2(north.y, north.x)
+
+    def at_mall(s, w, h=0):
+        return origin + north * s + west * w + up * h
+
+    def showcase(p, n, width):
+        # sill, upper rail and side stiles frame the illuminated display
+        tangent = up.cross(n)
+        a = math.atan2(tangent.y, tangent.x)
+        c = p + n * 0.22
+        wall(
+            "mallwindow",
+            c - tangent * width / 2,
+            c + tangent * width / 2,
+            0.59,
+            3.64,
+            fit=True,
+        )
+        for h in (0.48, 3.73):
+            box("bronze", c + up * h, width + 0.16, 0.19, 0.16, a)
+        for sign in (-1, 1):
+            box(
+                "rim", c + tangent * width * 0.5 * sign + up * 2.1, 0.085, 0.16, 3.25, a
+            )
+
+    body = Polygon(mall["outline"])
+    edges("entryglass", body, 0, 6.25, 6)
+    edges("rim", body, 6.25, 6.53)
+    edges("stadiumglass", body, 6.53, 13.5, 8)
+    edges("cladding", body, 13.5, 19.6)
+    edges("rim", body, 19.6, 20.2)
+    # open a light well under the glazed barrel roof
+    court = Polygon(
+        [at_mall(s, w)[:2] for s, w in ((21, 42), (391, 42), (391, 65), (21, 65))]
+    )
+    surface("stone", body.difference(court), 20.2)
+    surface("path", court, 0.03)
+    edges("entryglass", court, 0, 20.2, 8)
+    for floor in (5.2, 10.4, 15.6):
+        surface("ivory", court.difference(court.buffer(-2.7)), floor)
+        edges("steel", court.buffer(-2.7), floor - 0.15, floor + 0.05)
+        edges("skylight", court.buffer(-2.7), floor + 0.05, floor + 1.15)
+
+    def vault(s, j, h=0):
+        a = math.pi * j / 14
+        return at_mall(s, 53.5 + 11.5 * math.cos(a), 20.2 + 10.2 * math.sin(a) + h)
+
+    for j in range(14):
+        quad(
+            "skylight", vault(21, j), vault(391, j), vault(391, j + 1), vault(21, j + 1)
+        )
+        quad(
+            "steel",
+            vault(21, j, -0.1),
+            vault(391, j, -0.1),
+            vault(391, j, 0.12),
+            vault(21, j, 0.12),
+        )
+        for s in range(21, 392, 8):
+            quad(
+                "rim",
+                vault(s, j, 0.09),
+                vault(s + 0.28, j, 0.09),
+                vault(s + 0.28, j + 1, 0.09),
+                vault(s, j + 1, 0.09),
+            )
+        for s in (21, 391):
+            a, b = vault(s, j), vault(s, j + 1)
+            quad("skylight", point(a, 20.1), point(b, 20.1), b, a)
+            tube("rim", a, b, 0.16, 5)
+
+    # the three mapped office towers rise independently above the podium
+    for tower in mall["towers"]:
+        pts = [point(p) for p in tower["points"][:-1]]
+        h = tower["height"]
+        extrude(pts, "slate" if h == 111 else "facade", h, 31, 20.15)
+        centre = sum(pts, Vector()) / len(pts)
+        for a, b in zip(pts, pts[1:] + pts[:1]):
+            v = (b - a).normalized()
+            n = up.cross(v)
+            if n.dot(a - centre) < 0:
+                n = -n
+            wall("steel", a + n * 0.24 - v * 0.09, a + n * 0.24 + v * 0.09, 20.2, h)
+            for z in range(24, int(h), 9):
+                wall(
+                    "rim" if h == 142 else "dark",
+                    a + n * 0.18,
+                    b + n * 0.18,
+                    z,
+                    z + 0.32,
+                )
+        extrude([centre + (p - centre) * 0.72 for p in pts], "steel", h + 3.6, 4, h)
+
+    # metal spandrels and recessed storefront bays follow the real irregular outline
+    outline = [point(p) for p in mall["outline"]]
+    for a, b in itertools.pairwise(outline):
+        v = (b - a).normalized()
+        n = up.cross(v) * (-1 if body.exterior.is_ccw else 1)
+        distance = (b - a).length
+        count = max(1, round(distance / 3.1))
+        for j in range(count):
+            p = a.lerp(b, j / count) + n * 0.18
+            wall("steel", p - v * 0.075, p + v * 0.075, 0.1, 19.62)
+        for h in (1.1, 5.35, 10.1, 14.7, 17.9):
+            wall("steel", a + n * 0.12, b + n * 0.12, h, h + 0.12)
+        if distance > 8:
+            if n.dot(-west) > 0.65 or n.dot(-north) > 0.68 or n.dot(north) > 0.74:
+                for i in range(4, int(distance) - 2, 10):
+                    mid = a + v * i
+                    if all((mid - point(xy)).length > 8 for xy in mall["entrances"]):
+                        showcase(mid, n, 4.85)
+            quad(
+                "skylight",
+                a + up * 4.8,
+                b + up * 4.8,
+                b + n * 2.5 + up * 5.2,
+                a + n * 2.5 + up * 5.2,
+            )
+            wall("rim", a + n * 2.5, b + n * 2.5, 5.09, 5.28)
+            for j in range(count):
+                p = a.lerp(b, j / count)
+                tube("steel", p + up * 6.1, p + n * 2.5 + up * 5.2, 0.048, 4)
+
+    # street-level bank of doors at each of the six mapped mall entrances
+    for xy in mall["entrances"]:
+        p = point(xy)
+        s, w = (p - origin).dot(north), (p - origin).dot(west)
+        normal = -north if s < 40 or 30 < w < 50 else west if w > 70 else -west
+        tangent = up.cross(normal)
+        a = math.atan2(tangent.y, tangent.x)
+        count = 6 if s > 400 else 4
+        for i in range(count):
+            q = p + tangent * (i - (count - 1) / 2) * 1.65 + normal * 0.32
+            wall("door", q - tangent * 0.79, q + tangent * 0.79, 0.14, 3.63, fit=True)
+            # brass kick plates, stainless lintels and ceiling strip lights
+            box("bronze", q + normal * 0.04 + up * 0.245, 1.59, 0.045, 0.17, a)
+            box("rim", q + normal * 0.07 + up * 2.57, 1.64, 0.115, 0.078, a)
+            box("ivory", q + normal * 0.14 + up * 3.53, 1.48, 0.22, 0.05, a)
+            box("steel", q + normal * 0.03 + up * 1.39, 0.035, 0.08, 2.42, a)
+            box("steel", q + normal * 0.04 + up * 3.14, 0.042, 0.09, 1.05, a)
+            for side in (-1, 1):
+                handle = q + tangent * side * 0.12 + normal * 0.08
+                tube("rim", handle + up * 0.93, handle + up * 1.65, 0.038, 5)
+            box("steel", q + tangent * 0.81 + up * 1.91, 0.08, 0.13, 3.52, a)
+        door_width = count * 1.65
+        box("stone", p + normal * 0.28 + up * 0.071, door_width + 0.55, 1.42, 0.156, a)
+        box("dark", p + normal * 0.18 + up * 4.06, door_width + 0.2, 0.42, 1.04, a)
+        for side in [-1, 1]:
+            jamb = p + normal * 0.29 + tangent * side * (door_width / 2 + 0.11)
+            box("rim", jamb + up * 2.36, 0.19, 0.22, 4.51, a)
+            box("ivory", jamb + normal * 0.12 + up * 2.4, 0.038, 0.035, 4.12, a)
+        lightbox("eatonentry", p + normal * 0.42 + up * 4.02, normal, 3.95, 0.78)
+        if s < 390:
+            lightbox("eaton", p + normal * 0.51 + up * 7.45, normal, 13.55, 1.52)
+            box("bronze", p + normal * 1.48 + up * 4.77, 9.2, 3.4, 0.32, a)
+        if s < 40:
+            for j in range(-4, 5):
+                base = p + tangent * j * 2.85 + normal * 0.18
+                tube("rim", base + up * 13.8, base + up * 20.4, 0.086, 5)
+
+    # sweeping crystal canopy and a curved marquee at the yonge/dundas rotunda
+    curve = outline[65:72]
+    centre = at_mall(412, 31)
+    for j, (a, b) in enumerate(itertools.pairwise(curve)):
+        n1, n2 = (a - centre).normalized(), (b - centre).normalized()
+        for base, h, rise, mat in [
+            (4.9, 0.43, 3.86, "skylight"),
+            (11.1, 0.21, 0.92, "rim"),
+            (20.2, 0.28, 1.17, "rim"),
+        ]:
+            c, d = a + n1 * rise, b + n2 * rise
+            quad(
+                mat,
+                a + up * base,
+                b + up * base,
+                d + up * (base + h),
+                c + up * (base + h),
+            )
+            wall("rim", c, d, base + h - 0.17, base + h + 0.04)
+        for k in range(4):
+            u = k / 4
+            v = a.lerp(b, u)
+            axis = (v - centre).normalized()
+            tube("steel", v + up * 5, v + axis * 3.86 + up * 5.32, 0.065, 5)
+            tube("steel", v + up * 7.3, v + axis * 3.86 + up * 5.32, 0.047, 4)
+        if j in [0, 1, 4, 5]:
+            showcase((a + b) / 2, (n1 + n2).normalized(), (b - a).length - 0.36)
+        wall("ivory", a + n1 * 3.79, b + n2 * 3.79, 5.095, 5.14)
+        # an east-facing sign reads from south to north
+        lo, hi = 1 - (j + 1) / 6, 1 - j / 6
+        p, q = b + n2 * 0.46, a + n1 * 0.46
+        quad(
+            "eaton",
+            p + up * 7.65,
+            q + up * 7.65,
+            q + up * 10.83,
+            p + up * 10.83,
+            uv=[(lo, 0), (hi, 0), (hi, 1), (lo, 1)],
+        )
+        wall("bronze", a + n1 * 0.35, b + n2 * 0.35, 7.48, 10.99)
+    # mount the monogram to the centre mullion above the marquee, clear of the lettering
+    box("cladding", at_mall(412.3, 12.72, 15.26), 5.68, 1.42, 5.68, angle)
+    lightbox("eatoncf", at_mall(412.3, 11.89, 15.26), -west, 5.22, 5.22)
+    lightbox("eaton", at_mall(437.45, 41, 7.9), north, 26.4, 2.92)
+    lightbox("eatoncf", at_mall(10.2, 11.55, 9.1), -north - west, 5.3, 5.3)
+    lightbox("ledportrait", at_mall(378.3, 13, 15.2), -west, 10.2, 18.12)
+    lightbox("led", at_mall(410, 19.7, 27.4), -west, 24.8, 13.95)
+    for s in [401, 409, 417]:
+        tube("steel", at_mall(s, 22, 20), at_mall(s, 22, 28), 0.3, 6)
+    # large-format screens and the open square on the opposite block
+    lightbox("led", at_mall(463.1, -27.6, 18.4), -north, 31.8, 17.9)
+    lightbox("ledportrait", at_mall(478.6, -8.69, 18), west, 14.2, 25.2)
+    lightbox("square", at_mall(463, -27.6, 7.6), -north, 16.6, 3.25)
+    lightbox("ledportrait", at_mall(402, -109.3, 16), west, 10.8, 19.2)
+
+    # the square's two rows of flush fountain grilles sit in long bands of stone
+    # and remain traversable when dry
+    for s in (403, 419):
+        box("stone", at_mall(s, -47, 0.009), 2.42, 60, 0.057, angle, 2)
+        for sign in (-1, 1):
+            box("seam", at_mall(s + sign * 1.14, -47, 0.042), 0.054, 60, 0.018, angle)
+        for j in range(10):
+            base = at_mall(s, -20 - 6 * j)
+            box("steel", base + up * 0.045, 1.78, 1.42, 0.025, angle)
+            box("drain", base + up * 0.061, 1.62, 1.31, 0.018, angle)
+            for i in range(-4, 5):
+                q = base + north * (i * 0.17)
+                box("steel", q + up * 0.075, 0.042, 1.31, 0.02, angle)
+            for i in (-1, 0, 1):
+                q = base + north * (i * 0.51)
+                tube("rim", q + up * 0.069, q + up * 0.092, 0.108, 8, 0.057)
+    for s in (396, 411, 426):
+        box("stone", at_mall(s, -46, 0.005), 0.29, 57, 0.02, angle, 2)
+
+    # the older masonry façade across queen frames the bronze skybridge
+    for t in range(16, 142, 6):
+        p = at_mall(-9.2, t)
+        box("concrete", p + up * 13.1, 0.85, 0.86, 26.2, angle, 4)
+        box("stone", p + up * 25.6, 1.05, 1.39, 0.85, angle, 3)
+    for h in (5.1, 8.4, 22.6, 24.5):
+        box("stone", at_mall(-9.1, 77.3, h), 1.5, 132, 0.43, angle, 4)
+    queen_bridge()
+
+
 def at(s, offset=0, z=0):
     return point(pose(city.bremner, s, offset, 9)[0], z)
 
@@ -540,24 +845,7 @@ def strip(mat, start, end, left, right, z, scale=4, drop=0):
 def lamp(p, angle, side, detailed=False):
     if not city.clear(p, 0.28):
         return
-    add_obstacle(p, 0.19)
-    axis = radial(angle) * -side
-    if not detailed:
-        tube("steel", p, p + up * 9.4, 0.12, 5, 0.075)
-        tube("steel", p + up * 9.12, p + up * 9.73 + axis * 3.32, 0.07, 4)
-        box("steel", p + up * 9.71 + axis * 3.36, 1.15, 0.42, 0.18, angle)
-        return
-    tube("steel", p, p + up * 9.4, 0.115, 10, 0.067)
-    tube("dark", p, p + up * 0.48, 0.205)
-    tube("steel", p + up * 8.15, p + up * 9.64 + axis * 2.1, 0.058)
-    tube("steel", p + up * 9.25, p + up * 9.74 + axis * 3.32, 0.064)
-    box("steel", p + up * 9.71 + axis * 3.36, 1.15, 0.42, 0.18, angle)
-    box("ivory", p + up * 9.61 + axis * 3.36, 1, 0.38, 0.04, angle)
-    for h in (4.55, 6.55):
-        tube("dark", p + up * h, p - axis * 0.96 + up * h, 0.036, 6)
-    centre = p - axis * 0.52
-    across = radial(angle) * 0.39
-    wall("banner", centre - across, centre + across, 4.56, 6.54, fit=True)
+    city.prop("lamp", p, angle, side, detailed)
 
 
 def signals(base, angle, street):
@@ -566,6 +854,21 @@ def signals(base, angle, street):
     add_obstacle(base, 0.2)
     across = -radial(angle)
     forward = radial(angle + tau / 4)
+    if not (-245 < base.x < 95 and -60 < base.y < 640) and (
+        abs(base.y - 910) > 120 or not -1785 < base.x < -1230
+    ):
+        tube("steel", base, base + up * 7.45, 0.145, 5, 0.08)
+        tube("steel", base + up * 7.18, base + up * 7.1 + across * 7.3, 0.11, 4, 0.065)
+        p = base + across * 6.6 + up * 6.25 - forward * 0.22
+        box("dark", p, 0.74, 0.26, 1.69, angle)
+        box("amber", p - forward * 0.16, 0.43, 0.12, 1.33, angle)
+        c = p - up * 0.43 - forward * 0.25
+        tube("green", c, c - forward * 0.01, 0.15, 6, 0.002)
+        p = base - forward * 0.25
+        u = radial(angle)
+        box("steel", p + forward * 0.043 + up * 5.92, 2.81, 0.065, 0.65, angle)
+        wall(street, p - u * 1.38, p + u * 1.38, 5.62, 6.22, fit=True)
+        return
     tube("steel", base, base + up * 7.45, 0.145, 10, 0.08)
     tube("steel", base + up * 6.1, base + up * 7.18 + across * 4.5, 0.075)
     tube("steel", base + up * 7.32, base + up * 7.1 + across * 7.3, 0.11, 10, 0.065)
@@ -636,17 +939,12 @@ def promenade():
         p = at(s, -5.83, 0.16)
         if not city.clear(p, 0.16):
             continue
-        add_obstacle(p, 0.14)
-        tube("steel", p, p + up * 0.9, 0.12)
-        tube("rim", p + up * 0.84, p + up * 0.93, 0.126)
+        city.prop("bollard", p, bearing(s))
     for s in (223, 259, 287, 324, 390, 423, 459, 502, 553):
         p = at(s, curb(s) + 0.7, 0.15)
         if not city.clear(p, 0.12):
             continue
-        add_obstacle(p, 0.08)
-        tube("steel", p, p + up * 3.5, 0.047)
-        right = radial(bearing(s))
-        wall("parking", p - right * 0.23, p + right * 0.23, 2.78, 3.48, fit=True)
+        city.prop("parking", p, bearing(s))
     for s in [203, 219, 267, 322, 338, 377, 422, 446, 471, 520, 566]:
         # slatted timber benches and waste bins
         angle = bearing(s)
@@ -704,7 +1002,7 @@ def promenade():
         box("concrete", p + up * 0.33, 1.1, 3.7, 0.66, angle, 3)
         box("stone", p + up * 0.685, 1.18, 3.76, 0.065, angle)
         box("grass", p + up * 0.74, 0.94, 3.5, 0.09, angle)
-        for i in range(32):
+        for i in range(19):
             q = p + t * rng.uniform(-1.6, 1.6) + v * rng.uniform(-0.4, 0.4) + up * 0.78
             r = rng.uniform(0.17, 0.31)
             q.z += rng.uniform(0, 0.16)
@@ -743,6 +1041,7 @@ def export():
         mesh.from_pydata(verts, [], polys)
         layer = mesh.uv_layers.new(name="uv")
         layer.data.foreach_set("uv", np.asarray(coords, dtype=np.float32).ravel())
+        faces.clear()
         mesh.update()
         obj = bpy.data.objects.new(name, mesh)
         if name == "grass":
@@ -775,6 +1074,15 @@ signs = {
     "Lake Shore Boulevard West": "lakeshore",
     "Navy Wharf Court": "navywharf",
     "Harbour Street": "harbour",
+    "Yonge Street": "yonge",
+    "Bay Street": "bay",
+    "University Avenue": "university",
+    "Church Street": "church",
+    **{
+        f"{n} Street {d}": n.lower()
+        for n in ("King", "Queen", "Dundas", "Wellington", "Richmond", "Adelaide")
+        for d in ("East", "West")
+    },
 }
 
 
@@ -925,7 +1233,8 @@ def streets():
             if one and side < 0:
                 continue
             # expansion joints along each run of sidewalk, stopping at the crossing
-            for s in range(5, int(line.length), 5):
+            spacing = 5 if name in ("Yonge Street", "Bremner Boulevard") else 10
+            for s in range(spacing, int(line.length), spacing):
                 p, angle = pose(line, s, side * (width / 2 + 0.15))
                 q = point(p, 0.152)
                 axis = radial(angle) * side
@@ -936,7 +1245,7 @@ def streets():
 
 
 def waterfront():
-    ground = rectangle(-2200, -2000, 2100, 2400)
+    ground = rectangle(-3600, -2000, 2100, 3400)
     surface("path", ground.difference(city.lake), -0.055, 3.5)
     surface("lake", ground.intersection(city.lake), -1.22)
     quay = LineString(city.shore).intersection(city.extent.buffer(60))
@@ -1097,15 +1406,27 @@ def gardiner():
 def tree_positions():
     # use mapped trees first, then fill the gaps along the signature promenade
     trees = []
+    keep_clear = city.obstacles.copy()
+    keep_clear.extend((p["x"], p["z"], 0.2) for p in city.props)
+    occupied = defaultdict(list)
+
+    def key(x, z):
+        return math.floor(x / 8), math.floor(z / 8)
+
+    for x, z, r in keep_clear:
+        occupied[key(x, z)].append((x, z, r + 0.35))
 
     def plant(p, spacing):
         if not city.clear(p, 0.55):
             return
         x, z = city.local(p)
-        if any(math.hypot(x - i, z - j) < spacing for i, j in trees):
-            return
-        if any(math.hypot(x - i, z - j) < r + 0.35 for i, j, r in city.obstacles):
-            return
+        a, b = key(x, z)
+        for i in range(a - 1, a + 2):
+            for j in range(b - 1, b + 2):
+                for u, v, r in occupied[(i, j)]:
+                    if math.hypot(x - u, z - v) < (r or spacing):
+                        return
+        occupied[(a, b)].append((x, z, None))
         trees.append([x, z])
         add_obstacle(p, 0.22)
 
@@ -1119,6 +1440,7 @@ def tree_positions():
 tower()
 stadium()
 district()
+eaton_centre()
 waterfront()
 parking_lots()
 waterfront_details()

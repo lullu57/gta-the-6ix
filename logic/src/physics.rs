@@ -1,5 +1,7 @@
-use super::district::{BOUNDS, BUILDINGS, OBSTACLES, ROADS};
+use super::district::{BOUNDS, BUILDINGS, OBSTACLES, PARKING, PROPS, ROADS};
 use exact_game::*;
+use std::fmt::Write;
+use std::sync::LazyLock;
 
 // bremner, 275 m along the original route in the right-hand lane.
 const START: Vec2 = Vec2::new(21.745, -268.604);
@@ -7,6 +9,49 @@ const HEADING: f32 = -0.47884;
 const CAR_RADIUS: f32 = 0.98;
 const AXLE: f32 = 1.26;
 const WALK_RADIUS: f32 = 0.35;
+
+// road speed at redline, followed by available drive force per unit mass.
+const RATIOS: [(f32, f32); 6] = [
+    (13., 8.1),
+    (21., 7.6),
+    (29., 7.1),
+    (37., 6.5),
+    (45., 6.),
+    (54., 5.5),
+];
+const IDLE: f32 = 900.;
+const REDLINE: f32 = 7400.;
+
+#[derive(Clone, Copy, Default, Data)]
+struct Parked {
+    position: Vec2,
+    heading: f32,
+    velocity: Vec2,
+    spin: f32,
+}
+
+impl Parked {
+    fn moving(&self) -> bool {
+        self.velocity != Vec2::ZERO || self.spin != 0.
+    }
+
+    // share the normal impulse between the striker and the parked vehicle.
+    // the lever arm at an off-centre contact turns part of it into yaw.
+    fn shunt(&mut self, id: usize, point: Vec2, normal: Vec2, incoming: Vec2) -> f32 {
+        let arm = right(point - self.position).dot(normal);
+        let closing = ((self.velocity - incoming).dot(normal) + arm * self.spin).max(0.);
+        if closing < 0.45 {
+            return closing;
+        }
+        // every fourth vehicle is a heavier suv.
+        let inv_mass = if id % 4 == 0 { 0.73 } else { 0.94 };
+        let inv_inertia = inv_mass / 2.;
+        let impulse = 1.10 * closing / (1. + inv_mass + arm * arm * inv_inertia);
+        self.velocity -= normal * (impulse * inv_mass);
+        self.spin = (self.spin - arm * impulse * inv_inertia).clamp(-3.5, 3.5);
+        impulse
+    }
+}
 
 #[derive(Resource)]
 pub(super) struct Driver {
@@ -18,7 +63,19 @@ pub(super) struct Driver {
     pub steering: f32,
     pub slip: f32,
     pub impact: f32,
+    pub rpm: f32,
+    pub gear: i32,
+    pub throttle: f32,
+    pub brake: f32,
+    pub broken: String,
+    knocked_down: Vec<u8>,
+    parked: Vec<Parked>,
     velocity: Vec2,
+    yaw_rate: f32,
+    front_load: f32,
+    handbrake: f32,
+    shift: f32,
+    reverse_delay: f32,
 }
 
 impl Default for Driver {
@@ -32,7 +89,26 @@ impl Default for Driver {
             steering: 0.,
             slip: 0.,
             impact: 0.,
+            rpm: IDLE,
+            gear: 1,
+            throttle: 0.,
+            brake: 0.,
+            broken: String::new(),
+            knocked_down: vec![0; PROPS.len()],
+            parked: PARKING
+                .iter()
+                .map(|&[x, z, angle]| Parked {
+                    position: Vec2::new(x, z),
+                    heading: -angle,
+                    ..Parked::default()
+                })
+                .collect(),
             velocity: Vec2::ZERO,
+            yaw_rate: 0.,
+            front_load: 0.,
+            handbrake: 0.,
+            shift: 0.,
+            reverse_delay: 0.,
         }
     }
 }
@@ -71,10 +147,19 @@ impl Driver {
             && self.velocity == Vec2::ZERO
             && self.steering == 0.
             && self.impact == 0.
+            && self.throttle == 0.
+            && self.brake == 0.
+            && self.rpm <= IDLE
+            && self.handbrake == 0.
+            && self.reverse_delay == 0.
+            && self.shift == 0.
+            && (!brake || self.walking)
+            && !self.parked.iter().any(Parked::moving)
         {
             return false;
         }
 
+        self.advance_parked(dt);
         let previous = (self.position, self.heading);
         self.impact = (self.impact - 3. * dt).max(0.);
         if self.walking {
@@ -87,60 +172,155 @@ impl Driver {
         }
         self.position += self.velocity * dt;
         self.resolve_contacts(previous);
-        if self.velocity.length_squared() < 0.0001 {
+        if self.velocity.length_squared() < 0.000001 {
             self.velocity = Vec2::ZERO;
         }
         if !self.walking {
             self.car = self.position;
             self.car_heading = self.heading;
-            self.slip = (self.velocity.dot(right(self.forward())).abs() / 5.).min(1.);
+            let lateral = self.velocity.dot(right(self.forward())).abs();
+            self.slip = ((lateral - 0.6) / 4.5).clamp(0., 1.);
+            self.update_rpm(dt);
         }
         true
     }
 
-    fn drive(&mut self, axis: Vec2, brake: bool, dt: f32) {
+    // speed hysteresis prevents rapid up-down changes near a shift point.
+    fn select_gear(&mut self, along: f32, pedal: f32, dt: f32) {
+        self.shift = (self.shift - dt).max(0.);
+        if along.abs() < 0.1 && pedal != 0. {
+            self.gear = if pedal < 0. { -1 } else { 1 };
+            self.shift = 0.;
+        } else if self.gear > 0 {
+            let i = (self.gear - 1) as usize;
+            if i > 0 && along < RATIOS[i - 1].0 * 0.72 {
+                self.gear -= 1;
+            } else if i + 1 < RATIOS.len() && along > RATIOS[i].0 * 0.95 {
+                self.gear += 1;
+                self.shift = 0.13;
+            }
+        }
+    }
+
+    fn update_rpm(&mut self, dt: f32) {
+        let limit = if self.gear < 0 {
+            10.
+        } else {
+            RATIOS[(self.gear - 1) as usize].0
+        };
+        let revs = (self.velocity.dot(self.forward()).abs() / limit).min(1.);
+        let target = IDLE + (REDLINE - IDLE) * revs.max(0.16 * self.throttle);
+        self.rpm = approach(self.rpm, target, 19000. * dt);
+    }
+
+    fn drive(&mut self, axis: Vec2, handbrake: bool, dt: f32) {
         let paved = on_road(self.position);
         let facing = self.forward();
         let along = self.velocity.dot(facing);
-        let steer_rate = if axis.x == 0. { 5.6 } else { 3.8 };
+        let pace = along.abs();
+        let fast = (pace / 38.).min(1.);
+        let recenter = self.steering * axis.x <= 0.;
+        let steer_rate = if recenter { 6.5 } else { 4.8 - 2.2 * fast };
         self.steering = approach(self.steering, axis.x, steer_rate * dt);
 
-        // opposite throttle brakes first. keep holding to engage reverse.
-        let speed = if brake || along * axis.y < 0. {
-            let deceleration = if brake { 8.5 } else { 12. };
-            approach(along, 0., deceleration * dt)
+        // hold the opposite pedal to brake through zero and then change direction.
+        // space locks the rear independently and never selects reverse.
+        let stopping = axis.y * along < 0. && pace > 0.05;
+        if stopping && axis.y < 0. {
+            self.reverse_delay = 0.14;
+        } else if axis.y >= 0. {
+            self.reverse_delay = 0.;
         } else {
-            let (power, rolling, drag) = if paved {
-                (7.8, 1.15, 0.0065)
+            self.reverse_delay = (self.reverse_delay - dt).max(0.);
+        }
+        let braking = stopping || self.reverse_delay > 0.;
+        self.brake = if handbrake {
+            1.
+        } else if braking {
+            axis.y.abs()
+        } else {
+            0.
+        };
+        let pedal = if braking || handbrake { 0. } else { axis.y };
+        self.select_gear(along, pedal, dt);
+        self.throttle = pedal.abs();
+        let rolling = if paved { 1.05 } else { 2.3 };
+        let drag = if paved { 0.0017 } else { 0.031 };
+        let speed = if self.brake > 0. {
+            let force = if handbrake {
+                8.8
+            } else if paved {
+                13.6
             } else {
-                (6.1, 2.4, 0.042)
+                10.
             };
-            let engine = axis.y * if axis.y >= 0. { power } else { 4.8 };
-            // preserve low-speed control with a partial touch-stick deflection.
+            approach(along, 0., force * self.brake * dt)
+        } else {
+            let torque = if self.gear < 0 {
+                5.6
+            } else {
+                RATIOS[(self.gear - 1) as usize].1
+            };
+            let clutch = if self.shift > 0. { 0.52 } else { 1. };
+            let engine = pedal * torque * clutch * if paved { 1. } else { 0.8 };
             let resistance = if engine == 0. {
                 rolling
             } else {
                 (engine.abs() * 0.5).min(rolling)
             };
             let loss = resistance + drag * along * along;
-            approach(along + engine * dt, 0., loss * dt).clamp(-8., 32.)
+            approach(along + engine * dt, 0., loss * dt).clamp(-9., 54.)
         };
 
-        // tight low-speed steering opens up as speed rises. rotate the car
-        // before applying tyre grip so a handbrake turn carries momentum.
-        let curvature = 0.225 / (1. + 0.013 * speed * speed);
-        let yaw = self.steering * speed * curvature * if brake { 1.85 } else { 1. };
-        self.heading += yaw * dt;
-        let side = right(self.forward());
-        self.velocity += facing * (speed - along);
-        let grip = if brake && speed.abs() > 1. {
-            1.7
-        } else if paved {
-            12.
+        // braking loads the front tyres and sharpens turn-in. acceleration
+        // shifts grip towards the rear. yaw and handbrake release both lag
+        // their inputs so countersteering can catch a slide.
+        let load = ((pace - speed.abs()) / (12. * dt)).clamp(-1., 1.);
+        self.front_load += (load - self.front_load) * (8. * dt);
+        let lock = if handbrake { (pace / 4.).min(1.) } else { 0. };
+        self.handbrake = approach(self.handbrake, lock, if handbrake { 10. } else { 3.6 } * dt);
+        // let a committed corner loosen the rear. small corrections, parking
+        // and reversing stay planted. lifting off progressively returns grip.
+        // a full diagonal stick (including w + a or d) is 0.707 on each axis.
+        let turn = ((self.steering.abs() - 0.23) / (0.70 - 0.23)).clamp(0., 1.);
+        let at_speed = ((speed - 7.) / 6.).clamp(0., 1.);
+        let loosen = if paved {
+            turn * at_speed * (0.76 + 0.24 * self.throttle) * (1. - self.handbrake)
         } else {
-            6.5
+            0.
         };
-        self.velocity -= side * self.velocity.dot(side) * (grip * dt).min(1.);
+        let lateral = self.velocity.dot(right(facing));
+        // when sliding outwards, stop adding yaw before a sustained turn
+        // becomes a spin. leave countersteer and deliberate rear lock alone.
+        let outward = (-lateral * self.steering - 2.6).clamp(0., 1.);
+        let stability = 0.32 * outward * at_speed * (1. - self.handbrake);
+        let curvature = 0.235 / (1. + 0.014 * speed * speed);
+        let yaw = self.steering
+            * speed
+            * curvature
+            * (1. + 0.12 * self.front_load + 1.1 * self.handbrake + 0.10 * loosen - stability);
+        let response = 18. - 7. * self.handbrake - 4. * fast;
+        self.yaw_rate += (yaw - self.yaw_rate) * (response * dt);
+        if speed.abs() < 0.1 {
+            self.yaw_rate = 0.;
+            self.front_load = 0.;
+        }
+        self.heading += self.yaw_rate * dt;
+
+        // side force is limited by grip shared with acceleration and braking.
+        // keep momentum in world space when the tyres saturate.
+        self.velocity += facing * (speed - along);
+        let side = right(self.forward());
+        let grip = if paved { 18.5 } else { 10.5 };
+        let lateral_limit =
+            grip * (1. - 0.23 * self.front_load.abs()) * (1. - 0.72 * self.handbrake);
+        let damping = (if paved {
+            15. / (1. + 3.15 * loosen)
+        } else {
+            8.
+        }) * (1. - 0.91 * self.handbrake);
+        let correction = (self.velocity.dot(side) * damping).clamp(-lateral_limit, lateral_limit);
+        self.velocity -= side * correction * dt;
     }
 
     fn change_mode(&mut self) -> bool {
@@ -157,10 +337,10 @@ impl Driver {
             let facing = self.forward();
             let door = right(facing) * 1.85;
             let end = facing * 3.;
-            let Some(offset) = [-door, door, -end, end]
-                .into_iter()
-                .find(|&offset| contact(self.car + offset, WALK_RADIUS).is_none())
-            else {
+            let Some(offset) = [-door, door, -end, end].into_iter().find(|&offset| {
+                self.local_contact(self.car + offset, WALK_RADIUS, None)
+                    .is_none()
+            }) else {
                 return false;
             };
             self.position += offset;
@@ -170,38 +350,190 @@ impl Driver {
         self.steering = 0.;
         self.slip = 0.;
         self.impact = 0.;
+        self.rpm = if self.walking { 0. } else { IDLE };
+        self.gear = 1;
+        self.throttle = 0.;
+        self.brake = 0.;
+        self.handbrake = 0.;
+        self.shift = 0.;
+        self.reverse_delay = 0.;
+        self.front_load = 0.;
+        self.yaw_rate = 0.;
         true
     }
 
-    fn resolve_contacts(&mut self, previous: (Vec2, f32)) {
-        let spine = self.forward() * AXLE;
-        let parked = forward(self.car_heading) * AXLE;
-        for _ in 0..4 {
-            let mut hit = None;
-            if self.walking {
-                hit = contact(self.position, WALK_RADIUS);
-                for offset in [-parked, Vec2::ZERO, parked] {
-                    circle(
+    fn break_prop(&mut self, id: usize, closing: f32, normal: Vec2) -> bool {
+        let mass = PROPS[id][3];
+        if closing <= 1.25 + 3. * mass || self.knocked_down[id] != 0 {
+            return false;
+        }
+        self.knocked_down[id] = 1;
+        if !self.broken.is_empty() {
+            self.broken.push(';');
+        }
+        // the renderer needs pre-impact world velocity to launch the object.
+        write!(
+            self.broken,
+            "{id},{:.3},{:.3}",
+            self.velocity.x, self.velocity.y
+        )
+        .unwrap();
+        self.velocity += normal * (closing * 0.12 * mass);
+        self.impact = self.impact.max((closing * mass / 17.).min(0.75));
+        true
+    }
+
+    pub fn parked_pose(&self) -> String {
+        let mut out = String::new();
+        for (id, c) in self.parked.iter().enumerate() {
+            let [x, z, angle] = PARKING[id];
+            if c.position == Vec2::new(x, z) && c.heading == -angle {
+                continue;
+            }
+            if !out.is_empty() {
+                out.push(';');
+            }
+            write!(
+                out,
+                "{id},{:.3},{:.3},{:.5}",
+                c.position.x, c.position.y, c.heading
+            )
+            .unwrap();
+        }
+        out
+    }
+
+    // dynamic cars are few and can move outside their original grid cells.
+    fn local_contact(&self, p: Vec2, radius: f32, ignore: Option<usize>) -> Option<Contact> {
+        let mut hit = contact(p, radius, &self.knocked_down);
+        for (id, car) in self.parked.iter().enumerate() {
+            if Some(id) == ignore || p.distance_squared(car.position) > 12. {
+                continue;
+            }
+            let spine = forward(car.heading) * AXLE;
+            for offset in [-spine, Vec2::ZERO, spine] {
+                let mut body = None;
+                circle(&mut body, p - (car.position + offset), radius + CAR_RADIUS);
+                if let Some(c) = body {
+                    deepest(
                         &mut hit,
-                        self.position - (self.car + offset),
-                        WALK_RADIUS + CAR_RADIUS,
+                        Contact {
+                            parked: Some(id),
+                            ..c
+                        },
                     );
                 }
-            } else {
-                for offset in [-spine, Vec2::ZERO, spine] {
-                    if let Some(c) = contact(self.position + offset, CAR_RADIUS) {
-                        deepest(&mut hit, c);
-                    }
+            }
+        }
+        if self.walking {
+            let spine = forward(self.car_heading) * AXLE;
+            for offset in [-spine, Vec2::ZERO, spine] {
+                circle(&mut hit, p - (self.car + offset), radius + CAR_RADIUS);
+            }
+        }
+        hit
+    }
+
+    fn body_contact(
+        &self,
+        position: Vec2,
+        heading: f32,
+        ignore: Option<usize>,
+    ) -> Option<(Contact, Vec2)> {
+        let spine = forward(heading) * AXLE;
+        let mut best: Option<(Contact, Vec2)> = None;
+        for offset in [-spine, Vec2::ZERO, spine] {
+            let point = position + offset;
+            if let Some(c) = self.local_contact(point, CAR_RADIUS, ignore) {
+                if best.as_ref().is_none_or(|(old, _)| c.depth > old.depth) {
+                    best = Some((c, point));
                 }
             }
-            let Some(c) = hit else { return };
-            self.position += c.normal * (c.depth + 0.001);
+        }
+        best
+    }
+
+    fn advance_parked(&mut self, dt: f32) {
+        for id in 0..self.parked.len() {
+            let old = self.parked[id];
+            if !old.moving() {
+                continue;
+            }
+            let mut car = old;
+            car.position += car.velocity * dt;
+            car.heading += car.spin * dt;
+            let side = right(forward(car.heading));
+            car.velocity -= side * car.velocity.dot(side) * (1.3 * dt);
+            car.velocity -= car.velocity.normalize_or_zero() * car.velocity.length().min(4.8 * dt);
+            car.spin = approach(car.spin, 0., (2. + 2.5 * car.spin.abs()) * dt);
+            for _ in 0..4 {
+                let Some((hit, point)) = self.body_contact(car.position, car.heading, Some(id))
+                else {
+                    break;
+                };
+                let incoming = car.velocity + right(point - car.position) * car.spin;
+                let impulse = if let Some(other) = hit.parked {
+                    self.parked[other].shunt(other, point, hit.normal, incoming)
+                } else {
+                    car.spin *= 0.35;
+                    (-car.velocity.dot(hit.normal)).max(0.)
+                };
+                car.velocity += hit.normal * impulse;
+                car.position += hit.normal * (hit.depth + 0.001);
+            }
+            // hold the last valid transform in a gap tighter than a car.
+            if self
+                .body_contact(car.position, car.heading, Some(id))
+                .is_some()
+            {
+                car = Parked {
+                    velocity: Vec2::ZERO,
+                    spin: 0.,
+                    ..old
+                };
+            }
+            if car.velocity.length_squared() < 0.0001 {
+                car.velocity = Vec2::ZERO;
+            }
+            self.parked[id] = car;
+        }
+    }
+
+    fn resolve_contacts(&mut self, previous: (Vec2, f32)) {
+        for _ in 0..4 {
+            let hit = if self.walking {
+                self.local_contact(self.position, WALK_RADIUS, None)
+                    .map(|c| (c, self.position))
+            } else {
+                self.body_contact(self.position, self.heading, None)
+            };
+            let Some((c, point)) = hit else { return };
             let closing = (-self.velocity.dot(c.normal)).max(0.);
-            // take out only the component aimed into the wall. retain tangential
-            // motion on scrapes so the player can steer or back out.
-            self.velocity += c.normal * closing;
+            if let Some(id) = c.parked.filter(|_| !self.walking) {
+                let impulse = self.parked[id].shunt(id, point, c.normal, self.velocity);
+                self.velocity += c.normal * impulse;
+                self.position += c.normal * (c.depth + 0.001);
+                self.impact = self.impact.max(((closing - 0.6) / 12.).clamp(0., 1.));
+                continue;
+            }
             if !self.walking {
+                if c.prop
+                    .is_some_and(|id| self.break_prop(id, closing, c.normal))
+                {
+                    continue;
+                }
                 self.impact = self.impact.max(((closing - 0.8) / 11.).clamp(0., 1.));
+            }
+            self.position += c.normal * (c.depth + 0.001);
+            // keep sideways momentum on a scrape. hard hits scrub speed,
+            // compress the front and give a short rebound away from the wall.
+            self.velocity += c.normal * closing;
+            if !self.walking && closing > 4. {
+                let severity = ((closing - 4.) / 18.).min(1.);
+                self.velocity *= 1. - severity * 0.28;
+                self.velocity += c.normal * (severity * 1.8);
+                self.yaw_rate *= 1. - severity;
+                self.front_load = severity;
             }
         }
         // a turn wedged between opposing faces cannot be resolved by translation.
@@ -216,41 +548,79 @@ fn segment_delta(point: Vec2, a: Vec2, b: Vec2) -> Vec2 {
     point - (a + edge * t.clamp(0., 1.))
 }
 
+// cache immutable map indices once. every object is filed in all grid cells
+// touched by its expanded bounds, so queries visit just the current cell.
+#[derive(Default)]
+struct Cell {
+    buildings: Vec<usize>,
+    obstacles: Vec<usize>,
+    props: Vec<usize>,
+    roads: Vec<usize>,
+}
+
+const TILE: f32 = 36.;
+const COLS: usize = ((BOUNDS[2] - BOUNDS[0]) / TILE) as usize + 1;
+const ROWS: usize = ((BOUNDS[3] - BOUNDS[1]) / TILE) as usize + 1;
+
+fn tile(x: f32, z: f32) -> (usize, usize) {
+    let col = ((x - BOUNDS[0]) / TILE) as usize;
+    let row = ((z - BOUNDS[1]) / TILE) as usize;
+    (col.min(COLS - 1), row.min(ROWS - 1))
+}
+
+fn nearby(p: Vec2) -> &'static Cell {
+    let (col, row) = tile(p.x, p.y);
+    &CELLS[row * COLS + col]
+}
+
+static CELLS: LazyLock<Vec<Cell>> = LazyLock::new(|| {
+    let mut cells: Vec<Cell> = (0..COLS * ROWS).map(|_| Cell::default()).collect();
+    let mut add =
+        |[x, z, u, v]: [f32; 4], margin: f32, id: usize, list: fn(&mut Cell) -> &mut Vec<usize>| {
+            let (left, top) = tile(x - margin, z - margin);
+            let (right, bottom) = tile(u + margin, v + margin);
+            for row in top..=bottom {
+                for col in left..=right {
+                    list(&mut cells[row * COLS + col]).push(id);
+                }
+            }
+        };
+    for (id, polygon) in BUILDINGS.iter().enumerate() {
+        let [x, z] = polygon[0];
+        let bounds = polygon.iter().fold([x, z, x, z], |[a, b, c, d], &[x, z]| {
+            [a.min(x), b.min(z), c.max(x), d.max(z)]
+        });
+        add(bounds, CAR_RADIUS, id, |cell| &mut cell.buildings);
+    }
+    for (id, &[x, z, r]) in OBSTACLES.iter().enumerate() {
+        add([x, z, x, z], CAR_RADIUS + r, id, |cell| &mut cell.obstacles);
+    }
+    for (id, &[x, z, r, _]) in PROPS.iter().enumerate() {
+        add([x, z, x, z], CAR_RADIUS + r, id, |cell| &mut cell.props);
+    }
+    for (id, &[x, z, u, v, width]) in ROADS.iter().enumerate() {
+        add(
+            [x.min(u), z.min(v), x.max(u), z.max(v)],
+            width,
+            id,
+            |cell| &mut cell.roads,
+        );
+    }
+    cells
+});
+
 fn on_road(point: Vec2) -> bool {
-    ROADS.iter().any(|&[x, z, u, v, width]| {
+    nearby(point).roads.iter().any(|&index| {
+        let [x, z, u, v, width] = ROADS[index];
         segment_delta(point, Vec2::new(x, z), Vec2::new(u, v)).length_squared() <= width * width
     })
 }
 
-// precompute one broad-phase box per footprint without storing geometry in
-// snapshots or constructing a second copy of the map every time the game resets.
-static BOXES: [[f32; 4]; BUILDINGS.len()] = {
-    let mut boxes = [[0.; 4]; BUILDINGS.len()];
-    let mut i = 0;
-    while i < BUILDINGS.len() {
-        let vertices = BUILDINGS[i];
-        let [x, z] = vertices[0];
-        let mut bounds = [x, z, x, z];
-        let mut j = 1;
-        while j < vertices.len() {
-            let [x, z] = vertices[j];
-            bounds = [
-                bounds[0].min(x),
-                bounds[1].min(z),
-                bounds[2].max(x),
-                bounds[3].max(z),
-            ];
-            j += 1;
-        }
-        boxes[i] = bounds;
-        i += 1;
-    }
-    boxes
-};
-
 struct Contact {
     normal: Vec2,
     depth: f32,
+    prop: Option<usize>,
+    parked: Option<usize>,
 }
 
 fn deepest(hit: &mut Option<Contact>, c: Contact) {
@@ -268,6 +638,8 @@ fn circle(hit: &mut Option<Contact>, delta: Vec2, radius: f32) {
             Contact {
                 normal,
                 depth: radius - d,
+                prop: None,
+                parked: None,
             },
         );
     }
@@ -294,6 +666,8 @@ fn footprint(hit: &mut Option<Contact>, p: Vec2, radius: f32, polygon: &[[f32; 2
             Contact {
                 normal: -closest.normalize_or_zero(),
                 depth: radius + closest.length(),
+                prop: None,
+                parked: None,
             },
         );
     } else {
@@ -301,7 +675,7 @@ fn footprint(hit: &mut Option<Contact>, p: Vec2, radius: f32, polygon: &[[f32; 2
     }
 }
 
-fn contact(p: Vec2, radius: f32) -> Option<Contact> {
+fn contact(p: Vec2, radius: f32, knocked_down: &[u8]) -> Option<Contact> {
     let mut hit = None;
     let [min_x, min_z, max_x, max_z] = BOUNDS;
     for (normal, distance) in [
@@ -315,17 +689,35 @@ fn contact(p: Vec2, radius: f32) -> Option<Contact> {
             Contact {
                 normal,
                 depth: radius - distance,
+                prop: None,
+                parked: None,
             },
         );
     }
-    for &[x, z, r] in OBSTACLES {
+    let cell = nearby(p);
+    for &id in &cell.obstacles {
+        let [x, z, r] = OBSTACLES[id];
         circle(&mut hit, p - Vec2::new(x, z), r + radius);
     }
-    for (&polygon, &[x, z, u, v]) in BUILDINGS.iter().zip(&BOXES) {
-        if p.x + radius < x || p.x - radius > u || p.y + radius < z || p.y - radius > v {
+    for &id in &cell.props {
+        if knocked_down[id] != 0 {
             continue;
         }
-        footprint(&mut hit, p, radius, polygon);
+        let [x, z, r, _] = PROPS[id];
+        let mut prop = None;
+        circle(&mut prop, p - Vec2::new(x, z), r + radius);
+        if let Some(c) = prop {
+            deepest(
+                &mut hit,
+                Contact {
+                    prop: Some(id),
+                    ..c
+                },
+            );
+        }
+    }
+    for &id in &cell.buildings {
+        footprint(&mut hit, p, radius, BUILDINGS[id]);
     }
     hit
 }
@@ -370,14 +762,24 @@ mod tests {
                 Vec2::new(u, 0.),
                 Vec2::new(0., v),
             ] {
-                assert!(contact(p, radius).is_some());
+                assert!(contact(p, radius, &vec![0; PROPS.len()]).is_some());
             }
         }
     }
 
     #[test]
     fn blocked_drivers_door_uses_the_other_side() {
-        let at_edge = Vec2::new(BOUNDS[0] + CAR_RADIUS + 0.1, -670.);
+        // pick an empty stretch along the district edge as the map expands.
+        let clear = vec![0; PROPS.len()];
+        let at_edge = ((BOUNDS[1] as i32 + 5)..(BOUNDS[3] as i32 - 5))
+            .map(|z| Vec2::new(BOUNDS[0] + CAR_RADIUS + 0.1, z as f32))
+            .find(|&p| {
+                [p, p + Vec2::Y * AXLE, p - Vec2::Y * AXLE]
+                    .iter()
+                    .all(|&c| contact(c, CAR_RADIUS, &clear).is_none())
+                    && contact(p + Vec2::X * 1.85, WALK_RADIUS, &clear).is_none()
+            })
+            .unwrap();
         let mut driver = Driver {
             position: at_edge,
             car: at_edge,
@@ -387,7 +789,7 @@ mod tests {
         };
         assert!(driver.change_mode());
         assert!(driver.position.x > at_edge.x + CAR_RADIUS);
-        assert!(contact(driver.position, WALK_RADIUS).is_none());
+        assert!(contact(driver.position, WALK_RADIUS, &driver.knocked_down).is_none());
         assert!(driver.change_mode());
         assert_eq!(driver.position, at_edge);
     }
@@ -405,5 +807,186 @@ mod tests {
         assert!(gap >= CAR_RADIUS + WALK_RADIUS && gap < 1.35);
         assert!(driver.change_mode());
         assert_eq!(driver.position, START);
+    }
+
+    #[test]
+    fn steady_acceleration_uses_all_six_gears_without_chatter() {
+        // hold the contact patch on asphalt to isolate transmission behavior.
+        let mut d = Driver::default();
+        let mut gear = 1;
+        let mut shifts = 0;
+        for _ in 0..1200 {
+            d.drive(Vec2::Y, false, 1. / 60.);
+            d.update_rpm(1. / 60.);
+            assert!((IDLE..=REDLINE).contains(&d.rpm));
+            if d.gear != gear {
+                assert_eq!(d.gear, gear + 1);
+                shifts += 1;
+                gear = d.gear;
+            }
+        }
+        assert_eq!(shifts, 5);
+        assert!((45.0..=54.).contains(&d.signed_speed()));
+    }
+
+    #[test]
+    fn steering_is_tighter_at_city_speeds_and_recovers_from_a_slide() {
+        fn turn(speed: f32, handbrake: bool) -> Driver {
+            let mut d = Driver::default();
+            d.velocity = d.forward() * speed;
+            for _ in 0..25 {
+                d.drive(Vec2::X, handbrake, 1. / 60.);
+            }
+            d
+        }
+        let city = turn(12., false);
+        let highway = turn(38., false);
+        assert!(city.heading - HEADING > (highway.heading - HEADING) * 1.5);
+        let mut drifting = turn(15., true);
+        let sideways = |d: &Driver| d.velocity.dot(right(d.forward())).abs();
+        assert!(sideways(&drifting) > 3.);
+        for _ in 0..45 {
+            drifting.drive(Vec2::ZERO, false, 1. / 60.);
+        }
+        assert!(sideways(&drifting) < 0.2);
+        assert!(drifting.signed_speed() > 4.);
+    }
+
+    #[test]
+    fn powered_corners_step_out_then_find_grip_without_requiring_rear_lock() {
+        let slide = |d: &Driver| d.velocity.dot(right(d.forward())).abs();
+        for sign in [-1., 1.] {
+            let mut car = Driver::default();
+            car.velocity = car.forward() * 12.5;
+            for _ in 0..30 {
+                car.drive(Vec2::new(sign, 1.), false, 1. / 60.);
+            }
+            let angle = math::atan2(slide(&car), car.velocity.dot(car.forward()));
+            assert!((0.095..0.19).contains(&angle), "angle {angle}");
+            let mut peak: f32 = 0.;
+            for _ in 0..180 {
+                car.drive(Vec2::new(sign, 1.), false, 1. / 60.);
+                peak = peak.max(slide(&car));
+            }
+            assert!(peak < 3.5, "peak sideways speed {peak}");
+            for _ in 0..30 {
+                car.drive(Vec2::ZERO, false, 1. / 60.);
+            }
+            assert!(slide(&car) < 0.2);
+        }
+    }
+
+    #[test]
+    fn a_bollard_gives_way_before_a_lamp_and_each_falls_once() {
+        let bollard = PROPS.iter().position(|p| p[3] == 0.6).unwrap();
+        let lamp = PROPS.iter().position(|p| p[3] == 1.).unwrap();
+        let mut driver = Driver {
+            velocity: Vec2::new(0., -3.5),
+            ..Driver::default()
+        };
+        assert!(!driver.break_prop(lamp, 3.5, Vec2::Y));
+        assert!(driver.break_prop(bollard, 3.5, Vec2::Y));
+        assert!(!driver.break_prop(bollard, 3.5, Vec2::Y));
+        driver.velocity = Vec2::new(2., -7.);
+        assert!(driver.break_prop(lamp, 7., Vec2::Y));
+        assert_eq!(
+            driver.broken,
+            format!("{bollard},0.000,-3.500;{lamp},2.000,-7.000")
+        );
+        let [x, z, _, _] = PROPS[lamp];
+        assert_ne!(
+            contact(Vec2::new(x, z), WALK_RADIUS, &driver.knocked_down).and_then(|c| c.prop),
+            Some(lamp)
+        );
+    }
+
+    #[test]
+    fn walking_and_low_speed_taps_cannot_knock_down_a_lamp() {
+        let (id, &[x, z, r, _]) = PROPS.iter().enumerate().find(|(_, p)| p[3] == 1.).unwrap();
+        let lamp = Vec2::new(x, z);
+        for walking in [false, true] {
+            let radius = if walking {
+                WALK_RADIUS
+            } else {
+                AXLE + CAR_RADIUS
+            };
+            let mut d = Driver {
+                walking,
+                position: lamp + Vec2::Y * (radius + r + 0.001),
+                heading: 0.,
+                velocity: -Vec2::Y * if walking { 3.2 } else { 1. },
+                ..Driver::default()
+            };
+            d.step(Vec2::Y, false, false, 1. / 60.);
+            assert_eq!(d.knocked_down[id], 0);
+            assert!(d.broken.is_empty());
+            assert!(d.position.distance(lamp) >= radius + r);
+        }
+    }
+
+    #[test]
+    fn straight_scrape_rotates_a_car_without_forcing_it_inside_a_building() {
+        let mut d = Driver::default();
+        assert!(d.parked_pose().is_empty());
+        for (id, car) in d.parked.iter().enumerate() {
+            assert!(
+                d.body_contact(car.position, car.heading, Some(id))
+                    .is_none(),
+                "spawn {id}"
+            );
+        }
+        for _ in 0..440 {
+            d.step(Vec2::Y, false, false, 1. / 60.);
+            for (id, car) in d.parked.iter().enumerate() {
+                if car.position != Vec2::new(PARKING[id][0], PARKING[id][1]) {
+                    assert!(
+                        d.body_contact(car.position, car.heading, Some(id))
+                            .is_none(),
+                        "overlap {id} at {:?}",
+                        car.position
+                    );
+                }
+            }
+        }
+        assert!(!d.parked_pose().is_empty());
+        assert!(
+            d.parked
+                .iter()
+                .enumerate()
+                .any(|(id, c)| (c.heading + PARKING[id][2]).abs() > 0.02)
+        );
+        assert!(d.parked.iter().all(|c| !c.moving()));
+    }
+
+    #[test]
+    fn shunts_transfer_momentum_to_the_next_car_and_stop_at_a_wall() {
+        let mut d = Driver::default();
+        let normal = Vec2::Y;
+        // two aligned cars on open ground, aimed east at the same wall as the driving test.
+        d.parked = vec![
+            Parked {
+                position: Vec2::new(-31., -352.),
+                velocity: -normal * 27.,
+                ..Parked::default()
+            },
+            Parked {
+                position: Vec2::new(-31., -357.),
+                ..Parked::default()
+            },
+        ];
+        for _ in 0..240 {
+            d.advance_parked(1. / 60.);
+            for (id, car) in d.parked.iter().enumerate() {
+                assert!(
+                    d.body_contact(car.position, car.heading, Some(id))
+                        .is_none(),
+                    "overlap {id} at {:?}",
+                    car.position
+                );
+            }
+        }
+        assert!(d.parked[1].position.y < -369.);
+        assert!(d.parked[1].position.y > -370.);
+        assert!(d.parked.iter().all(|c| !c.moving()));
     }
 }

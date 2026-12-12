@@ -1,0 +1,71 @@
+// compare a normal powered corner against the same corner with rear lock.
+import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
+import assert from "node:assert/strict";
+import { join } from "node:path";
+const browser = await chromium.launch({ headless: false });
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const shot = async (name) => {
+    if (process.env.SHOTS)
+      await page.screenshot({ path: join(process.env.SHOTS, name + ".jpg"), quality: 90 });
+  };
+  await page.goto(process.argv[2] || "http://127.0.0.1:8765/");
+  await page.locator(".events").waitFor();
+  await page.locator(".loading").waitFor({ state: "detached" });
+  const snapshot = () =>
+    page.evaluate(() => ({
+      pose: document.querySelector("[data-testid=city-pose]").textContent.split(",").map(Number),
+      ticks: Number(document.querySelector("[data-testid=ticks]").textContent),
+    }));
+  const tick = async (t) =>
+    page.waitForFunction((t) => Number(document.querySelector("[data-testid=ticks]").textContent) >= t, t, {
+      timeout: 3000,
+    });
+  const metrics = [];
+  for (const [name, kph, lock] of [
+    ["slow", 14, false],
+    ["corner", 45, false],
+    ["handbrake", 45, true],
+  ]) {
+    await page.getByTestId("restart").click();
+    await page.waitForFunction(() => document.querySelector("[data-testid=speed]").textContent === "0");
+    await page.waitForTimeout(350);
+    await page.keyboard.down("w");
+    await page.waitForFunction(
+      (n) => Number(document.querySelector("[data-testid=speed]").textContent) >= n,
+      kph,
+    );
+    const t = (await snapshot()).ticks;
+    if (lock) await page.keyboard.down("Space");
+    await page.keyboard.down("a");
+    await tick(t + 30);
+    const p = (await snapshot()).pose;
+    await page.keyboard.up("a");
+    if (lock) await page.keyboard.up("Space");
+    await page.keyboard.up("w");
+    await shot("turn-" + name);
+    await tick(t + 64);
+    const q = (await snapshot()).pose;
+    metrics.push({
+      name,
+      kmh: Math.round(p[7] * 3.6),
+      steer: p[8],
+      throttle: p[13],
+      slip: p[9],
+      impact: p[10],
+      recovered: q[9],
+      endImpact: q[10],
+    });
+    console.log(metrics.at(-1));
+  }
+  assert.deepEqual(errors, []);
+  const [slow, corner, handbrake] = metrics;
+  assert.ok(slow.slip < 0.1);
+  assert.ok(corner.slip > 0.2 && corner.slip < 0.6 && corner.impact === 0);
+  assert.ok(corner.recovered < 0.09);
+  assert.ok(handbrake.slip > corner.slip + 0.2);
+} finally {
+  await browser.close();
+}

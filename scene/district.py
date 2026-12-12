@@ -20,7 +20,7 @@ from shapely.affinity import scale
 ROOT = Path(__file__).resolve().parent.parent
 data = json.loads((ROOT / "scene/toronto.json").read_text())
 features = json.loads((ROOT / "scene/neighbourhood.json").read_text())["features"]
-area = box(-530, -275, 380, 960)
+area = box(-1950, -275, 380, 1670)
 extent = area.buffer(75, join_style="mitre")
 landmarks = {7969701, 24008403, 33296458, 32742038, 34320520, 197447638, 1086987729}
 parking = (177, 230, 239, 293, 300, 307, 395, 405, 490, 499, 545, 552)
@@ -67,12 +67,7 @@ def road_width(r):
 def get_roads():
     groups = defaultdict(list)
     for row in data["roads"]:
-        if row["name"] in (
-            "King Street West",
-            "Mercer Street",
-            "University Avenue",
-            "Yo-Yo Ma Lane",
-        ):
+        if row["name"] in ("Yo-Yo Ma Lane",):
             continue
         line = LineString(row["points"])
         if not area.intersects(line):
@@ -87,7 +82,25 @@ def get_roads():
                 yield name, width, one, line
 
 
-roads = list(get_roads())
+def connected(collection):
+    # ignore isolated construction fragments and turn pockets clipped by the map edge
+    links = defaultdict(set)
+    for idx, (_, _, _, line) in enumerate(collection):
+        for xy in line.coords:
+            links[xy].add(idx)
+    seen = set()
+    queue = list(links[(0, 0)])
+    while queue:
+        idx = queue.pop()
+        if idx in seen:
+            continue
+        seen.add(idx)
+        for xy in collection[idx][3].coords:
+            queue.extend(links[xy] - seen)
+    return [r for i, r in enumerate(collection) if i in seen]
+
+
+roads = connected(list(get_roads()))
 roadway = union_all(
     [line.buffer(width / 2, quad_segs=4) for _, width, _, line in roads]
 )
@@ -139,6 +152,7 @@ buildings = list(get_buildings())
 footprints = special + [s for s, _, _ in buildings if s.intersects(area)]
 structures = union_all(footprints)
 obstacles = []
+props = []
 parks = (
     union_all([Polygon(p).buffer(0) for p in data["parks"]])
     .intersection(extent)
@@ -243,12 +257,31 @@ def add_obstacle(p, radius):
         obstacles.append([*local(p), radius])
 
 
+def prop(kind, p, angle, side=1, detailed=False):
+    x, z = local(p)
+    props.append(
+        {
+            "kind": kind,
+            "x": x,
+            "z": z,
+            "angle": round(angle, 6),
+            "side": side,
+            "detailed": detailed,
+        }
+    )
+
+
 def write_map():
     output = {
         "bounds": [area.bounds[0], -area.bounds[3], area.bounds[2], -area.bounds[1]],
         "roads": [
-            {"name": name, "width": width, "points": [local(p) for p in line.coords]}
-            for name, width, _, line in roads
+            {
+                "name": name,
+                "one": one,
+                "width": width,
+                "points": [local(p) for p in line.coords],
+            }
+            for name, width, one, line in roads
         ],
         "buildings": [outline(shape.simplify(0.25)) for shape in footprints],
         "water": [
@@ -259,6 +292,7 @@ def write_map():
             for shape in parts(area.intersection(parks))
             if shape.area > 30
         ],
+        "props": props,
         "obstacles": obstacles,
     }
     path = ROOT / "deck/district.json"

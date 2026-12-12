@@ -1,8 +1,8 @@
 # Toronto Drive
 
-Start beside Rogers Centre on Bremner Boulevard. Turn right at Rees Street, drive under the Gardiner and turn right again on Queens Quay West. Stop to walk by the waterfront or look back at the CN Tower.
+Start beside Rogers Centre on Bremner Boulevard. Follow the teal route along Bremner, Lower Simcoe, Front and Yonge to the Eaton Centre entrance by Dundas. Look up at the pedestrian bridge where it crosses Queen, or get out at the mall and walk around the square. For the waterfront, turn right on Rees Street and right again under the Gardiner onto Queens Quay West.
 
-The playable web district spans 1.12 km² around the CN Tower, from the Spadina area to York Street and from Front Street to the waterfront. Its 27 named streets cover about 14 km of carriageways when both sides of a divided road are counted separately. The roads and building footprints come from a local map extract. The skyline, façade patterns, props and road widths are approximations. The Gardiner is overhead scenery. Driving and walking are at street level. There is no moving traffic, access to building interiors or multiplayer.
+The playable web district spans 4.53 km², from the waterfront to north of Dundas. It contains 1,538 building footprints and 116 named streets covering 61.5 km when both sides of a divided road are counted separately. The roads and footprints come from local map extracts. The skyline, glass atrium, storefronts, props and road widths are artistic reconstructions. Four Queen Street blocks marked for construction use their open alignment in the game. The Gardiner is overhead scenery. Driving and walking are at street level. There is no ambient traffic, access to building interiors or multiplayer.
 
 ## Play locally
 
@@ -31,22 +31,43 @@ Open [the local game](http://127.0.0.1:8765/). All city geometry, textures, ligh
 | E | Get out below about 5 km/h. Get back in within 3.5 m of your car. |
 | W / S and A / D on foot | Walk forward or backward and turn. The gold dot marks the parked car. |
 | C | Cycle through chase, driver and cinematic cameras. |
+| Hold Q | Look behind the car in a driving camera. Release to return. |
 | T | Look at the CN Tower or return to your driving camera. |
 | Drag | Look horizontally and vertically. Escape or double-click to recenter. |
-| M or tap the minimap | Open the north-up map of the district. Press Escape or tap again to close it. |
-| Restart | Return to Bremner Boulevard in chase view. |
+| M or tap the minimap | Open the north-up map. Select a road to route to it. M, Escape or Close dismisses the map. |
+| R or Races | Choose a time trial, Street scramble, free drive or directions to Eaton Centre. |
+| Restart | Reset the car, parked vehicles and street furniture, then return to Bremner in chase view. |
 
 On a touchscreen, drag the drive stick up or down for speed and sideways for steering. The Brake button applies the handbrake. After getting out, the stick controls walking. The speaker button toggles synthesized engine, tyre and impact sounds, which begin on the first driving input.
 
+## Driving and events
+
+Try a brisk turn under power on Bremner at about 45 to 55 km/h. As the car rotates, ease off the steering and throttle to catch the rear. The six-speed automatic, weight transfer and lateral grip respond to the road surface. A small steering correction stays composed, while a committed corner lets the rear slide. Space locks the rear for a much bigger slide. The gear readout and rev bar share their inputs with the engine sound.
+
+All four events restart the car on Bremner and wait for motion before starting the clock. Restart, free drive, setting a new destination and getting out all end an unfinished attempt. Records are local to this browser and origin.
+
+| Event | Route or scoring |
+| --- | --- |
+| Eaton Centre | 2.445 km, 26 gates. Sprint to the Yonge entrance near Dundas. |
+| Harbourfront | 388 m, 4 gates. Turn onto Rees and then Queens Quay West. |
+| Downtown circuit | 5.539 km, 58 gates. Continue past Eaton Centre on Dundas, then take University, King, Blue Jays Way and Navy Wharf back to Bremner. |
+| Street scramble | Score for 90 seconds anywhere in the district. A sustained drift earns 75 points, a post 100 and a displaced car 200. Chain within three seconds for up to 4×. |
+
+Pass each gate in sequence in a time trial. The first ghost on each course is a recorded keyboard run. After your first finish you race your own best run. Negative checkpoint splits mean you are ahead. Ghosts do not collide with the city or your car. The starter runs are in `deck/pace.json`. They were recorded before the latest cornering adjustment.
+
+In Street scramble, posts and cars score only once each. Drive fast enough to break a lamp away from its base or move a parked car at least 45 cm. A drift needs 0.3 seconds of sustained sideways motion and continues scoring every half second. A collision interrupts the drift.
+
 ## How it works
 
-Exact runs the Rust simulation at 60 ticks per second. The driver in `logic/src/physics.rs` keeps position, velocity, heading and grip independent of the nearest street. Paved and unpaved surfaces have different drag. Three overlapping discs approximate the vehicle body for collisions against buildings, the water, parked cars, trees and other street furniture. A separate pedestrian can leave the parked vehicle and walk back to it. The car follows the curb height at its centre, so a wheel can briefly intersect a curb. The native fallback is the earlier simplified environment.
+Exact runs the Rust simulation at 60 ticks per second. The driver in `logic/src/physics.rs` keeps position, velocity, heading and grip independent of the nearest street. Three overlapping discs approximate the vehicle body. All 24 parked cars can slide, rotate, hit solid obstacles and push one another. Hard impacts release 1,387 streetlights, 33 bollards and eight parking signs. Traffic signals, buildings and trees stay fixed. On foot you can return to the car where you left it.
+
+The web renderer uses the impact velocity to spin each broken object into the air, then settles it against the street and sidewalks. Debris can pass through walls or other vehicles, and downed props no longer block driving. A wheel can briefly intersect a curb because the car follows the surface height at its centre. The native fallback is the earlier simplified environment.
 
 The simulation publishes speed and pose through `app.contract`. The web renderer in `deck/city.js` uses this pose to update the camera, vehicle, sound, moving minimap and street name. Street geometry, collision locations and the map use one coordinate system. Local X points south and Z points west, with the origin at 43.6407061, -79.3915229. Nearby trees use the full crown mesh. More distant blocks use fewer leaves or are culled. Static shadows refresh as the player crosses the district.
 
 ## Rebuilding
 
-`scene/collect.py` records a local extract in `scene/toronto.json` from four map exports. Their bounding boxes are in the extract. No download is required to rebuild the included district. Blender and Shapely produce the scene and map. Regenerate the Rust collision data from the map before building the web app.
+`scene/collect.py` combines four waterfront map exports with downtown data in `scene/toronto.json`. The downtown query is in `scene/downtown.ql`. The [BBBike Toronto extract](https://download.bbbike.org/osm/bbbike/Toronto/) provided the Queen Street alignments. The included local extract works offline. Blender and Shapely produce the scene and map. Regenerate the Rust collision data from the map before building the web app.
 
 ```sh
 uv run scene/build.py
@@ -60,14 +81,22 @@ bun exact.mjs web-build
 
 ```sh
 bun scene/collisions.mjs --check
+bun test scene/
 bun exact.mjs test-rust
 bun exact.mjs contract build app.contract --json
 bun exact.mjs test web
 # run against the local game with the checkout's playwright chromium installed
 bun scene/check.mjs
+bun scene/check-handling.mjs
+bun scene/check-events.mjs
+bun scene/check-race.mjs quay
+bun scene/check-race.mjs eaton
+bun scene/check-race.mjs circuit
 ```
 
-Set `SHOTS` to an existing directory when running the browser check to capture the cameras, district map, a two-turn trip to Queens Quay, walking, portrait, landscape and recovery states. The browser check uses keyboard and touch input and measures actual WebGL frames over five seconds.
+Set `SHOTS` to an existing directory to capture rendered states. The tests use keyboard and touch input. The general browser check also measures actual WebGL frames over five seconds. The handling check compares a slow turn, a brisk powered corner and a handbrake turn. The event check lets the full 90-second timer expire.
+
+To refresh the starter ghosts, export `RECORDS` pointing to a scratch directory on the SSD, run the three race checks and run `bun scene/pace.mjs` in the same shell. It verifies the recorded gates before writing the bundled ghosts. Rebuild the web package after a change.
 
 ## Data and assets
 

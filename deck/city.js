@@ -5,6 +5,8 @@ import { loadCars, parkCars } from "./parking.js";
 import { plantTrees } from "./trees.js";
 import { createCameraRig } from "./camera.js";
 import { navigation } from "./navigation.js";
+import { createProps } from "./props.js";
+import { createRaces } from "./race.js";
 import { createAudio } from "./audio.js";
 
 async function environment(name) {
@@ -60,9 +62,10 @@ function mount(world) {
     </div>
     <button class="atlas" type="button" aria-label="District map" aria-expanded="false" title="Open map (M)">
       <canvas aria-hidden="true"></canvas>
-      <span class="map-footer"><span class="street"></span><span class="map-control">M</span></span>
+      <span class="map-footer"><span class="street"></span><span class="pin-help">Tap a road to set a route</span><span class="map-control">M</span></span>
     </button>
-    <div class="road-help"><span><b>W S</b> <span class="forward">Drive</span></span><span><b>A D</b> <span class="turn">Steer</span></span><span class="drift"><b>Space</b> Handbrake</span><span>Drag to look</span></div>
+    <div class="road-help"><span><b>W S</b> <span class="forward">Drive</span></span><span><b>A D</b> <span class="turn">Steer</span></span><span class="drift"><b>Space</b> Handbrake</span><span class="drift"><b>Q</b> Look back</span><span>Drag to look</span></div>
+    <div class="tach" aria-hidden="true"><b>1</b><i></i></div>
     <div class="notice" role="status"></div>
     <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
     <div class="loading" role="status">Loading downtown Toronto</div>`;
@@ -76,7 +79,13 @@ function mount(world) {
   const events = new AbortController();
   const { signal } = events;
   const sound = createAudio(el(".sound"), signal);
-  let renderer, rig, drag, frame, shadows, drawMap, bounds, trees;
+  let renderer, rig, drag, frame, shadows, drawMap, bounds, trees, races, props, parking, parked;
+  let broken = "",
+    lastBroken,
+    wasMoving = false;
+  const tach = el(".tach");
+  const rpm = tach.querySelector("i");
+  const gear = tach.querySelector("b");
   let pose,
     lastPose,
     lastTime,
@@ -95,8 +104,10 @@ function mount(world) {
   function draw(now) {
     frame = 0;
     if (!pose || !ready) return;
+
     const dt = lastTime ? Math.min(0.05, Math.max(0, (now - lastTime) / 1000)) : 1 / 60;
     lastTime = now;
+    parking.sync(parked);
     const animating = rig.update(pose, dt);
     if (view.dataset.camera !== rig.mode) {
       view.dataset.camera = rig.mode;
@@ -108,9 +119,24 @@ function mount(world) {
     }
     shadows(pose);
     trees?.(pose);
+    if (lastBroken !== broken) {
+      const hits = props.sync(broken);
+      if (hits) sound.crash(pose);
+      renderer.shadowMap.needsUpdate = true;
+      lastBroken = broken;
+    }
+    const flying = props.update(pose, dt);
+    if (wasMoving && !props.active) renderer.shadowMap.needsUpdate = true;
+    wasMoving = Boolean(props.active);
+    if (view.dataset.flying !== String(props.active)) view.dataset.flying = String(props.active);
+    const racing = races.update(pose, now, broken, parked);
     renderer.render(scene, camera);
-    drawMap(pose);
-    if (animating || pose.speed || pose.impact) schedule();
+    if (status.isConnected) {
+      status.remove();
+      focus();
+    }
+    drawMap(pose, races.state);
+    if (animating || racing || flying || pose.speed || pose.impact) schedule();
   }
   function resize() {
     if (!renderer) return;
@@ -123,11 +149,33 @@ function mount(world) {
   }
   function readPose() {
     const raw = world.querySelector("[data-testid=city-pose]")?.textContent;
-    if (!raw || raw === lastPose) return;
+    const nextParked = world.querySelector("[data-testid=parked]")?.textContent || "";
+    const nextBroken = world.querySelector("[data-testid=broken]")?.textContent || "";
+    const ticks = Number(world.querySelector("[data-testid=ticks]")?.textContent) || 0;
+    if (!raw || (raw === lastPose && parked === nextParked && nextBroken === broken && ticks === pose?.ticks))
+      return;
+    broken = nextBroken;
+    parked = nextParked;
     const values = raw.split(",").map(Number);
-    if (values.length !== 11 || !values.every(Number.isFinite)) return;
+    if (values.length !== 15 || !values.every(Number.isFinite)) return;
     lastPose = raw;
-    const [x, z, heading, carX, carZ, carHeading, onFoot, speed, steering, slip, impact] = values;
+    const [
+      x,
+      z,
+      heading,
+      carX,
+      carZ,
+      carHeading,
+      onFoot,
+      speed,
+      steering,
+      slip,
+      impact,
+      engineRpm,
+      transmission,
+      throttle,
+      brake,
+    ] = values;
     const walking = Boolean(onFoot);
     if (pose?.walking !== walking) {
       world.dataset.walking = String(walking);
@@ -146,7 +194,27 @@ function mount(world) {
       else if (walking && !canInteract) message = "Car · " + Math.round(distance) + " m";
     }
     label(el(".notice"), message);
-    pose = { x, z, heading, carX, carZ, carHeading, walking, speed, steering, slip, impact };
+    pose = {
+      x,
+      z,
+      heading,
+      carX,
+      carZ,
+      carHeading,
+      walking,
+      speed,
+      steering,
+      slip,
+      impact,
+      ticks,
+      rpm: engineRpm,
+      gear: transmission,
+      throttle,
+      brake,
+    };
+    label(gear, transmission < 0 ? "R" : String(transmission));
+    rpm.style.transform = "scaleX(" + Math.min(1, engineRpm / 7400) + ")";
+    tach.classList.toggle("redline", engineRpm >= 6500);
     sound.update(pose);
     schedule();
   }
@@ -165,7 +233,17 @@ function mount(world) {
     focus();
     schedule();
   }
-  map.addEventListener("click", toggleMap, { signal });
+  map.addEventListener(
+    "click",
+    (e) => {
+      if (map.ariaExpanded === "true" && e.detail && drawMap && !e.target.closest(".map-footer")) {
+        const goal = drawMap.location(e.clientX, e.clientY);
+        if (goal) races.navigate(goal, "Waypoint");
+      }
+      toggleMap();
+    },
+    { signal },
+  );
   el(".sound").addEventListener(
     "click",
     () => {
@@ -195,6 +273,8 @@ function mount(world) {
     (e) => {
       if (e.target.closest("[data-testid=restart]")) {
         if (map.ariaExpanded === "true") toggleMap();
+        rig?.reset?.();
+        races?.reset();
         setMode("chase");
       }
       if (e.target.closest("[data-testid=interact],[data-testid=brake]")) focus();
@@ -212,12 +292,22 @@ function mount(world) {
     "keydown",
     (e) => {
       if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || !ready) return;
+      if (e.code === "KeyR") {
+        if (map.ariaExpanded === "true") toggleMap();
+        races.toggle();
+        return;
+      }
+      if (races.open) {
+        if (e.key === "Escape") races.toggle(false);
+        return;
+      }
       if (e.key === "Escape") {
         if (map.ariaExpanded === "true") toggleMap();
         else setMode(driveMode);
       }
       if (e.code === "KeyT") look.click();
       if (e.code === "KeyC") el(".camera").click();
+      if (e.code === "KeyQ" && rig.rearView(true)) schedule();
       if (e.code === "KeyM") toggleMap();
       if (["KeyW", "KeyA", "KeyS", "KeyD", "KeyE", "Space"].includes(e.code) || e.code.startsWith("Arrow")) {
         sound.activate(pose);
@@ -226,13 +316,25 @@ function mount(world) {
     },
     { signal },
   );
+  function releaseGlance() {
+    rig?.rearView(false);
+    schedule();
+  }
+  window.addEventListener(
+    "keyup",
+    (e) => {
+      if (e.code === "KeyQ") releaseGlance();
+    },
+    { signal },
+  );
+  window.addEventListener("blur", releaseGlance, { signal });
   world.addEventListener(
     "pointerdown",
     (e) => {
       if (!ready || e.button !== 0) return;
       if (e.target.closest("[data-testid=drive],[data-testid=interact],[data-testid=brake]"))
         sound.activate(pose);
-      if (drag || e.target.closest("button,a,[role=slider]")) return;
+      if (drag || e.target.closest("button,a,[role=slider],.event-picker")) return;
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
       world.setPointerCapture(e.pointerId);
       focus();
@@ -283,13 +385,16 @@ function mount(world) {
     renderer = new T.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
     view.prepend(renderer.domElement);
-    const [asset, maps, sky, street, cars, district] = await Promise.all([
+    const [asset, maps, sky, street, cars, district, pace] = await Promise.all([
       new T.GLTFLoader().loadAsync(new URL("bremner.glb", import.meta.url).href),
       textures(),
       environment("kloofendal_48d_partly_cloudy_puresky"),
       environment("urban_street_01"),
       loadCars(),
       fetch(new URL("district.json", import.meta.url), { signal }).then((response) => response.json()),
+      fetch(new URL("pace.json", import.meta.url), { signal })
+        .then((response) => response.json())
+        .catch(() => ({})),
     ]);
     if (signal.aborted) return;
     scene.background = sky;
@@ -298,17 +403,25 @@ function mount(world) {
     scene.add(asset.scene);
     const scenery = asset.scene.getObjectByName("grass").userData;
     trees = plantTrees(scene, JSON.parse(scenery.trees), maps);
-    parkCars(scene, cars, JSON.parse(scenery.parking));
+    const positions = JSON.parse(scenery.parking);
+    parking = parkCars(scene, cars, positions);
     bounds = district.bounds;
     shadows = daylight(scene, renderer);
+    props = createProps(scene, district);
+    races = createRaces(view, scene, cars[0], district, {
+      positions,
+      pace,
+      focus,
+      schedule,
+      beep: sound.beep,
+      reset: () => world.querySelector("[data-testid=restart]").click(),
+    });
     drawMap = navigation(map, district);
-    rig = createCameraRig(scene, camera, cars, district);
+    rig = createCameraRig(scene, camera, cars, district, parking);
     resize();
     readPose();
     ready = true;
     draw(performance.now());
-    status.remove();
-    focus();
   }
   start().catch((error) => {
     if (signal.aborted) return;

@@ -7,7 +7,8 @@ const damp = (from, to, rate, dt) => to + (from - to) * Math.exp(-rate * dt);
 
 // treat the camera as a small disc travelling from the car to the end of its arm.
 // testing both faces and corners keeps the near plane out of a wall at grazing angles.
-function cameraClearance(district) {
+function cameraClearance(district, parking) {
+  const obstacles = parking ? parking.cameraObstacles(district.obstacles) : district.obstacles;
   const walls = [];
   const pad = 0.34;
   for (const polygon of district.buildings) {
@@ -58,14 +59,14 @@ function cameraClearance(district) {
       const along = (dx * distance - u) * w.tx + (dz * distance - v) * w.tz;
       if (along >= 0 && along <= w.length) reach = distance;
     }
-    for (const [cx, cz, radius] of district.obstacles) circle(cx - x, cz - z, radius + pad);
+    for (const [cx, cz, radius] of obstacles) circle(cx - x, cz - z, radius + pad);
     return Math.max(0, reach);
   };
 }
 
-export function createCameraRig(scene, camera, cars, district) {
-  const clearance = cameraClearance(district);
-  const updateVehicle = createVehicle(scene, cars[0]);
+export function createCameraRig(scene, camera, cars, district, parking) {
+  const clearance = cameraClearance(district, parking);
+  const vehicle = createVehicle(scene, cars[0], camera);
   const hood = driverHood();
   hood.material.color.setHex(0x6788a3);
   hood.material.metalness = 0.52;
@@ -83,8 +84,32 @@ export function createCameraRig(scene, camera, cars, district) {
     arm = 0,
     roll = 0;
   let onFoot = false;
+  let gear = 1,
+    shift = 0;
+  let glance, lastHeading;
+
+  function rearView(held) {
+    if (!held && glance) {
+      camera.fov = glance.fov;
+      glance = undefined;
+    } else if (held && !glance && !onFoot && ["chase", "driver", "cinematic"].includes(mode)) {
+      glance = { fov: camera.fov, arm: undefined };
+    }
+    return Boolean(glance);
+  }
+
+  function reset() {
+    rearView(false);
+    vehicle.reset();
+    gear = 1;
+    shift = 0;
+    pan = undefined;
+    onFoot = false;
+    roll = stride = 0;
+  }
 
   function setMode(next) {
+    rearView(false);
     mode = next;
     if (next === "free") return;
     perspective = next;
@@ -104,6 +129,7 @@ export function createCameraRig(scene, camera, cars, district) {
     const dt = clamp(elapsed, 0, 0.1);
     const pace = Math.abs(speed);
     if (walking !== onFoot) {
+      rearView(false);
       onFoot = walking;
       if (walking) mode = perspective = "driver";
       else setMode(drivingMode);
@@ -114,7 +140,30 @@ export function createCameraRig(scene, camera, cars, district) {
     const chase = !walking && perspective === "chase";
     const cinematic = !walking && perspective === "cinematic";
     const portrait = clamp((1.14 - camera.aspect) / 0.7, 0, 1);
-    const fast = walking ? 0 : Math.min(1, pace / 30);
+    const fast = walking ? 0 : Math.min(1, pace / 42);
+    if (pose.gear > gear && gear > 0) shift = pose.throttle || 0;
+    gear = pose.gear ?? 1;
+    shift *= Math.exp(-11 * dt);
+
+    // cut to a separate forward arm. hold the original orbit relative to the
+    // car so neither the glance nor its release sweeps through the cabin.
+    if (glance && pan !== undefined) pan += wrap(heading - lastHeading);
+    lastHeading = heading;
+    if (glance) {
+      const dx = Math.sin(heading),
+        dz = -Math.cos(heading);
+      const reach = 6.8 + 0.6 * portrait + 0.6 * fast;
+      const safe = clearance(x, z, dx, dz, reach);
+      const distance = Math.min(safe, damp(glance.arm ?? safe, safe, 8, dt));
+      glance.arm = distance;
+      hood.visible = false;
+      const settling = vehicle.update(pose, dt, true);
+      camera.position.set(x + dx * distance, 3.1 + vehicle.elevation + 0.2 * fast, z + dz * distance);
+      camera.rotation.set(-0.16 - 0.55 * (1 - distance / reach), Math.PI - heading, 0, "YXZ");
+      camera.fov = 60 + 22 * portrait + 6 * fast;
+      camera.updateProjectionMatrix();
+      return settling || safe - distance > 0.001;
+    }
     const angleToTip = Math.atan2(551, Math.hypot(-209 - x, -357 - z));
 
     if (mode !== "free") {
@@ -129,7 +178,10 @@ export function createCameraRig(scene, camera, cars, district) {
         yaw = orbit + 0.56;
         pitch = -0.039 - 0.079 * Math.sin(orbit * 2);
       } else {
-        yaw = walking ? 0 : (chase ? 0.042 : 0.026) * steering * fast;
+        // look into ordinary turns, but let the tail move across the frame
+        // when the rear tyres slide instead of following the nose all the way.
+        const lead = chase ? 0.068 - 0.1 * Math.min(1, slip * 2.8) : 0.037;
+        yaw = walking ? 0 : lead * steering * Math.min(1, pace / 14);
         pitch = walking ? -0.025 : chase ? -0.17 : 0.045;
       }
     }
@@ -143,7 +195,11 @@ export function createCameraRig(scene, camera, cars, district) {
         : chase
           ? 3.15 + 0.22 * fast
           : 1.55;
-    const reach = cinematic ? 7.5 + 1.6 * portrait : chase ? 6.8 + 0.6 * portrait + 0.45 * fast : 0;
+    const reach = cinematic
+      ? 7.5 + 1.6 * portrait
+      : chase
+        ? 6.8 + 0.6 * portrait + 0.6 * fast + 0.27 * slip
+        : 0;
     const fov = intro
       ? 86
       : tower
@@ -151,11 +207,11 @@ export function createCameraRig(scene, camera, cars, district) {
         : cinematic
           ? 44 + 39 * portrait
           : chase
-            ? 57 + 25 * portrait + fast * 6
-            : 70 + 13 * portrait + fast * 5;
+            ? 57 + 25 * portrait + fast * 8
+            : 70 + 13 * portrait + fast * 6;
     const bank = walking ? 0 : steering * Math.min(1, pace / 13) * (0.009 + 0.019 * slip);
     const bearing = heading + yaw;
-    const response = mode === "free" ? 22 : chase || cinematic ? 9 : 14;
+    const response = mode === "free" ? 22 : chase ? 10 - slip * 4 : cinematic ? 9 : 14;
     if (pan === undefined) {
       pan = bearing;
       tilt = pitch;
@@ -181,16 +237,24 @@ export function createCameraRig(scene, camera, cars, district) {
     const close = reach ? Math.max(0, 1 - arm / reach) : 0;
     const lift = cinematic ? close * 1.65 : 0;
     const eye = Math.max(height + lift, 1.55 - Math.max(0, arm - 2.5));
-    const angle = mode === "free" ? tilt : tilt - close * 0.31 - impact * 0.035;
-    camera.position.set(x + dx * arm, eye + impact * 0.055, z + dz * arm);
-    camera.rotation.set(clamp(angle, -1.56, 1.56), -pan, roll, "YXZ");
-
     hood.visible = !walking && arm < 0.55;
-    hood.position.set(x, 0, z);
-    hood.rotation.y = -heading;
-    const settling = updateVehicle(pose, dt, !hood.visible);
+    const settling = vehicle.update(pose, dt, !hood.visible);
+    const suspension = vehicle.body.rotation;
+    const road = walking ? 0 : vehicle.elevation;
+    // the hood mesh includes the lateral offset from the left-hand seat.
+    const seat = walking ? 0 : 0.26 * Math.max(0, 1 - arm / 2);
+    const seatX = x - Math.cos(heading) * seat;
+    const seatZ = z - Math.sin(heading) * seat;
+    hood.position.set(seatX, road, seatZ);
+    hood.rotation.set(-suspension.x, -heading, -suspension.z, "YXZ");
+    const feel = walking || cinematic || intro || tower || mode === "free" ? 0 : chase ? 0.38 : 0.82;
+    const angle =
+      (mode === "free" ? tilt : tilt - close * 0.31 - impact * 0.035) - feel * (suspension.x + 0.009 * shift);
+    camera.position.set(seatX + dx * arm, eye + road + impact * 0.055, seatZ + dz * arm);
+    camera.rotation.set(clamp(angle, -1.56, 1.56), -pan, roll, "YXZ");
     return (
       settling ||
+      shift > 0.01 ||
       (cinematic && mode !== "free") ||
       Math.abs(wrap(bearing - pan)) + Math.abs(pitch - tilt) + Math.abs(roll - bank) > 0.0001 ||
       Math.abs(desiredHeight - height) + Math.abs(safe - arm) > 0.001 ||
@@ -199,6 +263,8 @@ export function createCameraRig(scene, camera, cars, district) {
   }
 
   return {
+    reset,
+    rearView,
     setMode,
     drag,
     update,
