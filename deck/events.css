@@ -568,3 +568,136 @@
     left: 166px;
   }
 }
+.road-view .replay[hidden],
+.road-view[data-replay]
+  :is(.racing, .tools .daylight, .tools .look, .tools .sound, .tach, .atlas, .road-help, .notice, .transit),
+[data-testid="world"]:has(.road-view[data-replay])
+  :is([data-action], [data-testid="dashboard"], [data-testid="restart"]) {
+  display: none !important;
+}
+.road-view[data-replay] .tools {
+  right: 15px;
+}
+.road-view .event-result .watch-run {
+  width: 100%;
+  margin: 12px 0 0;
+  background: #22394c !important;
+  height: 37px;
+}
+.road-view .event-result .watch-run svg {
+  width: 12px;
+  height: 12px;
+  fill: #72f6d2;
+}
+.replay {
+  position: absolute;
+  z-index: 8;
+  bottom: max(30px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92vw, 530px);
+  box-sizing: border-box;
+  padding: 16px 19px;
+  background: #0c1b2bfa;
+  border-radius: 20px;
+  box-shadow: var(--rim);
+  font-variant-numeric: tabular-nums;
+}
+.replay header,
+.replay > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.replay header b {
+  font-size: 11px;
+  letter-spacing: 1.4px;
+  color: #72f6d2;
+}
+.replay header strong {
+  flex: 1;
+  font-weight: 600;
+}
+.replay header span,
+.replay time {
+  color: #d3e0ee;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.road-view .replay input {
+  display: block;
+  width: 100%;
+  height: 24px;
+  margin: 8px 0;
+  accent-color: #72f6d2;
+  cursor: pointer;
+  touch-action: none;
+}
+.road-view .replay button {
+  height: 34px;
+  font-size: 13px !important;
+  padding: 0 12px !important;
+  border-radius: 12px;
+}
+.replay .playback {
+  width: 70px;
+}
+.replay .speed-up {
+  width: 54px;
+}
+.replay time {
+  flex: 1;
+  text-align: center;
+}
+[data-testid="world"] .replay .end-replay {
+  background: #72f6d2 !important;
+  color: #0b2435;
+  font-weight: 650;
+}
+@media (max-width: 475px) {
+  .replay {
+    padding: 12px;
+  }
+  .replay header {
+    font-size: 12px;
+    gap: 7px;
+  }
+  .replay header span {
+    font-size: 11px;
+  }
+  .replay > div {
+    gap: 5px;
+  }
+  .road-view .replay button {
+    padding: 0 7px !important;
+    font-size: 12px !important;
+  }
+  .replay .playback {
+    width: 50px;
+  }
+  .replay .speed-up {
+    width: 41px;
+  }
+  .replay time {
+    font-size: 11px;
+  }
+}
+@media (max-width: 360px) {
+  .replay > div {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .replay time {
+    order: -1;
+    flex: 1 0 100%;
+  }
+}
+@media (max-height: 500px) {
+  .replay {
+    bottom: 16px;
+    padding: 8px 15px;
+  }
+  .road-view .replay input {
+    margin: 0;
+  }
+}

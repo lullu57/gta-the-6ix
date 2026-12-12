@@ -213,6 +213,9 @@ export function createRivals(scene, car, district, parking) {
     previous = 0;
   }
   return {
+    replay(shot, elapsed) {
+      for (const [i, car] of shot.rivals.entries()) models[i].drive(car, Math.min(0.08, elapsed), shot.pose);
+    },
     start(course) {
       clear();
       models ??= labels(drivers.map((driver, i) => model(scene, car, driver, i)));

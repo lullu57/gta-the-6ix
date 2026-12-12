@@ -283,7 +283,9 @@ export function eventBoard(root, scene, state, profile, controls) {
       <h2>${run.reason || (field ? ord[field.place] + " place" : "Job complete")}</h2>
       ${medal(run.stars)}
       <p>${opened ? "The City Final unlocked" : run.reason ? c.brief : (earned ? "+" + earned + (earned === 1 ? " star · " : " stars · ") : "") + profile.stars() + " / " + events.length * 3 + " career stars"}</p>
-      <div><button type="button" class="again">Retry</button><button type="button" class="next-event">City events</button><button type="button" class="leave-event">Drive</button></div>`;
+      <div><button type="button" class="again">Retry</button><button type="button" class="next-event">City events</button><button type="button" class="leave-event">Drive</button></div>
+      <button type="button" class="watch-run"><svg aria-hidden="true" viewBox="0 0 12 12"><path d="M2 1v10l9-5z"/></svg>Watch replay</button>`;
+      el(".watch-run").onclick = controls.watch;
       el(".again").onclick = () => controls.launch(c);
       el(".next-event").onclick = () => explore(opened ? final : null);
       el(".leave-event").onclick = () => controls.navigate(null, "");

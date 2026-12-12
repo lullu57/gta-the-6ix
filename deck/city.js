@@ -114,11 +114,14 @@ function mount(world) {
       schedule();
       return;
     }
-    parking.sync(parked);
-    const subject = flight || pose;
+    const replay = races.replay.frame(now);
+    const driver = replay?.pose ?? pose;
+    const damage = replay?.broken ?? broken;
+    parking.sync(replay?.parked ?? parked);
+    const subject = flight || driver;
     if (flight && !airRig) airRig = createAircraft(scene, camera);
     rig = flight ? airRig : roadRig;
-    const hour = clock.update(now);
+    const hour = replay?.hour ?? clock.update(now);
     airfield(flight, dt, hour);
     airTraffic(flight, dt, liveAir(flight, dt, conditions.planes));
     const animating = !transit.active && rig.update(subject, dt);
@@ -146,7 +149,7 @@ function mount(world) {
     }
 
     const { eye, active: peopleMoving } = transit.update(
-      pose,
+      driver,
       dt,
       flight,
       hour,
@@ -154,27 +157,30 @@ function mount(world) {
       walkers,
       races.closedRoad,
     );
-    lighting.update(eye, hour, flight, broken);
-    const precipitation = weather.update(camera, dt, conditions.kind, hour, flight, eye);
+    lighting.update(eye, hour, flight, damage);
+    const precipitation = weather.update(camera, dt, replay?.weather ?? conditions.kind, hour, flight, eye);
     trees?.(flight || eye);
-    if (lastBroken !== broken) {
-      const hits = props.sync(broken);
-      if (hits) sound.crash(pose);
+    if (lastBroken !== damage) {
+      if (lastBroken && !damage.startsWith(lastBroken)) props.sync("");
+      const hits = props.sync(damage);
+      if (hits && !replay) sound.crash(pose);
       renderer.shadowMap.needsUpdate = true;
-      lastBroken = broken;
+      lastBroken = damage;
     }
-    const flying = props.update(pose, dt);
+    const flying = props.update(driver, dt);
     if (wasMoving && !props.active) renderer.shadowMap.needsUpdate = true;
     wasMoving = Boolean(props.active);
     if (view.dataset.flying !== String(props.active)) view.dataset.flying = String(props.active);
-    const racing = !transit.active && !flight && races.update(pose, now, broken, parked);
+    const racing = replay
+      ? races.replay.playing
+      : !transit.active && !flight && races.update(pose, now, broken, parked, hour);
     renderer.render(scene, camera);
     if (status.isConnected) {
       status.remove();
       focus();
     }
     if (flight) drawMap.flight(flight);
-    else if (!transit.active) drawMap(pose, races.state);
+    else if (!transit.active && !replay) drawMap(pose, races.state);
     if (
       precipitation ||
       peopleMoving ||
@@ -402,6 +408,10 @@ function mount(world) {
     "keydown",
     (e) => {
       if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || !ready) return;
+      if (races.replay.active) {
+        races.replay.key(e);
+        return;
+      }
       if (e.key === "Escape" && !el(".time-panel").hidden) {
         clock.close();
         return;
@@ -460,7 +470,7 @@ function mount(world) {
       if (
         drag ||
         e.target.closest(
-          "button,a,[role=slider],.event-picker,.series-panel,.event-result,.time-panel,.rail-ticket,.rail-switch",
+          "button,a,[role=slider],.event-picker,.series-panel,.event-result,.replay,.time-panel,.rail-ticket,.rail-switch",
         )
       )
         return;
@@ -553,6 +563,10 @@ function mount(world) {
       countdown: sound.countdown,
       map: toggleMap,
       weather: () => conditions.kind,
+      resetCamera() {
+        roadRig.reset();
+        renderer.shadowMap.needsUpdate = true;
+      },
       grid(point) {
         clock.close();
         drag = null;

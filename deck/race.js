@@ -1,6 +1,7 @@
 import { createRivals } from "./rivals.js";
 import { cityEvents, eventRun, career } from "./events.js";
 import { eventBoard, objective } from "./event-board.js";
+import { createReplay } from "./replay.js";
 import { setGridHold } from "./drive-controls.js";
 import * as T from "./three.js";
 import { canvasMap } from "./surfaces.js";
@@ -197,10 +198,12 @@ export function createRaces(view, scene, car, district, controls) {
   const events = cityEvents(directions),
     profile = career(events);
   const state = { route, along: 0, next: null, goal: eaton, events, profile };
-  const board = eventBoard(ui, scene, state, profile, { ...controls, launch, navigate });
   const rivals = createRivals(scene, car, district, controls.positions);
+  const replay = createReplay(view, controls, rivals);
+  const board = eventBoard(ui, scene, state, profile, { ...controls, launch, navigate, watch: replay.watch });
   let gridTime = 0;
   function dismiss() {
+    replay.reset();
     if (race?.course.type && race.phase !== "racing") setGridHold(false);
     board.reset();
     rivals.clear();
@@ -212,6 +215,7 @@ export function createRaces(view, scene, car, district, controls) {
     controls.map(false);
     toggle(false);
     race = eventRun(course);
+    replay.reset(course);
     challenge = target = lastPoint = lastReroute = pending = null;
     route = course.route;
     along = off = oldPassed = lastTick = 0;
@@ -321,7 +325,7 @@ export function createRaces(view, scene, car, district, controls) {
     );
   }
 
-  function update(pose, now, broken, parked) {
+  function update(pose, now, broken, parked, hour) {
     userPose = pose;
     const p = [pose.x, pose.z];
     if (pose.walking && challenge?.phase !== "complete") challenge = null;
@@ -333,6 +337,7 @@ export function createRaces(view, scene, car, district, controls) {
       route = null;
     }
     const city = race?.course.type;
+    const record = city && race.phase !== "complete";
     if (city) {
       const before = race.phase;
       if (before === "grid" && now - gridTime > 5000) {
@@ -392,6 +397,7 @@ export function createRaces(view, scene, car, district, controls) {
         controls.weather(),
       );
       state.rivals = phase === "complete" ? null : field?.rivals;
+      if (record) replay.record(race, pose, field?.rivals, hour, broken, parked);
       board.show(race, field);
       timer.hidden = phase === "complete";
       timer.dataset.phase = phase;
@@ -479,6 +485,7 @@ export function createRaces(view, scene, car, district, controls) {
     toggle,
     navigate,
     board,
+    replay,
     get closedRoad() {
       return !!race?.course.type;
     },
