@@ -63,8 +63,11 @@ def load_pbf(path):
             }
         elif entry.nodes:
             loc = entry.nodes[0].location
-            if entry.id not in coast and not (
-                south <= loc.lat <= north and west <= loc.lon <= east
+            # long tram ways can start outside the district and run through it.
+            if (
+                entry.id not in coast
+                and entry.tags.get("railway") != "tram"
+                and not (south <= loc.lat <= north and west <= loc.lon <= east)
             ):
                 continue
             refs = []

@@ -1002,14 +1002,23 @@ def strip(mat, start, end, left, right, z, scale=4, drop=0):
         a = b
 
 
+tram_tracks = MultiLineString(
+    [line for kind, line in city.data["rails"] if kind == "tram"]
+)
+
+
+def track_clear(p):
+    return not tram_tracks.dwithin(Point(p[0], p[1]), 1.95)
+
+
 def lamp(p, angle, side, detailed=False):
-    if not city.clear(p, 0.28):
+    if not city.clear(p, 0.28) or not track_clear(p):
         return
     city.prop("lamp", p, angle, side, detailed)
 
 
 def signals(base, angle, street):
-    if not city.clear(base, 0.3):
+    if not city.clear(base, 0.3) or not track_clear(base):
         return
     add_obstacle(base, 0.2)
     across = -radial(angle)
@@ -1547,10 +1556,15 @@ def railway():
             bed = tracks.buffer(1.62, quad_segs=2).difference(city.asphalt)
             surface("concrete", bed, 0.153, 2.5)
             edges("stone", bed, -0.055, 0.153)
+            # grooved rails set into the street at the ttc's 1,495 mm gauge.
+            for track in parts(tracks.intersection(city.asphalt), LineString):
+                for side in [-1, 1]:
+                    paint(track, side * 0.7475, 0.178, "dark", 0.024)
+                    paint(track, side * 0.7475, 0.083, "rim", 0.029)
             for track in parts(tracks.difference(city.asphalt), LineString):
                 for side in [-1, 1]:
-                    paint(track, side * 0.746, 0.19, "dark", 0.161)
-                    paint(track, side * 0.746, 0.085, "rim", 0.167)
+                    paint(track, side * 0.7475, 0.19, "dark", 0.161)
+                    paint(track, side * 0.7475, 0.085, "rim", 0.167)
             continue
         if kind == "rail":
             surface(
@@ -1606,7 +1620,7 @@ def tree_positions():
         occupied[key(x, z)].append((x, z, r + 0.35))
 
     def plant(p, spacing):
-        if not city.clear(p, 0.55):
+        if not city.clear(p, 0.55) or not track_clear(p):
             return
         x, z = city.local(p)
         a, b = key(x, z)
