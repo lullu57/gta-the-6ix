@@ -309,9 +309,12 @@ export function legPose(phase, motion) {
 
 export function createPedestrians(scene, district, renderer, activity, footways) {
   if (!footways || footways.bounds.some((v, i) => v !== district.bounds[i])) {
-    return { count: 0, update: () => false, dispose() {} };
+    return { count: 0, people: [], update: () => false, dispose() {} };
   }
-  const simulate = footTraffic(footways, activity);
+  return createPeople(scene, renderer, footTraffic(footways, activity));
+}
+
+export function createPeople(scene, renderer, simulate) {
   const group = new T.Object3D();
   group.name = "pedestrians";
   const fabric = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, envMapIntensity: 0.38 });
@@ -403,9 +406,10 @@ export function createPedestrians(scene, district, renderer, activity, footways)
   }
   const meshes = Object.values(batches);
   const limit = renderer.domElement.clientWidth < 650 ? 64 : capacity;
+  let people = [];
   function update(pose, dt, flight, hour) {
     seconds += dt;
-    const people = simulate(pose, dt, flight, hour);
+    people = simulate(pose, dt, flight, hour);
     for (const mesh of meshes) mesh.count = 0;
     if (people.length > limit) people.sort((a, b) => a.distance2 - b.distance2);
     count = Math.min(people.length, limit);
@@ -433,6 +437,9 @@ export function createPedestrians(scene, district, renderer, activity, footways)
     dispose,
     get count() {
       return count;
+    },
+    get people() {
+      return people;
     },
   };
 }
