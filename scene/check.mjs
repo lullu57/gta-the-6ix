@@ -343,6 +343,9 @@ try {
   await waitPose(phone, 6, 0);
   await phone.setViewportSize({ width: 844, height: 390 });
   await camera(phone, "chase");
+  const transit = await phone.locator(".transit").boundingBox();
+  const minimap = await phone.locator(".atlas").boundingBox();
+  assert.ok(transit.y + transit.height < minimap.y, "transit must leave the landscape minimap visible");
   await shot(phone, "landscape");
   await phone.close();
 

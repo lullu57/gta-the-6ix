@@ -245,3 +245,35 @@
     margin: 0;
   }
 }
+@media (pointer: coarse) and (min-width: 670px) {
+  .road-view .transit {
+    top: 12px;
+    left: 208px;
+  }
+  [data-near="false"] .transit {
+    left: 134px;
+  }
+}
+@media (pointer: coarse) and (max-height: 520px) and (min-width: 561px) and (max-width: 669px) {
+  .road-view .transit {
+    left: 166px;
+  }
+}
+@media (pointer: coarse) and (max-height: 520px) and (max-width: 560px) {
+  .road-view .atlas:not([aria-expanded="true"]) {
+    top: 105px;
+  }
+  .road-view .guide {
+    top: 197px;
+  }
+}
+@media (pointer: coarse) and (max-height: 520px) and (max-width: 406px) {
+  .road-view .tach {
+    right: 10px;
+    bottom: 142px;
+  }
+  [data-testid="world"] [data-testid="dashboard"] {
+    right: 10px !important;
+    bottom: 147px !important;
+  }
+}
