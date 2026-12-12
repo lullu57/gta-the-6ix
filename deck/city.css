@@ -1555,11 +1555,17 @@ body:has(a[href^="/__dev/open"]) [data-testid="dashboard"] {
   [data-testid="world"] [data-testid="pearson"] {
     left: 228px !important;
   }
-  [data-flight="true"] [data-testid="approach"] {
-    left: 105px !important;
+  [data-flight="true"] :is([data-testid="plane"], [data-testid="approach"]) {
     top: 12px !important;
     height: 38px;
+    font-size: 13px !important;
     padding: 0 12px !important;
+  }
+  [data-flight="true"] [data-testid="plane"] {
+    left: 10px !important;
+  }
+  [data-flight="true"] [data-testid="approach"] {
+    left: 105px !important;
   }
   .service {
     top: 61px;

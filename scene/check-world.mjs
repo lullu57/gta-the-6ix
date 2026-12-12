@@ -38,7 +38,7 @@ try {
     const overlap = await page.evaluate(() => {
       const buttons = [
         ...document.querySelectorAll(
-          ".tools button,.events,.flight-bearing,[data-testid=plane],[data-testid=approach],[data-testid=relaunch],[data-testid=restart],[data-testid=interact]",
+          ".tools button,.events,.transit,.flight-bearing,[data-testid=plane],[data-testid=approach],[data-testid=bishop],[data-testid=pearson],[data-testid=relaunch],[data-testid=restart],[data-testid=interact]",
         ),
       ].filter((x) => x.offsetWidth && getComputedStyle(x).visibility === "visible");
       const issues = [];
