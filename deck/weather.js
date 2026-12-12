@@ -1,6 +1,6 @@
 import * as T from "./three.js";
 import { randomStream } from "./surfaces.js";
-import { sunlight } from "./time.js";
+import { skyName, sunlight } from "./time.js";
 import { snowTracks } from "./snow-tracks.js";
 
 // the same volume moves past the camera in world space. each particle wraps
@@ -253,7 +253,7 @@ export function createWeather(scene, renderer, district) {
   // compose with the lamp and headlight shader installed by the clock.
   function prepare(node) {
     const m = node.material;
-    const kind = node.name === "toronto-sky" ? "sky" : surfaceKind(node);
+    const kind = node.name === skyName ? "sky" : surfaceKind(node);
     if (!kind || saved.has(m)) return;
     const key = m.customProgramCacheKey() + "-" + kind;
     const { onBeforeCompile, customProgramCacheKey } = m;

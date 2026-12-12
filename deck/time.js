@@ -2,6 +2,8 @@ import { place } from "./location.js";
 import * as T from "./three.js";
 import { canvasMap, randomStream } from "./surfaces.js";
 
+export const skyName = place.key + "-sky";
+
 const radians = Math.PI / 180;
 const latitude = place.latitude * radians;
 const longitude = place.longitude;
@@ -87,7 +89,7 @@ function atmosphere(scene, sky, sunDirection, daylight, twilight) {
   const dome = new T.Mesh(new T.BoxGeometry(), material);
   dome.frustumCulled = false;
   dome.renderOrder = 10000;
-  dome.name = place.key + "-sky";
+  dome.name = skyName;
   material.addEventListener("dispose", () => sky.dispose());
   scene.background = null;
   scene.add(dome);

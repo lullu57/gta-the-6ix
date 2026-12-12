@@ -1,6 +1,7 @@
 // the flight surface and the chart share the same projected regional map.
 import * as T from "./three.js";
 import { canvasMap, randomStream } from "./surfaces.js";
+import { skyName } from "./time.js";
 
 export async function loadRegion(signal) {
   const json = (name) =>
@@ -120,5 +121,5 @@ export function horizon(group, scene, { region }) {
     });
     group.add(walls, roofs);
   }
-  return water(group, scene.getObjectByName("toronto-sky"));
+  return water(group, scene.getObjectByName(skyName));
 }
