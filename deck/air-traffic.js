@@ -37,7 +37,8 @@ function movement(group, runway, jet, arrival, delay) {
     gear = plane.getObjectByName("gear");
   group.add(plane);
   const speed = jet ? 76 : 62;
-  return (p, seconds) => {
+  return (p, seconds, live) => {
+    if(live){ plane.visible=false; return; }
     const t = (seconds + delay) % 110;
     const along = arrival ? (t - 71) * speed : (jet ? 1200 : 550) + t * speed;
     const y = arrival ? Math.max(0, (230 - along) * 0.052) : t * speed * 0.142;
@@ -61,7 +62,7 @@ export function createAirTraffic(scene, sites) {
   let seconds = 0,
     previous;
   const updates = [];
-  return (pose, dt) => {
+  return (pose, dt, live) => {
     if (!pose) {
       for (const g of groups) g.visible = false;
       previous = null;
@@ -85,7 +86,7 @@ export function createAirTraffic(scene, sites) {
             ]
           : [movement(group, site.runways[0], false, false, 19)];
       }
-      for (const update of updates[i]) update(pose, seconds);
+      for (const update of updates[i]) update(pose, seconds, live);
     }
   };
 }

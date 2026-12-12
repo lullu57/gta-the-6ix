@@ -28,4 +28,7 @@ if [[ "${1:-}" != --no-open ]]; then
 fi
 echo "Keep this Terminal open while you play. Press Control-C to stop the server before ejecting the SSD."
 unset EXACT_APP_DIR EXACT_WEB_DIST
-exec bun "$EXACT2/host/web/serve.mjs" "$PWD/$site" --port 8765 --loopback
+bun scene/air-feed.mjs &
+relay=$!
+trap 'kill "$relay" 2>/dev/null || true' EXIT
+bun "$EXACT2/host/web/serve.mjs" "$PWD/$site" --port 8765 --loopback
