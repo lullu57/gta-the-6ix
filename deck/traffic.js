@@ -255,9 +255,9 @@ export function createTraffic(scene, district, cars, trafficData, services) {
   let seconds = 0,
     count = 0,
     lastSignal = -1;
-  function update(pose, dt, flight, hour, people, trams) {
+  function update(pose, dt, flight, hour, people, trams, closedRoad) {
     seconds += dt;
-    const fleet = flow.update(pose, dt, flight, hour, people, trams);
+    const fleet = closedRoad ? [] : flow.update(pose, dt, flight, hour, people, trams);
     const { lights } = sunlight(hour);
     frontColor.setRGB(0.35 + 0.85 * lights, 0.4 + 0.82 * lights, 0.46 + 0.72 * lights);
     spill.material.opacity = lights;

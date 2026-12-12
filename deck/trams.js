@@ -76,7 +76,7 @@ export function createTrams(scene, renderer, data, sound) {
     camera.fov = (mode === 2 ? 75 : mode === 1 ? 57 : 45) + clamp((1.2 - camera.aspect) * 34, 0, 26);
     camera.updateProjectionMatrix();
   }
-  function update(pose, dt, flight, hour, traffic, people) {
+  function update(pose, dt, flight, hour, traffic, people, closedRoad) {
     const selected = service.focus;
     const observer = selected ? { ...selected.position, spectating: true } : flight || pose;
     service.update(dt, observer, traffic, people);
@@ -89,7 +89,7 @@ export function createTrams(scene, renderer, data, sound) {
     for (const car of service.fleet) {
       const distance = separation(car.position, eye);
       let model = vehicles.get(car);
-      if (distance > cutoff + 75) {
+      if (closedRoad || distance > cutoff + 75) {
         if (model) {
           model.dispose();
           vehicles.delete(car);

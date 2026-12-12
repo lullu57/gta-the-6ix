@@ -1,0 +1,158 @@
+// run against the web build with bun scene/check-series.mjs [url]. set shots to a directory for captures.
+import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { cityEvents } from "../deck/events.js";
+import { streetGraph } from "../deck/routes.js";
+
+const district = await Bun.file(new URL("../deck/district.json", import.meta.url)).json();
+const events = cityEvents(streetGraph(district.roads));
+const queen = events.find((c) => c.id === "queen");
+const job = events.find((c) => c.id === "gallery");
+const browser = await chromium.launch({
+  headless: false,
+  args: [
+    "--disable-background-timer-throttling",
+    "--disable-renderer-backgrounding",
+    "--disable-backgrounding-occluded-windows",
+  ],
+});
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const errors = [];
+page.on("pageerror", (e) => {
+  errors.push(e.message);
+  console.error(e.message);
+});
+const panel = page.locator(".series-panel");
+const timer = page.locator(".timing");
+const result = page.locator(".event-result");
+
+async function shot(name) {
+  if (process.env.SHOTS)
+    await page.screenshot({ path: join(process.env.SHOTS, "series-" + name + ".jpg"), quality: 90 });
+}
+
+async function openMap() {
+  await page.locator(".road-view .events").waitFor({ timeout: 30000 });
+  await page.locator(".loading").waitFor({ state: "detached" });
+  await page.getByTestId("world").focus();
+  await page.keyboard.press("m");
+  await panel.waitFor({ timeout: 5000 });
+  assert.equal(await page.locator(".atlas").getAttribute("aria-expanded"), "true");
+}
+
+async function start(course) {
+  await panel.locator('[data-event="' + course.id + '"]').click();
+  assert.equal(await panel.locator(".series-detail h2").textContent(), course.name);
+  if (course.type === "race") assert.equal(await panel.locator(".lineup b").count(), 3);
+  await shot(course.id);
+  await panel.locator(".play-event").click();
+  await page.locator('.timing[data-phase="ready"]').waitFor({ timeout: 6500 });
+  assert.equal(await timer.locator(".course-title").textContent(), course.name);
+  assert.equal(await panel.isVisible(), false);
+}
+
+async function drive() {
+  const { route, grid } = queen;
+  // hold the accelerator through the countdown. the car must wait, then launch without a second keydown.
+  await page.keyboard.down("w");
+  await page.locator(".lights-out").filter({ hasText: /^2$/ }).waitFor({ timeout: 2500 });
+  const [x, z, , , , , , idle] = await page
+    .getByTestId("city-pose")
+    .evaluate((el) => el.textContent.split(",").map(Number));
+  assert.ok(Math.hypot(x - grid.x, z - grid.z) < 0.3 && Math.abs(idle) < 0.15, "jumped the start");
+  assert.equal(await page.locator(".standings > div").count(), 4);
+  assert.equal(await page.locator(".player-row b").textContent(), "4");
+  await shot("grid");
+  await page.locator('.timing[data-phase="racing"]').waitFor({ timeout: 4500 });
+  const started = Date.now();
+  let along = 0,
+    steering = "",
+    peak = 0,
+    offset = 0,
+    lastProgress = started,
+    lastShot = 0;
+  for (;;) {
+    const { pose, phase, objective } = await page.evaluate(() => ({
+      pose: document.querySelector("[data-testid=city-pose]").textContent.split(",").map(Number),
+      phase: document.querySelector(".timing").dataset.phase,
+      objective: document.querySelector(".timing small").textContent,
+    }));
+    const [x, z, heading, , , , , speed, steer] = pose;
+    const match = route.closest([x, z], Math.max(0, along - 10), along + 60);
+    if (match.along > along + 0.01) lastProgress = Date.now();
+    along = match.along;
+    peak = Math.max(peak, speed * 3.6);
+    offset = Math.max(offset, match.d);
+    if (phase === "complete") break;
+    assert.ok(
+      Date.now() - lastProgress < 5000 && Date.now() - started < 75000 && offset < 12,
+      "lost the course at " + Math.round(along) + " m (" + objective + ")",
+    );
+    // aim up the road and compensate for steering already applied by the physics engine.
+    const [u, v] = route.at(along + Math.max(12, speed * 0.62));
+    const delta = Math.atan2(u - x, z - v) - heading - steer * (0.065 + Math.abs(steer) * 0.085);
+    const error = Math.atan2(Math.sin(delta), Math.cos(delta));
+    const key = error < -0.035 ? "a" : error > 0.035 ? "d" : "";
+    if (steering !== key) {
+      if (steering) await page.keyboard.up(steering);
+      if (key) await page.keyboard.down(key);
+      steering = key;
+    }
+    if (!key && along > [45, 340, 720][lastShot]) await shot("race-" + ++lastShot);
+    await page.waitForTimeout(32);
+  }
+  if (steering) await page.keyboard.up(steering);
+  await page.keyboard.up("w");
+  await page.keyboard.down("Space");
+  await result.waitFor({ timeout: 3500 });
+  await shot("result");
+  await page.keyboard.up("Space");
+  assert.ok(along >= route.length - 12);
+  const place = await result.locator("h2").textContent();
+  const stars = await result.locator(".medal .earned").count();
+  assert.match(place, /^(1st|2nd|3rd|4th) place$/);
+  assert.equal(stars, place === "1st place" ? 3 : place === "2nd place" ? 2 : 1);
+  console.log({ place, stars, peak, offset, along });
+  return stars;
+}
+
+try {
+  await page.goto(process.argv[2] || "http://127.0.0.1:8765/");
+  await openMap();
+  assert.equal(await panel.locator("[data-event]").count(), events.length);
+  await shot("map");
+  await start(queen);
+  const stars = await drive();
+  await page.reload();
+  await openMap();
+  assert.equal(await panel.locator('[data-event="queen"] .earned').count(), stars);
+  assert.equal(
+    await panel.locator(".career-line b").textContent(),
+    stars + " / " + events.length * 3 + " stars",
+  );
+  await shot("saved");
+  await panel.getByRole("button", { name: "Jobs", exact: true }).click();
+  assert.equal(await panel.locator('[data-event="queen"]').count(), 0);
+  await start(job);
+  await page.locator('.timing[data-phase="racing"]').waitFor({ timeout: 5000 });
+  assert.equal(await page.locator(".standings").isVisible(), false);
+  assert.match(await timer.locator("small").textContent(), /Cargo 100%/);
+  await shot("job");
+  await page.keyboard.press("r");
+  await page.locator(".event-picker .cruise").click();
+  await timer.waitFor({ state: "hidden", timeout: 3000 });
+  await page.locator(".daylight").click();
+  const snow = page.locator('.conditions [data-sky="snow"]');
+  await snow.click();
+  await page.locator('.road-view[data-weather="snow"]').waitFor({ timeout: 3000 });
+  assert.equal(await snow.getAttribute("aria-pressed"), "true");
+  assert.equal(await page.getByTestId("road-weather").inputValue(), "snow");
+  await shot("snow");
+  assert.deepEqual(errors, []);
+} catch (e) {
+  await shot("failed");
+  throw e;
+} finally {
+  await browser.close();
+}

@@ -1,4 +1,5 @@
 // local x is south, local z is west. every view of the map faces north.
+import { eventColor } from "./events.js";
 import { spatialGrid } from "./spatial.js";
 import { flightChart } from "./flight-deck.js";
 import { shortName as abbreviate, eaton } from "./routes.js";
@@ -89,7 +90,8 @@ export function navigation(button, district, region) {
   const address = button.querySelector(".street");
   let last;
   let transform;
-  const targets = [];
+  const targets = [],
+    pins = [];
   function draw(pose, nav) {
     const full = button.getAttribute("aria-expanded") === "true";
     const w = canvas.clientWidth,
@@ -98,6 +100,10 @@ export function navigation(button, district, region) {
     if (
       last &&
       last.route === nav.route &&
+      last.pins === nav.pins &&
+      last.selected === nav.selected &&
+      !nav.rivals &&
+      !last.rivals &&
       last.gate === nav.next &&
       w === last.w &&
       h === last.h &&
@@ -107,7 +113,21 @@ export function navigation(button, district, region) {
       Math.abs(pose.heading - last.heading) < 0.01
     )
       return;
-    last = { ...pose, w, h, full, route: nav.route, gate: nav.next };
+    last = {
+      ...pose,
+      w,
+      h,
+      full,
+      route: nav.route,
+      gate: nav.next,
+      pins: nav.pins,
+      selected: nav.selected,
+      rivals: nav.rivals,
+    };
+    if (full && nav.selected) {
+      const route = nav.selected.route;
+      nav = { ...nav, route, along: 0, goal: route.at(route.length), next: null };
+    }
     const label = street(pose);
     if (address.textContent !== label) address.textContent = label;
     const dpr = Math.min(2, devicePixelRatio);
@@ -146,7 +166,7 @@ export function navigation(button, district, region) {
       ctx.strokeStyle = "#0d3344";
       ctx.lineWidth = full ? 6 : 5;
       ctx.stroke();
-      ctx.strokeStyle = "#61f3da";
+      ctx.strokeStyle = full && nav.selected ? eventColor(nav.selected) : "#61f3da";
       ctx.lineWidth = full ? 3.5 : 3;
       ctx.stroke();
       for (const goal of [nav.goal, nav.next]) {
@@ -167,9 +187,9 @@ export function navigation(button, district, region) {
       ctx.strokeText(text, x, y);
       ctx.fillText(text, x, y);
     }
-    if (full && w > 490) {
+    const avoid = [];
+    if (full && w > 490 && h > 390) {
       ctx.font = "500 12px system-ui";
-      const avoid = [];
       for (const name of [
         "Bloor St W",
         "College St",
@@ -231,6 +251,77 @@ export function navigation(button, district, region) {
         labelAt(title, px, py, "#ffdc97");
       }
     }
+
+    pins.length = 0;
+    for (const course of (full ? nav.pins : nav.events) || []) {
+      const i = nav.events.indexOf(course);
+      const { x, z } = course.grid;
+      const u = X(z),
+        v = Y(x),
+        selected = nav.selected === course;
+      const color = eventColor(course);
+      if (!full) {
+        if (nav.rivals || u < 0 || u > w || v < 0 || v > h || Math.hypot(u - w / 2, v - h / 2) < 14) continue;
+        circle(u, v, 4, color);
+        continue;
+      }
+      const radius = w < 500 ? 10 : 13;
+      // find a clear label position without losing the geographic start point.
+      let px = u,
+        py = v;
+      search: for (let d = 0; d <= 84; d += 7) {
+        for (let a = 0; a < 16; a++) {
+          const angle = (a * Math.PI) / 8;
+          px = u + Math.cos(angle) * d;
+          py = v + Math.sin(angle) * d;
+          if (px < radius + 3 || py < radius + 3 || px > w - radius - 3 || py > h - radius - 3) continue;
+          if (Math.hypot(px - X(pose.z), py - Y(pose.x)) < radius + 13) continue;
+          if (pins.some((p) => Math.hypot(p.px - px, p.py - py) < radius * 2 + 6)) continue;
+          if (
+            targets.some(
+              (t) =>
+                (Math.abs(px - t.px) < t.half + radius + 1 && Math.abs(py - t.py + 4) < radius + 7) ||
+                Math.hypot(px - X(t.z), py - Y(t.x)) < radius + 5,
+            )
+          )
+            continue;
+          if (
+            d < 53 &&
+            avoid.some(([xx, yy]) => Math.abs(xx - px) < 50 && Math.abs(yy - py + 4) < radius + 6)
+          )
+            continue;
+          break search;
+        }
+      }
+      pins.push({ px, py, radius, event: course });
+      ctx.save();
+      if (nav.selected && !selected) ctx.globalAlpha = 0.47;
+      if (Math.hypot(px - u, py - v) > radius) {
+        ctx.beginPath();
+        ctx.moveTo(u, v);
+        ctx.lineTo(px, py);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        circle(u, v, 3, color);
+      }
+      if (selected) circle(px, py, radius + 3, "#fff");
+      circle(px, py, radius, color);
+      ctx.fillStyle = "#092035";
+      ctx.font = "bold " + (w < 500 ? 10 : 12) + "px system-ui";
+      ctx.fillText(String(i + 1).padStart(2, "0"), px, py + 4);
+      ctx.restore();
+    }
+    function circle(x, y, r, color) {
+      ctx.fillStyle = color;
+      ctx.strokeStyle = "#071320";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    for (const rival of nav.rivals || []) circle(X(rival.z), Y(rival.x), 4.5, rival.color);
     if (pose.walking) {
       const px = X(pose.carZ),
         py = Y(pose.carX);
@@ -273,6 +364,8 @@ export function navigation(button, district, region) {
     if (!transform) return null;
     const { left, top, scale } = transform;
     const rect = canvas.getBoundingClientRect();
+    for (const { px, py, radius, event } of pins)
+      if (Math.hypot(cx - rect.left - px, cy - rect.top - py) <= radius + 2) return { event };
     for (const { px, py, half, x, z, title } of targets) {
       const dx = cx - rect.left,
         dy = cy - rect.top;

@@ -407,9 +407,9 @@ export function createPeople(scene, renderer, simulate) {
   const meshes = Object.values(batches);
   const limit = renderer.domElement.clientWidth < 650 ? 64 : capacity;
   let people = [];
-  function update(pose, dt, flight, hour) {
+  function update(pose, dt, flight, hour, closedRoad) {
     seconds += dt;
-    people = simulate(pose, dt, flight, hour);
+    people = closedRoad ? [] : simulate(pose, dt, flight, hour);
     for (const mesh of meshes) mesh.count = 0;
     if (people.length > limit) people.sort((a, b) => a.distance2 - b.distance2);
     count = Math.min(people.length, limit);

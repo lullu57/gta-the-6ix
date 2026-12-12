@@ -156,6 +156,10 @@ export function createAudio(button, signal) {
     source.start(start);
     source.stop(start + duration + 0.02);
   }
+  function countdown(go) {
+    if (!enabled || !audio) return;
+    tone(go ? 1050 : 525, 0.057, audio.currentTime, go ? 0.55 : 0.18);
+  }
   function beep(finish) {
     if (!enabled || !audio) return;
     const notes = finish ? [440, 554, 659, 880] : [680, 910];
@@ -202,5 +206,5 @@ export function createAudio(button, signal) {
     hum.gain.setTargetAtTime(proximity * (0.002 + speed * 0.0014), now, 0.13);
     rolling.setTargetAtTime(proximity * speed * 0.009, now, 0.16);
   }
-  return { activate, update, toggle, crash, beep, bell, rail };
+  return { activate, update, toggle, crash, beep, countdown, bell, rail };
 }

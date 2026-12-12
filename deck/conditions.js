@@ -1,0 +1,168 @@
+import { setRoadWeather } from "./drive-controls.js";
+
+const url =
+  "https://api.open-meteo.com/v1/forecast?latitude=43.65&longitude=-79.39&current=temperature_2m,weather_code,snowfall&timeformat=unixtime";
+const settingsKey = "toronto-drive/v1/conditions";
+const presets = ["clear", "overcast", "rain", "snow", "live"];
+const title = (s) => s[0].toUpperCase() + s.slice(1);
+export function conditionsAt(current, now = Date.now()) {
+  if (
+    !current ||
+    !Number.isFinite(current.time) ||
+    Math.abs(current.time * 1000 - now) > 2700000 ||
+    !Number.isFinite(current.weather_code) ||
+    !Number.isFinite(current.temperature_2m)
+  )
+    return null;
+  const code = current.weather_code;
+  if (current.snowfall > 0 || [71, 73, 75, 77, 85, 86].includes(code)) return "snow";
+  if (code >= 51) return "rain";
+  return code >= 3 ? "overcast" : "clear";
+}
+
+export function cityConditions(view, { schedule, signal }) {
+  const panel = view.querySelector(".time-panel");
+  const menu = document.createElement("section");
+  menu.className = "conditions";
+  menu.innerHTML = `
+ <div><b>Weather</b><span class="reading"></span></div>
+ <div class="sky-presets">${presets.map((p) => '<button type="button" data-sky="' + p + '">' + title(p) + "</button>").join("")}</div>
+ <small class="forecast"></small>
+ <div class="air-toggle"><button type="button" aria-pressed="false">Live aircraft</button><span>Simulated</span></div>
+ <small class="credits">Data from <a target="_blank" rel="noopener" href="https://open-meteo.com/">Open-Meteo</a> and <a target="_blank" rel="noopener" href="https://www.adsb.lol/">adsb.lol</a> · <a target="_blank" rel="noopener" href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a></small>`;
+  panel.append(menu);
+  const el = (s) => menu.querySelector(s);
+  const airButton = el(".air-toggle button"),
+    reading = el(".reading"),
+    note = el(".forecast"),
+    buttons = menu.querySelectorAll("[data-sky]");
+  let option = "clear",
+    kind = "clear",
+    planes = false,
+    pending,
+    timer,
+    started = false,
+    lastSync = 0;
+  try {
+    const value = JSON.parse(localStorage.getItem(settingsKey));
+    if (presets.includes(value?.option)) option = value.option;
+    planes = value?.planes === true;
+  } catch {
+    /* defaults */
+  }
+  function save() {
+    try {
+      localStorage.setItem(settingsKey, JSON.stringify({ option, planes }));
+    } catch {
+      /* session only */
+    }
+  }
+  function apply(next, message, temperature) {
+    kind = next;
+    view.dataset.weather = kind;
+    reading.textContent =
+      temperature == null ? title(kind) : Math.round(temperature) + " °C · " + title(kind);
+    note.textContent = message;
+    note.hidden = !message;
+    const badge = view.querySelector(".daylight");
+    badge.title = "Time and weather · " + title(kind) + " (N)";
+    badge.setAttribute("aria-label", "Time and weather");
+    if (started) setRoadWeather(kind);
+    schedule();
+  }
+  async function sync() {
+    clearTimeout(timer);
+    if (signal.aborted || option !== "live" || document.hidden || pending) return;
+    const req = (pending = new AbortController());
+    const timeout = setTimeout(() => req.abort(), 8500);
+    lastSync = Date.now();
+    try {
+      const response = await fetch(url, {
+        signal: req.signal,
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+      });
+      if (!response.ok) throw Error();
+      const { current } = await response.json();
+      const next = conditionsAt(current);
+      if (!next) throw Error();
+      if (pending !== req) return;
+      const time = new Date(current.time * 1000).toLocaleTimeString("en-CA", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+        timeZone: "America/Toronto",
+      });
+      apply(next, "Toronto · " + time + " local · updates every 15 min", current.temperature_2m);
+    } catch {
+      if (pending === req) apply(kind, "Feed unavailable. Using " + kind + " until the next update.");
+    } finally {
+      clearTimeout(timeout);
+      if (pending === req) {
+        pending = null;
+        timer = setTimeout(sync, 900000);
+      }
+    }
+  }
+  function cancel() {
+    clearTimeout(timer);
+    pending?.abort();
+    pending = null;
+  }
+  function choose(name) {
+    cancel();
+    option = name;
+    for (const b of buttons) b.setAttribute("aria-pressed", String(b.dataset.sky === option));
+    if (option === "live") {
+      apply(kind, "Checking Toronto weather…");
+      if (started) sync();
+    } else
+      apply(
+        option,
+        { snow: "Packed snow · longer braking and less grip", rain: "Wet roads · less grip in corners" }[
+          option
+        ],
+      );
+  }
+  function notify(s) {
+    el(".air-toggle span").textContent = s;
+  }
+  function air() {
+    airButton.setAttribute("aria-pressed", String(planes));
+    notify(planes ? "Fly to connect" : "Simulated");
+    schedule();
+  }
+  for (const b of buttons)
+    b.onclick = () => {
+      choose(b.dataset.sky);
+      save();
+    };
+  airButton.onclick = () => {
+    planes = !planes;
+    air();
+    save();
+  };
+  signal.addEventListener("abort", cancel, { once: true });
+  document.addEventListener(
+    "visibilitychange",
+    () => {
+      if (started && !document.hidden && option === "live" && Date.now() - lastSync >= 900000) sync();
+    },
+    { signal },
+  );
+  choose(option);
+  air();
+  return {
+    start() {
+      started = true;
+      choose(option);
+    },
+    notify,
+    get kind() {
+      return kind;
+    },
+    get planes() {
+      return planes;
+    },
+  };
+}

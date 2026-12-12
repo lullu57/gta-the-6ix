@@ -1,3 +1,7 @@
+import { createRivals } from "./rivals.js";
+import { cityEvents, eventRun, career } from "./events.js";
+import { eventBoard, objective } from "./event-board.js";
+import { setGridHold } from "./drive-controls.js";
 import * as T from "./three.js";
 import { canvasMap } from "./surfaces.js";
 import { start, eaton, makeCourses, metres, distance } from "./routes.js";
@@ -153,6 +157,7 @@ export function createRaces(view, scene, car, district, controls) {
     <div class="event-picker" hidden>
       <div class="event-list" role="dialog" aria-label="Choose a race">
         <div class="event-header"><div><small>GTA: THE 6IX</small><h2>Driving events</h2></div><button type="button" aria-label="Close races">×</button></div>
+        <button class="open-series" type="button">City events <small>6 street races · 6 jobs</small> <b>›</b></button>
         <div class="courses">
           <button class="stunt" type="button">
             <svg viewBox="0 0 160 104" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round">
@@ -163,7 +168,7 @@ export function createRaces(view, scene, car, district, controls) {
           </button>
         </div>
         <div class="event-actions"><button type="button" class="cruise">Free drive</button><button type="button" class="directions"></button></div>
-        <p>Chase a ghost in the time trials, or chain drifts and impacts for points in Street scramble.</p>
+        <p>Select a city event to race other drivers, or chase your best ghost in a solo time trial.</p>
       </div>
     </div>`;
   view.append(ui);
@@ -188,7 +193,38 @@ export function createRaces(view, scene, car, district, controls) {
     idle = 0,
     userPose,
     oldPassed = 0;
-  const state = { route, along: 0, next: null, goal: eaton };
+
+  const events = cityEvents(directions),
+    profile = career(events);
+  const state = { route, along: 0, next: null, goal: eaton, events, profile };
+  const board = eventBoard(ui, scene, state, profile, { ...controls, launch, navigate });
+  const rivals = createRivals(scene, car, district, controls.positions);
+  let gridTime = 0;
+  function dismiss() {
+    if (race?.course.type && race.phase !== "racing") setGridHold(false);
+    board.reset();
+    rivals.clear();
+    state.rivals = null;
+  }
+  function launch(course) {
+    if (profile.locked(course)) return;
+    dismiss();
+    controls.map(false);
+    toggle(false);
+    race = eventRun(course);
+    challenge = target = lastPoint = lastReroute = pending = null;
+    route = course.route;
+    along = off = oldPassed = lastTick = 0;
+    gridTime = performance.now();
+    if (course.type === "race") rivals.start(course);
+    controls.grid(course.grid);
+    controls.schedule();
+  }
+  el(".open-series").onclick = () => {
+    toggle(false);
+    controls.map(true);
+  };
+
   function toggle(open = panel.hidden) {
     panel.hidden = !open;
     button.setAttribute("aria-expanded", String(open));
@@ -204,6 +240,7 @@ export function createRaces(view, scene, car, district, controls) {
     controls.schedule();
   }
   function reset() {
+    dismiss();
     challenge = pending?.id === "stunt" ? stunt(controls.positions) : null;
     race = pending && !challenge ? sprint(pending, records.get(pending.id), controls.pace[pending.id]) : null;
     target = race || challenge ? null : eaton;
@@ -224,6 +261,7 @@ export function createRaces(view, scene, car, district, controls) {
     controls.reset();
   }
   function navigate(point, name) {
+    dismiss();
     race = null;
     challenge = null;
     target = point;
@@ -288,12 +326,28 @@ export function createRaces(view, scene, car, district, controls) {
     const p = [pose.x, pose.z];
     if (pose.walking && challenge?.phase !== "complete") challenge = null;
     if (challenge) updateChallenge(pose, now, broken, parked);
-    if (race && pose.walking && race.phase !== "complete") {
+    if (race && pose.walking && race.phase !== "complete" && race.phase !== "grid") {
+      dismiss();
       race = null;
       target = null;
       route = null;
     }
-    if (race && !pose.walking && pose.ticks !== lastTick) {
+    const city = race?.course.type;
+    if (city) {
+      const before = race.phase;
+      if (before === "grid" && now - gridTime > 5000) {
+        navigate(null, "");
+        controls.gridError();
+        return false;
+      }
+      race.update(pose, now);
+      if (before === "ready" && race.phase === "racing") setGridHold(false);
+      if (before !== "complete" && race.phase === "complete") setGridHold(true);
+      if (oldPassed !== race.passed || (before !== "complete" && race.phase === "complete")) {
+        oldPassed = race.passed;
+        controls.beep(race.phase === "complete" && !race.reason);
+      }
+    } else if (race && !pose.walking && pose.ticks !== lastTick) {
       race.update(pose);
       lastTick = pose.ticks;
       idle = now;
@@ -304,6 +358,7 @@ export function createRaces(view, scene, car, district, controls) {
       }
     }
     const active = race && race.phase !== "complete";
+    board.approach(pose, now, !!(race || challenge) || !panel.hidden);
     const changed = !lastPoint || distance(lastPoint, p) > 0.2;
     if (changed && route) {
       const prev = active && race.passed > 0 ? route.gates[race.passed - 1] : 0;
@@ -327,7 +382,26 @@ export function createRaces(view, scene, car, district, controls) {
     timer.hidden = (!race && !challenge) || pose.walking;
     button.classList.toggle("running", Boolean(active || challenge?.phase === "racing"));
     let elapsed = 0;
-    if (race) {
+    if (city) {
+      const { course, phase } = race;
+      const field = rivals.update(
+        pose,
+        race.elapsed,
+        along,
+        phase === "grid" ? "ready" : phase,
+        controls.weather(),
+      );
+      state.rivals = phase === "complete" ? null : field?.rivals;
+      board.show(race, field);
+      timer.hidden = phase === "complete";
+      timer.dataset.phase = phase;
+      text(el(".course-title"), course.name);
+      text(
+        el(".timing strong"),
+        clock(course.limit ? (phase === "ready" ? course.limit * 60 : race.remaining) : race.elapsed),
+      );
+      text(el(".timing small"), objective(race, field, along));
+    } else if (race) {
       timer.dataset.phase = race.phase;
       const passed = race.passed;
       text(el(".course-title"), race.course.name);
@@ -367,7 +441,17 @@ export function createRaces(view, scene, car, district, controls) {
       el(".arrow svg").style.transform = "rotate(" + (missed || back ? heading : turn) + "rad)";
       text(
         el(".guide strong"),
-        arrive ? "Arrived" : missed ? "Return to gate" : back ? "Turn around" : near ? next.name : name,
+        race?.stop
+          ? "Stop for pickup"
+          : arrive
+            ? "Arrived"
+            : missed
+              ? "Return to gate"
+              : back
+                ? "Turn around"
+                : near
+                  ? next.name
+                  : name,
       );
       text(
         el(".guide small"),
@@ -387,14 +471,19 @@ export function createRaces(view, scene, car, district, controls) {
       next: gate,
       goal: route?.points.at(-1),
     });
-    return race?.phase === "racing" || challenge?.phase === "racing";
+    return active || challenge?.phase === "racing";
   }
   return {
     reset,
     update,
     toggle,
     navigate,
+    board,
+    get closedRoad() {
+      return !!race?.course.type;
+    },
     suspend() {
+      board.hideMarker();
       if (race || challenge) navigate(null, "");
       else if (!panel.hidden) toggle(false);
       objects(null);

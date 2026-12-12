@@ -1,0 +1,570 @@
+.road-view.event-map {
+  --board-w: min(1180px, 94vw);
+  --board-h: min(86vh, 810px);
+  --side: 334px;
+}
+.road-view.event-map .atlas[aria-expanded="true"] {
+  left: calc(50% - var(--side) / 2);
+  top: 50%;
+  width: calc(var(--board-w) - var(--side));
+  height: var(--board-h);
+  border-radius: 20px 0 0 20px;
+  box-shadow: 0 0 0 200vmax #040d1eb8;
+  outline-color: #ffffff26;
+}
+.road-view.event-map .map-footer {
+  background: #0d1b2a;
+}
+.city-series {
+  font-variant-numeric: tabular-nums;
+  cursor: default;
+}
+.city-series * {
+  box-sizing: border-box;
+}
+.city-series :is(h2, p) {
+  margin: 0;
+}
+.road-view .city-series [hidden],
+.road-view.event-map .city-series :is(.at-grid, .standings, .lights-out, .event-result),
+.road-view:has(.event-picker:not([hidden])) .city-series {
+  display: none !important;
+}
+.city-series :is(.series-panel, .event-result) {
+  background: #0e1c2c;
+  border: 1px solid #ffffff23;
+  box-shadow: 0 20px 62px #040d1e57;
+  position: absolute;
+  z-index: 7;
+  top: 50%;
+}
+.series-panel {
+  width: var(--side);
+  height: var(--board-h);
+  left: calc(50% + var(--board-w) / 2 - var(--side));
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  border-radius: 0 20px 20px 0;
+  padding: 22px 18px 14px;
+}
+.series-panel header,
+.career-line,
+.series-list nav,
+.detail-actions,
+.lineup div,
+.event-result > div,
+.event-tag,
+.prior,
+.standings div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.series-panel header,
+.career-line {
+  justify-content: space-between;
+}
+.series-panel header small,
+.event-result > small {
+  color: #72f6d2;
+  letter-spacing: 2px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.city-series h2 {
+  font-size: 26px;
+  line-height: 1.24;
+  letter-spacing: -0.7px;
+  font-weight: 680;
+}
+.road-view .series-panel .series-close {
+  font-size: 24px !important;
+  width: 36px;
+  height: 36px;
+  padding: 0 !important;
+}
+.career-line {
+  margin-top: 18px;
+  font-size: 12px;
+  color: #b9ccdc;
+}
+.career-line b,
+.lock {
+  color: #ffd178;
+}
+.career-track {
+  flex: none;
+  margin-top: 6px;
+  height: 4px;
+  background: #ffffff1c;
+  border-radius: 4px;
+}
+.career-track i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: #ffd178;
+}
+.series-list {
+  min-height: 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.series-list nav {
+  margin: 20px 0 10px;
+  gap: 4px;
+  background: #08131f;
+  padding: 4px;
+  border-radius: 12px;
+}
+[data-testid="world"] .series-list nav button {
+  flex: 1;
+  height: 32px;
+  border-radius: 9px;
+  background: transparent !important;
+  box-shadow: none;
+  color: #bed0df;
+  font-size: 13px !important;
+}
+[data-testid="world"] .series-list nav button[aria-pressed="true"] {
+  background: #284157 !important;
+  color: white;
+  font-weight: 660;
+}
+.event-rows,
+.detail-copy {
+  overflow: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #68819a80 transparent;
+}
+[data-testid="world"] .city-series .event-rows button {
+  width: 100%;
+  height: 63px;
+  background: transparent !important;
+  box-shadow: none;
+  border-radius: 10px;
+  padding: 0 8px 0 4px !important;
+  justify-content: start;
+  gap: 12px;
+  text-align: left;
+  color: var(--ink);
+  touch-action: pan-y;
+}
+[data-testid="world"] .city-series .event-rows button:is(:hover, :focus-visible) {
+  background: #223548 !important;
+}
+.event-rows button:focus-visible {
+  outline-offset: -2px;
+}
+.pin-num {
+  width: 35px;
+  height: 35px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 700;
+}
+.entry-name {
+  flex: 1;
+}
+.entry-name strong {
+  display: block;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #f3f9ff;
+  font-weight: 620;
+}
+.city-series .entry-name small,
+.lineup span,
+.facts,
+.prior {
+  color: #b8cada;
+  font-size: 12px;
+}
+.series-detail {
+  padding: 16px 0 4px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+[data-testid="world"] .series-panel .all-events {
+  padding: 0 !important;
+  color: #ccdae7;
+  background: none !important;
+  box-shadow: none;
+  height: 32px;
+}
+.event-tag {
+  margin: 22px 0 7px;
+  color: var(--ink);
+  font-weight: 630;
+  font-size: 13px;
+}
+.facts {
+  margin-top: 6px;
+}
+.city-series p {
+  line-height: 1.6;
+  color: #cfdeeb;
+  margin: 16px 0;
+}
+.lineup {
+  padding: 8px 0;
+  border-block: 1px solid #ffffff1c;
+}
+.lineup div {
+  padding: 6px 0;
+}
+.lineup span {
+  margin-left: auto;
+}
+.lineup i,
+.standings i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.prior {
+  margin-top: 14px;
+}
+.detail-actions {
+  margin-top: 20px;
+}
+.detail-actions button {
+  flex: 1;
+  white-space: nowrap;
+}
+[data-testid="world"] .city-series :is(.detail-actions .play-event, .event-result .next-event),
+[data-testid="world"] .road-view .open-series {
+  background: var(--ink, #72f6d2) !important;
+  color: #082c2b;
+  font-weight: 700;
+}
+[data-testid="world"] .road-view :is(.play-event, .next-event, .open-series):hover {
+  filter: brightness(1.12);
+}
+.detail-actions .play-event:disabled {
+  opacity: 0.66;
+  cursor: default;
+}
+.medal {
+  display: inline-flex;
+  gap: 2px;
+  vertical-align: middle;
+}
+.medal i {
+  color: #3d5264;
+  display: flex;
+}
+.medal .earned {
+  color: #ffd37c;
+}
+.medal svg {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+.road-view .city-series .at-grid,
+.standings {
+  position: absolute;
+  top: 79px;
+  left: 20px;
+  text-align: left;
+  border-radius: 14px;
+  background: var(--glass);
+  box-shadow: var(--rim);
+}
+.road-view .city-series .at-grid {
+  height: 54px;
+  gap: 12px;
+}
+.at-grid svg,
+.at-grid small {
+  color: var(--ink);
+}
+.at-grid small {
+  display: block;
+  font-size: 11px;
+}
+.at-grid b {
+  font-size: 11px;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: #ffffff20;
+}
+.standings {
+  padding: 7px;
+  min-width: 128px;
+  pointer-events: none;
+}
+.standings div {
+  padding: 4px 9px;
+  font-weight: 570;
+  font-size: 13px;
+  border-radius: 8px;
+}
+.standings .player-row {
+  background: #63f9d42d;
+  color: #92ffe0;
+}
+.lights-out {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: clamp(66px, 10vh, 110px);
+  font-weight: 850;
+  letter-spacing: -0.06em;
+  text-shadow: 0 5px 14px #05192490;
+  pointer-events: none;
+}
+.lights-out[data-start="true"] {
+  color: #72f6d2;
+}
+.event-result {
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 30px 22px 22px;
+  border-radius: 22px;
+  text-align: center;
+  width: min(94%, 390px);
+}
+.event-result .medal {
+  margin-top: 14px;
+  gap: 9px;
+}
+.event-result .medal svg {
+  width: 32px;
+  height: 32px;
+}
+.event-result h2 {
+  font-size: 34px;
+  margin: 6px 0;
+}
+.event-result > div {
+  justify-content: center;
+}
+.road-view .open-series {
+  width: 100%;
+  margin-top: 18px;
+  justify-content: space-between;
+  border-radius: 13px;
+}
+.road-view .open-series small {
+  font-weight: 520;
+  color: #1d5046;
+}
+.road-view .open-series b {
+  font-size: 24px;
+}
+@media (max-width: 1020px), (max-height: 630px) {
+  .road-view.event-map {
+    --board-w: 96vw;
+    --board-h: 93vh;
+    --side: 290px;
+  }
+  .series-panel {
+    padding: 12px;
+  }
+  .career-line {
+    margin-top: 8px;
+  }
+  .series-list nav {
+    margin: 10px 0 6px;
+  }
+  .event-map .pin-help {
+    display: none;
+  }
+  .series-detail {
+    padding: 5px 0;
+  }
+  .city-series .event-tag,
+  .city-series .detail-actions {
+    margin-top: 10px;
+  }
+  .city-series h2 {
+    font-size: 22px;
+  }
+  [data-testid="world"] .city-series .event-rows button {
+    height: 54px;
+    gap: 8px;
+  }
+}
+@media (max-width: 720px) and (orientation: portrait) {
+  .road-view.event-map {
+    --board-w: 94vw;
+    --side: 94vw;
+    --board-h: 94vh;
+  }
+  .road-view.event-map .atlas[aria-expanded="true"] {
+    left: 50%;
+    top: 3vh;
+    transform: translateX(-50%);
+    height: 42vh;
+    width: var(--board-w);
+    border-radius: 16px 16px 0 0;
+  }
+  .road-view.event-map .atlas canvas {
+    height: 100%;
+  }
+  .road-view.event-map .map-footer {
+    display: none;
+  }
+  .city-series .series-panel {
+    top: 45vh;
+    transform: none;
+    height: 52vh;
+    border-radius: 0 0 16px 16px;
+  }
+  .series-panel header small {
+    display: none;
+  }
+}
+@media (max-width: 720px), (max-height: 520px) {
+  .road-view .city-series .at-grid {
+    left: 10px;
+    top: 60px;
+    height: 44px;
+    padding: 0 12px !important;
+    gap: 9px;
+  }
+  .standings {
+    left: 10px;
+    top: 120px;
+    min-width: 90px;
+    padding: 3px;
+  }
+  .standings div {
+    padding: 2px 6px;
+    font-size: 11px;
+  }
+  .city-series .event-result {
+    padding: 20px 12px;
+  }
+  .event-result button {
+    padding: 0 12px !important;
+  }
+  .road-view .open-series {
+    margin-top: 8px;
+    height: 34px;
+  }
+  .road-view .courses {
+    margin: 8px 0;
+    gap: 4px;
+  }
+}
+@media (max-height: 660px) {
+  .road-view .event-list .courses button {
+    height: clamp(38px, calc((100vh - 204px) / 4), 70px);
+  }
+  .road-view .event-list .courses :is(canvas, svg) {
+    max-height: 38px;
+  }
+  .road-view .event-list p {
+    display: none;
+  }
+}
+@media (max-height: 520px) {
+  .series-panel header small,
+  .career-track {
+    display: none;
+  }
+  .standings {
+    top: 65px;
+  }
+  .road-view .event-list .courses button {
+    height: clamp(36px, calc((100vh - 195px) / 4), 67px);
+  }
+}
+@media (max-width: 365px) {
+  .road-view .open-series {
+    padding: 0 10px !important;
+  }
+  .entry-name strong {
+    font-size: 13px;
+  }
+  .city-series .detail-actions button,
+  .city-series .event-result button {
+    padding: 0 10px !important;
+    font-size: 13px !important;
+  }
+}
+.road-view .city-series .series-panel,
+.road-view .city-series .event-result {
+  touch-action: pan-y;
+}
+.road-view:has(.event-result:not([hidden])) :is(.road-help, .transit),
+[data-testid="world"]:has(.event-result:not([hidden])) :is([data-testid="interact"], [data-testid="plane"]) {
+  visibility: hidden;
+}
+@media (max-height: 630px), (max-width: 720px) {
+  .series-detail .detail-actions {
+    margin-top: 4px;
+    padding-top: 6px;
+  }
+  .series-detail p {
+    margin: 10px 0;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .lineup div {
+    padding: 3px 0;
+    font-size: 13px;
+  }
+  .series-detail .detail-actions button {
+    height: 36px;
+  }
+}
+@media (max-width: 1030px), (pointer: coarse), (max-height: 520px) {
+  .road-view .city-series .at-grid {
+    top: 74px;
+    left: 152px;
+  }
+}
+@media (max-width: 800px), (pointer: coarse), (max-height: 520px) {
+  .road-view .city-series .at-grid {
+    top: 59px;
+    left: 200px;
+    height: 38px;
+  }
+}
+@media (max-width: 560px) {
+  .road-view .city-series .at-grid {
+    top: 105px;
+    left: 10px;
+  }
+  .at-grid b {
+    display: none;
+  }
+  .road-view:has(.time-panel:not([hidden])) .at-grid {
+    visibility: hidden;
+  }
+}
+@media (max-width: 376px) {
+  .road-view:has(.timing:not([hidden])) .timing {
+    top: 104px;
+  }
+  .road-view .standings {
+    top: 158px;
+  }
+  .road-view .lights-out {
+    top: 38%;
+  }
+}
+@media (max-height: 520px) and (pointer: coarse) {
+  .road-view .city-series .at-grid {
+    top: 60px;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .road-view .standings {
+    top: 60px;
+    left: 166px;
+  }
+}

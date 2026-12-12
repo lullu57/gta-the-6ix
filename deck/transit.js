@@ -202,12 +202,12 @@ export function cityTransit(view, scene, renderer, cars, district, [routes, metr
     redraw();
     return true;
   }
-  function update(pose, dt, flight, hour, camera, walkers) {
+  function update(pose, dt, flight, hour, camera, walkers, closedRoad) {
     lastPose = pose;
     if (flight && mode) close();
-    const eye = rail.update(pose, dt, flight, hour, traffic, walkers.people);
-    const moving = walkers.update(eye, dt, flight, hour);
-    const driving = traffic.update(eye, dt, flight, hour, walkers.people, rail.obstacles);
+    const eye = rail.update(pose, dt, flight, hour, traffic, walkers.people, closedRoad);
+    const moving = walkers.update(eye, dt, flight, hour, closedRoad);
+    const driving = traffic.update(eye, dt, flight, hour, walkers.people, rail.obstacles, closedRoad);
     if (rail.focus) {
       rail.cameraView(camera);
       redraw();

@@ -1,0 +1,276 @@
+import { expect, test } from "bun:test";
+import { career, cityEvents, eventRun } from "../deck/events.js";
+import { objective } from "../deck/event-board.js";
+import { conditionsAt } from "../deck/conditions.js";
+import { distance, streetGraph } from "../deck/routes.js";
+import district from "../deck/district.json";
+
+const events = cityEvents(streetGraph(district.roads));
+const { queen, west, port, garden, crown, lastboat, gallery, express, dundas, slide, pickup } =
+  Object.fromEntries(events.map((c) => [c.id, c]));
+
+// the grid is acknowledged at 0 ms. samples after green use simulation ticks.
+function sample(run, ticks, metres, input = {}) {
+  const [x, z] = run.course.route.at(metres);
+  run.update({ x, z, ticks, speed: 0, slip: 0, impact: 0, ...input }, 3000 + (ticks * 1000) / 60);
+}
+
+function launch(course) {
+  const run = eventRun(course);
+  run.update({ ...course.grid, speed: 0 }, 0);
+  sample(run, 0, 0);
+  expect(run.phase).toBe("racing");
+  return run;
+}
+
+// visit each remaining gate on the real route, arriving at the last one on the requested tick.
+function finish(run, seconds = 60, place = 1) {
+  const gates = run.course.route.gates.slice(run.passed);
+  const start = run.elapsed;
+  gates.forEach((m, i) => {
+    sample(run, start + Math.round(((seconds * 60 - start) * (i + 1)) / gates.length), m);
+  });
+  expect(run.phase).toBe("complete");
+  expect(run.passed).toBe(run.course.route.gates.length);
+  expect(run.elapsed).toBe(seconds * 60);
+  run.result(place);
+  return run;
+}
+
+test("every event has a distinct road grid facing forward and ordered checkpoints up to the finish", () => {
+  expect(events.filter((c) => c.type === "race")).toHaveLength(6);
+  expect(events.filter((c) => c.type !== "race")).toHaveLength(6);
+  expect(new Set(events.map((c) => c.id)).size).toBe(events.length);
+  expect(new Set(events.map(({ grid }) => [grid.x, grid.z].join())).size).toBe(events.length);
+  for (const { grid, route } of events) {
+    expect([grid.x, grid.z]).toEqual(route.at(0));
+    const [x, z] = route.at(4);
+    expect(grid.heading).toBeCloseTo(Math.atan2(x - grid.x, grid.z - z), 5);
+    let previous = 0;
+    for (const gate of route.gates) {
+      expect(gate).toBeGreaterThan(previous);
+      expect(distance(route.at(gate), route.at(previous))).toBeGreaterThan(22);
+      previous = gate;
+    }
+    expect(previous).toBe(route.length);
+  }
+  expect(() => cityEvents(() => null)).toThrow(/disconnected event/i);
+});
+
+test("the countdown waits for a stopped car at the correct grid and gates cannot be skipped", () => {
+  const run = eventRun(queen);
+  const start = { ...queen.grid, speed: 0 };
+  run.update({ ...start, x: start.x + 1 }, 0);
+  run.update({ ...start, speed: -2 }, 0);
+  expect(run.phase).toBe("grid");
+  for (const count of [3, 2, 1]) {
+    run.update(start, (3 - count) * 1000);
+    expect(run.phase).toBe("ready");
+    expect(run.count).toBe(count);
+  }
+  run.update(start, 3000);
+  expect(run.phase).toBe("racing");
+  expect(run.elapsed).toBe(0);
+  sample(run, 120, queen.route.length);
+  expect(run.passed).toBe(0);
+  finish(run);
+  const elapsed = run.elapsed;
+  sample(run, 9000, 0);
+  expect(run.elapsed).toBe(elapsed);
+});
+
+test("the Garden Circuit crosses its own start without finishing until lap two", () => {
+  const run = launch(garden);
+  const { route } = garden;
+  const lap = route.length / 2;
+  expect(distance(route.at(lap), route.at(0))).toBeLessThan(0.01);
+  expect(route.at(route.length)).toEqual(route.at(0));
+  expect(objective(run, {}, 0)).toContain("Lap 1 / 2");
+  for (const m of route.gates.filter((m) => m < lap)) sample(run, Math.round(m * 3), m);
+  sample(run, Math.round(lap * 3), lap);
+  expect(run.phase).toBe("racing");
+  expect(objective(run, {}, lap + 1)).toContain("Lap 2 / 2");
+  expect(finish(run, 140).stars).toBe(3);
+});
+
+test("race stars follow finishing position, including a single completion star at the back", () => {
+  for (const race of events.filter((c) => c.type === "race")) {
+    const stars = [1, 2, 3, 4].map((place) => finish(launch(race), 180, place).stars);
+    expect(stars).toEqual([3, 2, 1, 1]);
+  }
+});
+
+test("timed jobs expire even while stopped, and the ferry rewards faster deliveries", () => {
+  for (const course of [lastboat, pickup, gallery, express]) {
+    const run = launch(course);
+    const idle = { ...course.grid, ticks: 0, speed: 0, impact: 0 };
+    run.update(idle, 3000 + (course.limit - 1) * 1000);
+    expect(run.remaining).toBe(60);
+    run.update(idle, 3000 + course.limit * 1000);
+    run.result();
+    expect(run.phase).toBe("complete");
+    expect(run.reason).toBe("Time ran out");
+    expect(run.stars).toBe(0);
+  }
+  expect([60, 70, 90].map((s) => finish(launch(lastboat), s).stars)).toEqual([3, 2, 1]);
+});
+
+test("both shuttle stops require braking inside the pickup gate", () => {
+  expect(pickup.stops).toHaveLength(2);
+  const run = launch(pickup);
+  let ticks = 0;
+  for (const stop of pickup.stops) {
+    const index = pickup.route.gates.indexOf(stop);
+    expect(index).toBeGreaterThan(run.passed);
+    for (const gate of pickup.route.gates.slice(run.passed, index)) sample(run, (ticks += 200), gate);
+    sample(run, (ticks += 200), stop, { speed: 5 });
+    expect(run.stop).toBeTrue();
+    expect(run.passed).toBe(index);
+    sample(run, (ticks += 60), stop);
+    expect(run.stop).toBeFalse();
+    expect(run.passed).toBe(index + 1);
+  }
+  expect(finish(run, 120).stars).toBe(3);
+});
+
+test("fragile deliveries count each collision once, downgrade damaged cargo and fail when broken", () => {
+  for (const course of [gallery, express]) {
+    expect(finish(launch(course)).stars).toBe(3);
+    const run = launch(course);
+    sample(run, 60, 10, { impact: 0.4 });
+    const cargo = run.cargo;
+    sample(run, 61, 10, { impact: 0.4 });
+    sample(run, 62, 10, { impact: 0.3 });
+    expect(run.cargo).toBe(cargo);
+    expect(finish(run).stars).toBe(2);
+    const dented = launch(course);
+    sample(dented, 60, 10, { impact: 1 });
+    expect(finish(dented).stars).toBe(1);
+    const broken = launch(course);
+    sample(broken, 60, 10, { impact: 1 });
+    sample(broken, 120, 20);
+    sample(broken, 180, 30, { impact: 1 });
+    broken.result();
+    expect(broken.phase).toBe("complete");
+    expect(broken.reason).toBe("Cargo damaged");
+    expect(broken.stars).toBe(0);
+  }
+});
+
+test("the speed run scores peak km/h and keeps that peak when crossing the line slowly", () => {
+  const scores = [134, 135, 154, 155, 174, 175].map((kmh) => {
+    const run = launch(dundas);
+    sample(run, 90, 20, { speed: kmh / 3.6 });
+    finish(run);
+    expect(run.speed).toBe(kmh);
+    if (kmh < dundas.target) expect(run.reason).toBe("Speed target missed");
+    return run.stars;
+  });
+  expect(scores).toEqual([0, 1, 1, 2, 2, 3]);
+});
+
+test("drift rewards every full 2, 4 and 6 seconds at 60 Hz, never rounding a tick up", () => {
+  const scores = [119, 120, 239, 240, 359, 360].map((ticks) => {
+    const run = launch(slide);
+    for (let t = 1; t <= ticks; t++) sample(run, t, t / 6, { speed: 10, slip: 0.6 });
+    if (ticks === 119) expect(objective(run)).toContain("1.9 / 2 s");
+    if (ticks === 120) expect(objective(run)).toContain("2.0 / 2 s");
+    finish(run);
+    if (ticks < 120) expect(run.reason).toBe("Drift target missed");
+    return run.stars;
+  });
+  expect(scores).toEqual([0, 1, 1, 2, 2, 3]);
+});
+
+test("stationary wheels, scrapes, skipped frames and driving away from the route earn no drift time", () => {
+  const run = launch(slide);
+  const drift = { speed: 12, slip: 0.5 };
+  sample(run, 3, 0, drift);
+  sample(run, 6, 1, { ...drift, impact: 0.2 });
+  sample(run, 36, 6, drift);
+  sample(run, 37, 7, { ...drift, x: 0, z: 0 });
+  sample(run, 42, 8, { ...drift, x: 0, z: 1 });
+  expect(run.slide).toBe(0);
+});
+
+test("career stars unlock the city final, retain the best rated run and persist across sessions", () => {
+  const data = new Map();
+  const storage = { getItem: (key) => data.get(key), setItem: (key, value) => data.set(key, value) };
+  const profile = career(events, storage);
+  expect(profile.save(finish(launch(dundas)))).toBe(0);
+  expect(profile.results.size).toBe(0);
+  expect(profile.save(finish(launch(queen), 55, 2))).toBe(2);
+  expect(profile.save(finish(launch(queen), 65, 1))).toBe(1);
+  expect(profile.save(finish(launch(queen), 40, 2))).toBe(0);
+  expect(profile.save(finish(launch(queen), 50, 1))).toBe(0);
+  profile.save(finish(launch(west), 100, 1));
+  profile.save(finish(launch(port), 130, 3));
+  expect(profile.stars()).toBe(7);
+  expect(profile.locked(crown)).toBeTrue();
+  expect(profile.save(finish(launch(port), 120, 2))).toBe(1);
+  const restored = career(events, storage);
+  expect(restored.stars()).toBe(8);
+  expect(restored.locked(crown)).toBeFalse();
+  expect(restored.results.get("queen")).toEqual({ stars: 3, ticks: 3000 });
+});
+
+test("all twelve events can be completed for 36 stars without farming retries", () => {
+  const profile = career(events, { getItem: () => null, setItem() {} });
+  for (const course of events) {
+    expect(profile.locked(course)).toBeFalse();
+    const run = launch(course);
+    if (course.type === "speed") sample(run, 60, 40, { speed: 49 });
+    if (course.type === "drift") {
+      for (let t = 6; t <= 360; t += 6) sample(run, t, t / 6, { speed: 10, slip: 0.6 });
+    }
+    finish(run, Math.ceil(course.route.length / 24));
+    expect(profile.save(run)).toBe(3);
+    expect(profile.save(run)).toBe(0);
+  }
+  expect(profile.stars()).toBe(36);
+});
+
+test("invalid saves and unavailable storage cannot grant stars or block session progress", () => {
+  const records = {
+    missing: { stars: 3, ticks: 60 },
+    west: { stars: 4, ticks: 60 },
+    crown: { stars: 3, ticks: -1 },
+    port: { stars: 3, ticks: 40.5 },
+    queen: { stars: 1, ticks: 1000 },
+  };
+  expect(career(events, { getItem: () => JSON.stringify(records) }).stars()).toBe(1);
+  const unavailable = () => {
+    throw new Error("storage disabled");
+  };
+  for (const getItem of [() => "bad JSON", unavailable]) {
+    const profile = career(events, { getItem, setItem: unavailable });
+    expect(profile.stars()).toBe(0);
+    expect(profile.save(finish(launch(queen)))).toBe(3);
+    expect(profile.stars()).toBe(3);
+  }
+});
+
+test("live weather maps current observations and rejects stale, future and incomplete readings", () => {
+  const reading = { time: 1800000000, temperature_2m: -2, snowfall: 0, weather_code: 3 };
+  const parse = (patch) => conditionsAt({ ...reading, ...patch }, reading.time * 1000);
+  const codes = {
+    clear: [0, 1, 2],
+    overcast: [3, 45, 48],
+    rain: [51, 65, 82, 95],
+    snow: [71, 73, 75, 77, 85, 86],
+  };
+  for (const [kind, values] of Object.entries(codes)) {
+    for (const weather_code of values) expect(parse({ weather_code })).toBe(kind);
+  }
+  expect(parse({ time: reading.time - 2700 })).toBe("overcast");
+  expect(parse({ snowfall: 0.2 })).toBe("snow");
+  for (const patch of [
+    { time: reading.time - 2701 },
+    { time: reading.time + 2701 },
+    { time: null },
+    { temperature_2m: NaN },
+    { weather_code: "71" },
+  ])
+    expect(parse(patch)).toBeNull();
+  expect(conditionsAt(null)).toBeNull();
+});

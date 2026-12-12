@@ -38,7 +38,10 @@ function movement(group, runway, jet, arrival, delay) {
   group.add(plane);
   const speed = jet ? 76 : 62;
   return (p, seconds, live) => {
-    if(live){ plane.visible=false; return; }
+    if (live) {
+      plane.visible = false;
+      return;
+    }
     const t = (seconds + delay) % 110;
     const along = arrival ? (t - 71) * speed : (jet ? 1200 : 550) + t * speed;
     const y = arrival ? Math.max(0, (230 - along) * 0.052) : t * speed * 0.142;

@@ -1,4 +1,8 @@
 // exact owns the simulation. this camera reads the published local pose in metres.
+import { createLiveAir } from "./live-air.js";
+import { createWeather } from "./weather.js";
+import { cityConditions } from "./conditions.js";
+import { startGrid } from "./drive-controls.js";
 import * as T from "./three.js";
 import { applyMaterials, textures } from "./surfaces.js";
 import { loadCars, parkCars } from "./parking.js";
@@ -42,7 +46,7 @@ function mount(world) {
     </div>
     <button class="atlas" type="button" aria-label="District map" aria-expanded="false" title="Open map (M)">
       <canvas aria-hidden="true"></canvas>
-      <span class="map-footer"><span class="street"></span><span class="pin-help">Tap a road to set a route</span><span class="map-control">M</span></span>
+      <span class="map-footer"><span class="street"></span><span class="pin-help">Pick an event or tap a road</span><span class="map-control">M</span></span>
     </button>
     <div class="road-help"><span><b>W S</b> <span class="forward">Drive</span></span><span><b>A D</b> <span class="turn">Steer</span></span><span class="drift"><b>Space</b> Handbrake</span><span class="drift"><b>Q</b> Look back</span><span>Drag to look</span></div>
     <div class="tach" aria-hidden="true"><b>1</b><i></i></div>
@@ -59,7 +63,7 @@ function mount(world) {
   const events = new AbortController();
   const { signal } = events;
   const sound = createAudio(el(".sound"), signal);
-  let walkers, transit;
+  let walkers, transit, weather;
   let renderer, rig, drag, frame, timer, lighting, drawMap, bounds, trees, races, props, parking, parked;
   let broken = "",
     lastBroken,
@@ -70,6 +74,7 @@ function mount(world) {
     roadRig,
     airRig,
     airTraffic,
+    liveAir,
     airfield;
   let groundView = "chase";
   const tach = el(".tach");
@@ -82,6 +87,13 @@ function mount(world) {
     driveMode = "chase";
 
   const clock = cityClock(view, { schedule, focus, signal });
+  const conditions = cityConditions(view, { schedule, signal });
+  for (const file of ["conditions", "events"]) {
+    const css = document.createElement("link");
+    css.rel = "stylesheet";
+    css.href = new URL(file + ".css", import.meta.url).href;
+    view.append(css);
+  }
   function focus() {
     world.focus({ preventScroll: true });
   }
@@ -108,7 +120,7 @@ function mount(world) {
     rig = flight ? airRig : roadRig;
     const hour = clock.update(now);
     airfield(flight, dt, hour);
-    airTraffic(flight, dt);
+    airTraffic(flight, dt, liveAir(flight, dt, conditions.planes));
     const animating = !transit.active && rig.update(subject, dt);
     if (view.dataset.camera !== rig.mode) {
       view.dataset.camera = rig.mode;
@@ -133,8 +145,17 @@ function mount(world) {
       look.title = viewName + " (T)";
     }
 
-    const { eye, active: peopleMoving } = transit.update(pose, dt, flight, hour, camera, walkers);
+    const { eye, active: peopleMoving } = transit.update(
+      pose,
+      dt,
+      flight,
+      hour,
+      camera,
+      walkers,
+      races.closedRoad,
+    );
     lighting.update(eye, hour, flight, broken);
+    const precipitation = weather.update(camera, dt, conditions.kind, hour, flight, eye);
     trees?.(flight || eye);
     if (lastBroken !== broken) {
       const hits = props.sync(broken);
@@ -155,6 +176,7 @@ function mount(world) {
     if (flight) drawMap.flight(flight);
     else if (!transit.active) drawMap(pose, races.state);
     if (
+      precipitation ||
       peopleMoving ||
       animating ||
       racing ||
@@ -306,9 +328,10 @@ function mount(world) {
     focus();
     schedule();
   }
-  function toggleMap() {
+  function toggleMap(open = map.getAttribute("aria-expanded") !== "true", course) {
     clock.close();
-    const open = map.getAttribute("aria-expanded") !== "true";
+    races?.board.map(open && !flight, course);
+    view.classList.toggle("event-map", open && !flight);
     map.setAttribute("aria-expanded", String(open));
     label(el(".map-control"), open ? "Close" : "M");
     map.title = open ? "Close map (M)" : "Open map (M)";
@@ -320,6 +343,10 @@ function mount(world) {
     (e) => {
       if (!flight && map.ariaExpanded === "true" && e.detail && drawMap && !e.target.closest(".map-footer")) {
         const goal = drawMap.location(e.clientX, e.clientY);
+        if (goal?.event) {
+          races.board.select(goal.event);
+          return;
+        }
         if (goal) races.navigate(goal.point, goal.name);
       }
       toggleMap();
@@ -393,6 +420,7 @@ function mount(world) {
         if (map.ariaExpanded === "true") toggleMap();
         else setMode(driveMode);
       }
+      if (e.code === "Enter" && e.target === world && !flight && races.board.approachKey()) return;
       if (e.code === "KeyN" && map.ariaExpanded !== "true") clock.next();
       if (e.code === "KeyB" && !flight) transit.toggle();
       if (e.code === "KeyT") look.click();
@@ -431,7 +459,9 @@ function mount(world) {
       if (e.target.closest("[data-action]")) sound.activate(flight || pose);
       if (
         drag ||
-        e.target.closest("button,a,[role=slider],.event-picker,.time-panel,.rail-ticket,.rail-switch")
+        e.target.closest(
+          "button,a,[role=slider],.event-picker,.series-panel,.event-result,.time-panel,.rail-ticket,.rail-switch",
+        )
       )
         return;
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
@@ -464,6 +494,7 @@ function mount(world) {
   size.observe(view);
 
   function dispose() {
+    weather?.dispose();
     transit?.dispose();
     walkers?.dispose();
     const maps = new Set([scene.environment, scene.background]);
@@ -519,12 +550,28 @@ function mount(world) {
       focus,
       schedule,
       beep: sound.beep,
+      countdown: sound.countdown,
+      map: toggleMap,
+      weather: () => conditions.kind,
+      grid(point) {
+        clock.close();
+        drag = null;
+        sound.activate(pose);
+        roadRig.reset();
+        setMode("chase");
+        renderer.shadowMap.needsUpdate = true;
+        startGrid(point, true);
+      },
+      gridError() {
+        label(el(".notice"), "Grid unavailable. Choose another start.");
+      },
       reset: () => world.querySelector("[data-testid=restart]").click(),
     });
     drawMap = navigation(map, district, region);
     roadRig = rig = createCameraRig(scene, camera, cars, district, parking);
     airfield = createAirfield(scene, { ...district, region }, maps, region.airports);
     airTraffic = createAirTraffic(scene, region.airports);
+    liveAir = createLiveAir(scene, signal, conditions.notify);
     instruments.setAirports(region.airports);
     walkers = createPedestrians(scene, district, renderer, crowdActivity(activity.sites), footways);
     transit = cityTransit(view, scene, renderer, cars, district, transitAssets, {
@@ -542,9 +589,11 @@ function mount(world) {
       },
     });
     lighting = createTime(scene, renderer, sky, street, district);
+    weather = createWeather(scene, renderer, district);
     resize();
     readPose();
     ready = true;
+    conditions.start();
     readFlight();
     draw(performance.now());
   }
