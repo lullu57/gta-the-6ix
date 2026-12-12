@@ -173,6 +173,7 @@ try {
   await phone.mouse.up();
   await phone.locator("[data-action=approach]").tap();
   await game.waitForFunction(() => flight()[9] === 2);
+  await phone.locator("#gear").filter({ hasText: "Gear up" }).waitFor();
   await phone.locator("[data-action=gear]").tap();
   await game.waitForFunction(() => flight()[13] === 1);
   await phone.locator("#gear").filter({ hasText: "Gear down" }).waitFor();
