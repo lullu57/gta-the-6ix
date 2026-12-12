@@ -12,6 +12,11 @@ use route::ROAD;
 pub struct Options {
     #[restart]
     pub restart: bool,
+    pub grid: String,
+    #[live]
+    pub holding: bool,
+    #[live]
+    pub weather: String,
 }
 
 fn publish_position(w: &mut World, ticks: u64) {
@@ -146,8 +151,8 @@ impl Game for TorontoDrive {
             .button("descend", &["ArrowDown"])
     }
 
-    fn setup(w: &mut World, _: &Options) {
-        w.insert_resource(Driver::default());
+    fn setup(w: &mut World, options: &Options) {
+        w.insert_resource(Driver::at_grid(&options.grid));
         w.insert_resource(flight::Flight::default());
         w.publish("flight", "");
         if !cfg!(target_arch = "wasm32") {
@@ -166,17 +171,21 @@ impl Game for TorontoDrive {
         publish_position(w, 0);
     }
 
-    fn tick(w: &mut World, input: &Input, _: &Options) {
-        if flight::tick(w, input) {
+    fn tick(w: &mut World, input: &Input, options: &Options) {
+        if options.holding || flight::tick(w, input) {
             return;
         }
         let dt = w.dt();
-        let changed = w.resource_mut::<Driver>().step(
-            input.stick("drive"),
-            input.held("brake"),
-            input.pressed("interact"),
-            dt,
-        );
+        let changed = {
+            let mut driver = w.resource_mut::<Driver>();
+            driver.set_weather(&options.weather);
+            driver.step(
+                input.stick("drive"),
+                input.held("brake"),
+                input.pressed("interact"),
+                dt,
+            )
+        };
         if changed {
             publish_position(w, w.tick_end().tick);
         }

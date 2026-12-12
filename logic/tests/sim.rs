@@ -1,10 +1,17 @@
-use exact_game::{Sim, Transform, Value};
+use exact_game::{Args, Sim, Transform, Value};
 use toronto_drive_logic::{Options, TorontoDrive};
 
 type Game = Sim<TorontoDrive>;
 
 fn game() -> Game {
     Sim::new(Options::default()).unwrap()
+}
+
+fn conditions(weather: &str) -> Options {
+    Options {
+        weather: weather.into(),
+        ..Options::default()
+    }
 }
 
 // exercise the exact values consumed by the deck rather than private state.
@@ -22,6 +29,124 @@ fn pose(game: &Game) -> [f32; 15] {
 fn interact(game: &mut Game) {
     game.tap("KeyE");
     game.run(34.);
+}
+
+#[test]
+fn grid_hold_accepts_throttle_only_after_release_and_retry_resets_the_car() {
+    let mut game = game();
+    let mut options = Options {
+        grid: "9,-333,0.98".into(),
+        holding: true,
+        weather: "snow".into(),
+        ..Options::default()
+    };
+    game.bind(&options.values(), None).unwrap();
+    let start = pose(&game);
+    assert_eq!(&start[..6], &[9., -333., 0.98, 9., -333., 0.98]);
+    game.key_down("KeyW");
+    game.tap("KeyE");
+    game.run(3000.);
+    assert_eq!(pose(&game), start);
+    options.holding = false;
+    game.bind(&options.values(), None).unwrap();
+    assert_eq!(game.world().tick(), 180);
+    game.run(700.);
+    game.key_up("KeyW");
+    let launch = pose(&game);
+    assert!(launch[0] > 9.4 && launch[1] < -333.);
+    assert!((1.5..3.).contains(&launch[7]), "{launch:?}");
+    options.restart = true;
+    game.bind(&options.values(), None).unwrap();
+    assert_eq!(game.world().tick(), 0);
+    assert_eq!(pose(&game), start);
+    options.grid.clear();
+    game.bind(&options.values(), None).unwrap();
+    assert_eq!(&pose(&game)[..3], &[21.745, -268.604, -0.47884]);
+}
+
+#[test]
+fn bad_grids_cannot_move_the_car_into_a_wall_or_outside_the_district() {
+    let original = pose(&game());
+    for grid in [
+        "invalid",
+        "9,-333,NaN",
+        "-30000,-30000,0",
+        "30,-300,0,0",
+        "0,-190,0",
+    ] {
+        let attempt = Sim::new(Options {
+            grid: grid.into(),
+            ..Options::default()
+        })
+        .unwrap();
+        assert_eq!(pose(&attempt), original, "{grid}");
+    }
+}
+
+#[test]
+fn live_weather_preserves_momentum_and_changes_launch_and_stopping_distance() {
+    fn measure(weather: &str) -> (f32, f32) {
+        let mut start = Sim::new(conditions(weather)).unwrap();
+        start.hold("KeyW", 1300.);
+        let speed = pose(&start)[7];
+
+        // take the same dry run-up for every braking test. change the road
+        // under a moving car and measure distance to the first full stop.
+        let mut car = game();
+        car.hold("KeyW", 1300.);
+        let before = pose(&car);
+        let ticks = car.world().tick();
+        car.bind(&conditions(weather).values(), None).unwrap();
+        assert_eq!(pose(&car), before);
+        assert_eq!(car.world().tick(), ticks);
+        car.key_down("KeyS");
+        for _ in 0..120 {
+            car.run(17.);
+            let p = pose(&car);
+            if p[7] == 0. {
+                assert_eq!(p[10], 0.);
+                return (speed, (p[0] - before[0]).hypot(p[1] - before[1]));
+            }
+        }
+        panic!("car did not stop in {weather}");
+    }
+    let dry = measure("clear");
+    let wet = measure("rain");
+    let snow = measure("snow");
+    assert_eq!(measure("overcast"), dry);
+    assert!(dry.0 > wet.0 && wet.0 > snow.0 && snow.0 > dry.0 * 0.35);
+    assert!(
+        (1.15..1.35).contains(&(wet.1 / dry.1)),
+        "{wet:?} vs {dry:?}"
+    );
+    assert!(
+        (1.7..2.2).contains(&(snow.1 / dry.1)),
+        "{snow:?} vs {dry:?}"
+    );
+}
+
+#[test]
+fn snow_widens_a_powered_slide_but_releases_on_straightening() {
+    let corner = |weather: &str| {
+        let mut car = game();
+        car.key_down("KeyW");
+        car.run(1800.);
+        car.bind(&conditions(weather).values(), None).unwrap();
+        car.hold("KeyA", 500.);
+        let turn = pose(&car);
+        car.key_up("KeyW");
+        car.run(850.);
+        assert!(pose(&car)[9] < 0.1);
+        assert_eq!(turn[10], 0.);
+        turn[9]
+    };
+    let dry = corner("clear");
+    let wet = corner("rain");
+    let snow = corner("snow");
+    assert!(
+        dry < wet && wet < snow && snow < 0.98,
+        "slip {dry} {wet} {snow}"
+    );
 }
 
 #[test]
@@ -159,22 +284,24 @@ fn walk_turn_and_reenter_only_near_the_parked_car() {
 
 #[test]
 fn steering_and_momentum_survive_a_save_round_trip() {
-    let mut first = game();
-    first.key_down("KeyW");
-    first.run(850.);
-    first.key_down("KeyD");
-    first.run(150.);
-    let save = first.save().unwrap();
-    let mut restored = game();
-    restored.restore(&save).unwrap();
-    for sim in [&mut first, &mut restored] {
-        sim.run(400.);
-        sim.key_up("KeyD");
-        sim.key_up("KeyW");
-        sim.hold("Space", 850.);
+    for weather in ["clear", "rain", "snow"] {
+        let mut first: Game = Sim::new(conditions(weather)).unwrap();
+        first.key_down("KeyW");
+        first.run(850.);
+        first.key_down("KeyD");
+        first.run(150.);
+        let save = first.save().unwrap();
+        let mut restored = Sim::new(conditions(weather)).unwrap();
+        restored.restore(&save).unwrap();
+        for sim in [&mut first, &mut restored] {
+            sim.run(400.);
+            sim.key_up("KeyD");
+            sim.key_up("KeyW");
+            sim.hold("Space", 850.);
+        }
+        assert_eq!(pose(&first), pose(&restored));
+        assert_eq!(first.world().hash(), restored.world().hash());
     }
-    assert_eq!(pose(&first), pose(&restored));
-    assert_eq!(first.world().hash(), restored.world().hash());
 }
 
 #[test]

@@ -72,6 +72,7 @@ pub(super) struct Driver {
     parked: Vec<Parked>,
     velocity: Vec2,
     yaw_rate: f32,
+    traction: f32,
     front_load: f32,
     handbrake: f32,
     shift: f32,
@@ -105,6 +106,7 @@ impl Default for Driver {
                 .collect(),
             velocity: Vec2::ZERO,
             yaw_rate: 0.,
+            traction: 1.,
             front_load: 0.,
             handbrake: 0.,
             shift: 0.,
@@ -126,6 +128,37 @@ fn approach(value: f32, target: f32, step: f32) -> f32 {
 }
 
 impl Driver {
+    // a malformed or obstructed start falls back to the regular bremner spawn.
+    pub fn at_grid(grid: &str) -> Self {
+        let mut driver = Self::default();
+        let mut fields = grid.split(',').map(str::parse::<f32>);
+        let (Some(Ok(x)), Some(Ok(z)), Some(Ok(heading)), None) =
+            (fields.next(), fields.next(), fields.next(), fields.next())
+        else {
+            return driver;
+        };
+        let point = Vec2::new(x, z);
+        if point.is_finite()
+            && heading.is_finite()
+            && on_road(point)
+            && driver.body_contact(point, heading, None).is_none()
+        {
+            driver.position = point;
+            driver.car = point;
+            driver.heading = heading;
+            driver.car_heading = heading;
+        }
+        driver
+    }
+
+    pub fn set_weather(&mut self, weather: &str) {
+        self.traction = match weather {
+            "rain" => 0.82,
+            "snow" => 0.52,
+            _ => 1.,
+        };
+    }
+
     pub fn forward(&self) -> Vec2 {
         forward(self.heading)
     }
@@ -254,7 +287,7 @@ impl Driver {
             } else {
                 10.
             };
-            approach(along, 0., force * self.brake * dt)
+            approach(along, 0., force * self.traction * self.brake * dt)
         } else {
             let torque = if self.gear < 0 {
                 5.6
@@ -262,7 +295,10 @@ impl Driver {
                 RATIOS[(self.gear - 1) as usize].1
             };
             let clutch = if self.shift > 0. { 0.52 } else { 1. };
-            let engine = pedal * torque * clutch * if paved { 1. } else { 0.8 };
+            // tyres limit launch force. once torque falls with each shift the
+            // engine becomes the limit, leaving room to build speed on straights.
+            let drive = torque.min(RATIOS[0].1 * self.traction);
+            let engine = pedal * drive * clutch * if paved { 1. } else { 0.8 };
             let resistance = if engine == 0. {
                 rolling
             } else {
@@ -298,6 +334,7 @@ impl Driver {
         let yaw = self.steering
             * speed
             * curvature
+            * (1. - 0.38 * (1. - self.traction) * at_speed)
             * (1. + 0.12 * self.front_load + 1.1 * self.handbrake + 0.10 * loosen - stability);
         let response = 18. - 7. * self.handbrake - 4. * fast;
         self.yaw_rate += (yaw - self.yaw_rate) * (response * dt);
@@ -311,14 +348,15 @@ impl Driver {
         // keep momentum in world space when the tyres saturate.
         self.velocity += facing * (speed - along);
         let side = right(self.forward());
-        let grip = if paved { 18.5 } else { 10.5 };
+        let grip = self.traction * if paved { 18.5 } else { 10.5 };
         let lateral_limit =
             grip * (1. - 0.23 * self.front_load.abs()) * (1. - 0.72 * self.handbrake);
         let damping = (if paved {
             15. / (1. + 3.15 * loosen)
         } else {
             8.
-        }) * (1. - 0.91 * self.handbrake);
+        }) * self.traction
+            * (1. - 0.91 * self.handbrake);
         let correction = (self.velocity.dot(side) * damping).clamp(-lateral_limit, lateral_limit);
         self.velocity -= side * correction * dt;
     }
@@ -463,9 +501,11 @@ impl Driver {
             car.position += car.velocity * dt;
             car.heading += car.spin * dt;
             let side = right(forward(car.heading));
-            car.velocity -= side * car.velocity.dot(side) * (1.3 * dt);
-            car.velocity -= car.velocity.normalize_or_zero() * car.velocity.length().min(4.8 * dt);
-            car.spin = approach(car.spin, 0., (2. + 2.5 * car.spin.abs()) * dt);
+            let grip_dt = self.traction * dt;
+            car.velocity -= side * car.velocity.dot(side) * (1.3 * grip_dt);
+            car.velocity -=
+                car.velocity.normalize_or_zero() * car.velocity.length().min(4.8 * grip_dt);
+            car.spin = approach(car.spin, 0., (2. + 2.5 * car.spin.abs()) * grip_dt);
             for _ in 0..4 {
                 let Some((hit, point)) = self.body_contact(car.position, car.heading, Some(id))
                 else {
