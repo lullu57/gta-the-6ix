@@ -55,6 +55,16 @@ fn grid_hold_accepts_throttle_only_after_release_and_retry_resets_the_car() {
     let launch = pose(&game);
     assert!(launch[0] > 9.4 && launch[1] < -333.);
     assert!((1.5..3.).contains(&launch[7]), "{launch:?}");
+    options.holding = true;
+    game.bind(&options.values(), None).unwrap();
+    game.run(1000.);
+    let stopped = pose(&game);
+    assert_eq!(&stopped[..6], &launch[..6]);
+    assert_eq!(stopped[7], 0.);
+    options.holding = false;
+    game.bind(&options.values(), None).unwrap();
+    game.run(200.);
+    assert_eq!(&pose(&game)[..6], &stopped[..6]);
     options.restart = true;
     game.bind(&options.values(), None).unwrap();
     assert_eq!(game.world().tick(), 0);

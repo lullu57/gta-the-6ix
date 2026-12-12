@@ -172,7 +172,14 @@ impl Game for TorontoDrive {
     }
 
     fn tick(w: &mut World, input: &Input, options: &Options) {
-        if options.holding || flight::tick(w, input) {
+        if options.holding {
+            if w.resource::<Driver>().signed_speed() != 0. {
+                w.resource_mut::<Driver>().stop();
+                publish_position(w, w.tick_end().tick);
+            }
+            return;
+        }
+        if flight::tick(w, input) {
             return;
         }
         let dt = w.dt();

@@ -384,6 +384,11 @@ impl Driver {
             self.position += offset;
         }
         self.walking = !self.walking;
+        self.stop();
+        true
+    }
+
+    pub fn stop(&mut self) {
         self.velocity = Vec2::ZERO;
         self.steering = 0.;
         self.slip = 0.;
@@ -397,7 +402,6 @@ impl Driver {
         self.reverse_delay = 0.;
         self.front_load = 0.;
         self.yaw_rate = 0.;
-        true
     }
 
     fn break_prop(&mut self, id: usize, closing: f32, normal: Vec2) -> bool {
