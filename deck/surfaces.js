@@ -370,7 +370,12 @@ export function applyMaterials(model, maps) {
     const name = mesh.material.name;
     if (!settings[name]) throw new Error("Missing surface " + name);
     mesh.material.dispose();
-    mesh.material = new T.MeshStandardMaterial({ name, roughness: 0.81, side: T.DoubleSide, ...settings[name] });
+    mesh.material = new T.MeshStandardMaterial({
+      name,
+      roughness: 0.81,
+      side: T.DoubleSide,
+      ...settings[name],
+    });
     if (["rogers", "parking", "aquarium", "banner"].includes(name)) mesh.material.side = 0;
     mesh.castShadow = !["asphalt", "white", "yellow", "grass", "path", "gutter", "lake"].includes(name);
     mesh.receiveShadow = true;

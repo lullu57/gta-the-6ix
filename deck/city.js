@@ -491,7 +491,7 @@ function mount(world) {
       beep: sound.beep,
       reset: () => world.querySelector("[data-testid=restart]").click(),
     });
-    drawMap = navigation(map, district);
+    drawMap = navigation(map, district, asset.scene.getObjectByName("lake"));
     roadRig = rig = createCameraRig(scene, camera, cars, district, parking);
     airfield = createAirfield(scene, district, maps);
     walkers = createPedestrians(scene, district, renderer, crowdActivity(activity.sites), footways);

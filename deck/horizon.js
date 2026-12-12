@@ -9,7 +9,7 @@ const west = 4420;
 const westShore = [1294.93, 2503.19],
   eastShore = [827.5, -3579.17];
 
-function coastline(ctx, surface) {
+export function coastline(ctx, surface, north, west) {
   // reuse the actual lake triangles to preserve slips, piers and the harbour.
   const {
     index,
@@ -142,7 +142,7 @@ function outskirts(group, scene, bounds) {
     ctx.globalCompositeOperation = "destination-out";
     ctx.fillStyle = "black";
     ctx.fillRect(west - maxZ - 2, minX - north - 2, maxZ - minZ + 4, maxX - minX + 4);
-    coastline(ctx, scene.getObjectByName("lake"));
+    coastline(ctx, scene.getObjectByName("lake"), north, west);
   });
   const pixels = map.image.getContext("2d").getImageData(0, 0, 2048, 2048).data;
   const dry = (x, z) =>

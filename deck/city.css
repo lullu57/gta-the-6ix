@@ -1456,10 +1456,11 @@ body:has(a[href^="/__dev/open"]) [data-testid="dashboard"] {
     top: 59px;
   }
   [data-flight="true"] .tools {
-    right: 10px;
+    right: 92px;
   }
-  [data-flight="true"] .tools .daylight {
-    position: static;
+  [data-flight="true"] .flight-bearing {
+    top: 61px;
+    right: 58px;
   }
   .time-panel {
     top: 104px;

@@ -1,4 +1,5 @@
 // the flight resource owns all motion. these instruments only read its published state.
+import { coastline } from "./horizon.js";
 const heading = (angle) => ((Math.round((angle * 180) / Math.PI + 90) % 360) + 360) % 360;
 const bearing = (angle) => String(heading(angle) || 360).padStart(3, "0") + "°";
 
@@ -88,7 +89,7 @@ export function createInstruments(view) {
 
 // the flight chart shares the ground map's cached street texture. the runway is
 // beyond its southern boundary, so give the plane its own north-up viewport.
-export function flightChart(button, atlas, bounds) {
+export function flightChart(button, atlas, bounds, lake) {
   const canvas = button.querySelector("canvas"),
     ctx = canvas.getContext("2d");
   const address = button.querySelector(".street");
@@ -106,12 +107,7 @@ export function flightChart(button, atlas, bounds) {
   g.fillStyle = "#142334";
   g.fillRect(0, 0, airWidth, airHeight);
   g.fillStyle = "#174968";
-  g.beginPath();
-  g.moveTo(0, 1295 - airNorth);
-  g.lineTo(airWidth, -270 - airNorth);
-  g.lineTo(airWidth, airHeight);
-  g.lineTo(0, airHeight);
-  g.fill();
+  coastline(g, lake, airNorth, airWest);
   g.drawImage(atlas, airWest - west, north - airNorth, west - east, south - north);
   g.fillStyle = "#2a5657";
   g.beginPath();
