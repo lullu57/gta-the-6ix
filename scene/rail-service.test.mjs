@@ -30,6 +30,18 @@ test("each corridor runs both ways and has a vehicle at a boardable stop", () =>
   }
 });
 
+test("a 509 on the opposite side of a short shared corridor leaves the platform usable", () => {
+  const system = railService(services);
+  const harbourfront = system.lines.findIndex((line) => line.route === "509");
+  const line = system.lines[harbourfront];
+  const other = system.fleet.find((car) => car.line === system.lines[harbourfront + 1]);
+  callAt(other, other.line.anchor);
+  const car = system.board(harbourfront);
+  expect(car.dwell).toBe(10);
+  expect(car.next).toBe(line.anchor);
+  expect(other.dwell).toBe(10);
+});
+
 test("streetcars brake for the stop, board at rest, then close the doors and ring once", () => {
   const line = serviceLine(services[0]);
   const car = depart(line, 4400, line.stops[1][0] - 56);

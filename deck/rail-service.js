@@ -130,20 +130,25 @@ export function railService(services) {
   }
   let focus = null;
   function board(index) {
-    const line = lines[index],
-      at = line.stops[line.anchor][0];
+    const line = lines[index];
     const cars = fleet.filter((car) => car.line === line);
-    const nearest = cars.sort((a, b) => Math.abs(a.s - at) - Math.abs(b.s - at))[0];
-    // start the tour at a stop with space to open the doors.
+    // each stop has its own nearest vehicle. the opposite platform can be occupied.
     for (let i = 0; i < line.stops.length; i++) {
       const stop = (line.anchor + i) % line.stops.length,
-        location = line.sample(line.stops[stop][0]);
-      if (!fleet.some((v) => v !== nearest && separation(v.position, location) < 38)) {
+        at = line.stops[stop][0],
+        location = line.sample(at);
+      const nearest = cars.sort((a, b) => Math.abs(a.s - at) - Math.abs(b.s - at))[0];
+      if (!i) focus = nearest;
+      const occupied = fleet.some((v) => {
+        if (v === nearest || separation(v.position, location) >= 38) return false;
+        return v.position.dx * location.dx + v.position.dz * location.dz > -0.5;
+      });
+      if (!occupied) {
         callAt(nearest, stop);
+        focus = nearest;
         break;
       }
     }
-    focus = nearest;
     return focus;
   }
   function update(dt, pose, traffic, people) {
