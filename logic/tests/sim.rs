@@ -456,10 +456,13 @@ fn clipping_a_parking_sign_records_one_hit_through_save_and_restart() {
     first.run(750.);
     let hit = broken(&first);
     let fields: Vec<&str> = hit.split(',').collect();
-    assert_eq!(fields.len(), 3, "{hit}");
+    assert_eq!(fields.len(), 5, "{hit}");
     assert!(fields[0].parse::<usize>().is_ok());
     assert!(fields[1].parse::<f32>().unwrap().abs() < 2.);
     assert!(fields[2].parse::<f32>().unwrap() < -8.);
+    let nx = fields[3].parse::<f32>().unwrap();
+    let nz = fields[4].parse::<f32>().unwrap();
+    assert!((nx.hypot(nz) - 1.).abs() < 0.001);
     assert!(pose(&first)[7] > 8., "impact should leave forward momentum");
 
     let mut restored = game();

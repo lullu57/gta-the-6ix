@@ -20,6 +20,7 @@ import { plantTrees } from "./trees.js";
 import { createCameraRig } from "./camera.js";
 import { navigation } from "./navigation.js";
 import { createProps } from "./props.js";
+import { streetClearance } from "./spatial.js";
 import { createRaces } from "./race.js";
 import { createAircraft } from "./aircraft.js";
 import { loadRegion } from "./horizon.js";
@@ -500,6 +501,7 @@ function mount(world) {
       if (e.target.closest("[data-testid=restart]")) {
         if (map.ariaExpanded === "true") toggleMap();
         rig?.reset?.();
+        walkers?.reset?.();
         races?.reset();
         setMode("chase");
       }
@@ -722,7 +724,7 @@ function mount(world) {
     const positions = JSON.parse(scenery.parking);
     parking = parkCars(scene, cars, positions);
     bounds = district.bounds;
-    props = createProps(scene, district);
+    props = createProps(scene, district, parking);
     races = createRaces(view, scene, cars[0], district, {
       positions,
       pace,
@@ -852,7 +854,10 @@ function mount(world) {
       },
       teleport,
     });
-    walkers = createPedestrians(scene, district, renderer, crowdActivity(activity.sites), footways);
+    walkers = createPedestrians(
+      scene, district, renderer, crowdActivity(activity.sites), footways,
+      streetClearance(district, { parking, radius: 0.28 }),
+    );
     transit = cityTransit(view, scene, renderer, cars, district, transitAssets, {
       signal,
       focus,

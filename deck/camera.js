@@ -1,5 +1,5 @@
 import { place } from "./location.js";
-import { spatialGrid } from "./spatial.js";
+import { streetClearance } from "./spatial.js";
 import { driverView } from "./mirrors.js";
 import { driverHood } from "./parking.js";
 import { createVehicle } from "./vehicle.js";
@@ -8,78 +8,8 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const wrap = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
 const damp = (from, to, rate, dt) => to + (from - to) * Math.exp(-rate * dt);
 
-// treat the camera as a small disc travelling from the car to the end of its arm.
-// testing both faces and corners keeps the near plane out of a wall at grazing angles.
-function cameraClearance(district, parking) {
-  const { fixed, moving } = parking
-    ? parking.cameraObstacles(district.obstacles)
-    : { fixed: district.obstacles, moving: [] };
-  const walls = spatialGrid(32),
-    obstacles = spatialGrid(32);
-  const pad = 0.34;
-  for (const item of fixed) {
-    const [x, z, r] = item;
-    const d = r + pad;
-    obstacles.add(x - d, z - d, x + d, z + d, item);
-  }
-  for (const polygon of district.buildings) {
-    let [ax, az] = polygon.at(-1);
-    for (const [bx, bz] of polygon) {
-      const length = Math.hypot(bx - ax, bz - az);
-      if (length > 0.001) {
-        const wall = {
-          ax,
-          az,
-          length,
-          tx: (bx - ax) / length,
-          tz: (bz - az) / length,
-          minX: Math.min(ax, bx) - pad,
-          minZ: Math.min(az, bz) - pad,
-          maxX: Math.max(ax, bx) + pad,
-          maxZ: Math.max(az, bz) + pad,
-        };
-        walls.add(wall.minX, wall.minZ, wall.maxX, wall.maxZ, wall);
-      }
-      ax = bx;
-      az = bz;
-    }
-  }
-  return function clearance(x, z, dx, dz, reach) {
-    const endX = x + dx * reach,
-      endZ = z + dz * reach;
-    const minX = Math.min(x, endX),
-      maxX = Math.max(x, endX);
-    const minZ = Math.min(z, endZ),
-      maxZ = Math.max(z, endZ);
-    function circle(u, v, radius) {
-      const along = u * dx + v * dz;
-      if (along <= 0 || along > reach + radius) return;
-      const cross = u * dz - v * dx;
-      const chord = radius * radius - cross * cross;
-      if (chord > 0) reach = Math.min(reach, along - Math.sqrt(chord));
-    }
-    for (const w of walls.overlap(minX, minZ, maxX, maxZ)) {
-      if (w.minX > maxX || w.minZ > maxZ || w.maxX < minX || w.maxZ < minZ) continue;
-      const u = w.ax - x,
-        v = w.az - z;
-      circle(u, v, pad);
-      const offset = u * w.tz - v * w.tx;
-      const rate = dx * w.tz - dz * w.tx;
-      if (offset * rate <= 0) continue;
-      const distance = (offset - Math.sign(offset) * pad) / rate;
-      if (distance < 0 || distance >= reach) continue;
-      const along = (dx * distance - u) * w.tx + (dz * distance - v) * w.tz;
-      if (along >= 0 && along <= w.length) reach = distance;
-    }
-    for (const [cx, cz, radius] of obstacles.overlap(minX, minZ, maxX, maxZ))
-      circle(cx - x, cz - z, radius + pad);
-    for (const [cx, cz, radius] of moving) circle(cx - x, cz - z, radius + pad);
-    return Math.max(0, reach);
-  };
-}
-
 export function createCameraRig(scene, camera, cars, district, parking, gt, renderer, view) {
-  const clearance = cameraClearance(district, parking);
+  const clearance = streetClearance(district, { parking });
   const vehicle = createVehicle(scene, cars, camera, gt);
   const cockpit = driverView(scene, camera, renderer, view);
   let inSeat = false;

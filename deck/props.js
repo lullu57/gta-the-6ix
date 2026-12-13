@@ -1,4 +1,4 @@
-import { surfaceHeight } from "./spatial.js";
+import { streetClearance, surfaceHeight } from "./spatial.js";
 import * as T from "./three.js";
 import { canvasMap, randomStream } from "./surfaces.js";
 
@@ -6,6 +6,7 @@ const up = new T.Vector3(0, 1, 0);
 const steel = 0x9ba3a7,
   dark = 0x252b31;
 const gravity = 9.81;
+const tick = 1 / 120;
 
 function signTexture(banner) {
   const map = canvasMap(banner ? 160 : 256, 384, (ctx, w, h) => {
@@ -59,6 +60,7 @@ function signTexture(banner) {
 function prototype(kind, detailed) {
   const metal = [];
   const contacts = [];
+  const rods = [];
   let centre, panel;
   const offset = kind === "lamp" ? -0.58 : 0;
   function add(shape, colour) {
@@ -69,6 +71,11 @@ function prototype(kind, detailed) {
   }
   function tube(x, y, u, v, r, top = r, colour = steel) {
     const length = Math.hypot(u - x, v - y);
+    rods.push({
+      start: new T.Vector3(x - offset, y - centre, 0),
+      delta: new T.Vector3(u - x, v - y, 0),
+      radius: r,
+    });
     const shape = new T.CylinderGeometry(top, r, length, detailed ? 10 : 7);
     shape.rotateZ(Math.atan2(x - u, v - y)).translate((x + u) / 2, (y + v) / 2, 0);
     add(shape, colour);
@@ -98,6 +105,7 @@ function prototype(kind, detailed) {
       plate(0.78, 1.98, 0.52, 5.55, 0.001);
     }
     support(0, 0.16, detailed ? 0.2 : 0.12);
+    for (const h of [2.4, 4.7, 7]) support(0, h, 0.12 - h * 0.005);
     support(0, 9.38, 0.075);
     support(-3.8, 9.7, 0.215);
     support(-2.9, 9.7, 0.215);
@@ -123,6 +131,8 @@ function prototype(kind, detailed) {
     metal: T.mergeGeometries(metal),
     panel,
     contacts,
+    rods,
+    radius: Math.max(...contacts.map(({ local, radius }) => local.length() + radius)),
     centre,
     balance: new T.Vector3(offset, centre, 0),
   };
@@ -163,10 +173,7 @@ function layout(scene, props) {
   }
   for (const item of items) place(item, item.start);
   for (const { meshes } of designs.values()) {
-    for (const mesh of meshes) {
-      mesh.computeBoundingSphere();
-      mesh.boundingSphere.radius += 45;
-    }
+    for (const mesh of meshes) mesh.computeBoundingSphere();
   }
   return { items, designs };
 }
@@ -178,55 +185,166 @@ function place(item, matrix) {
   }
 }
 
-function dislodge(item, vx, vz, random) {
+function dislodge(item, vx, vz, nx, nz) {
   const { prop, design, start } = item;
-  const speed = Math.hypot(vx, vz);
   const position = design.balance.clone().applyMatrix4(start);
-  const lamp = prop.kind === "lamp";
-  const spin = Math.min(10, 0.7 + (0.36 * speed) / design.centre);
-  const angular = new T.Vector3(vz, 0, -vx).normalize().multiplyScalar(spin);
-  angular.y = (random() - 0.5) * (lamp ? 1.5 : 6);
+  const rotation = new T.Quaternion().setFromRotationMatrix(start);
+  // the collision normal points back to the car. older replays only store velocity.
+  const velocity = new T.Vector3(vx, 0, vz);
+  if (Number.isFinite(nx + nz) && nx * nx + nz * nz > 0) {
+    const normal = new T.Vector3(nx, 0, nz).normalize();
+    const closing = Math.max(0, -velocity.dot(normal));
+    velocity.addScaledVector(normal, closing).clampLength(0, 0.25 * closing);
+    velocity.addScaledVector(normal, -closing);
+  }
+  // a bumper impulse below the centre of mass sweeps the base forward first.
+  // the long mast carries most of its inertia, the offset head also gives it yaw.
+  const arm = design.balance.clone().negate();
+  // an off-centre tear at the mounting bolts keeps a head-on hit from
+  // balancing an inverted lamp exactly on its narrow arm.
+  if (prop.kind === "lamp") arm.z = 0.08;
+  arm.applyQuaternion(rotation);
+  arm.y += Math.min(0.64, design.centre * 0.6);
+  const inverseInertia = 3 / (design.centre * design.centre);
+  const speed = velocity.length();
+  velocity.multiplyScalar(1.14 / (1 + arm.y ** 2 * inverseInertia));
+  velocity.y = Math.min(5.5, 0.55 + speed * 0.2);
+  const angular = new T.Vector3().crossVectors(arm, velocity).multiplyScalar(inverseInertia);
+  angular.clampLength(0, 12);
   return {
     item,
     position,
     angular,
+    velocity,
+    rotation,
+    inverseInertia,
+    remainder: 0,
     age: 0,
     resting: 0,
+    lastPosition: position.clone(),
+    lastRotation: rotation.clone(),
+    support: null,
     struck: false,
-    rotation: new T.Quaternion().setFromRotationMatrix(start),
-    velocity: new T.Vector3(vx * 0.37, Math.min(5, 0.52 + speed * (lamp ? 0.06 : 0.18)), vz * 0.37),
-    inverseInertia: 3 / (design.centre * design.centre),
-    axial: lamp ? 1.2 : prop.kind === "parking" ? 25 : 0,
+    axial: prop.kind === "lamp" ? 1.2 : prop.kind === "parking" ? 25 : 0,
     contacts: design.contacts.map((point) => ({ ...point, x: Infinity, z: Infinity, ground: 0 })),
   };
 }
 
 // impulse at an end of the pole changes both its linear and angular velocity.
 // short fixed-size substeps keep the rotating lamp head from tunnelling through the road.
-function motion(scene, burst) {
+function motion(scene, burst, clearance) {
   const groundAt = surfaceHeight(scene);
   const r = new T.Vector3(),
     axis = new T.Vector3(),
     tangent = new T.Vector3(),
+    normal = new T.Vector3(),
+    before = new T.Vector3(),
+    previous = new T.Vector3(),
     mast = new T.Vector3();
-  const rotationStep = new T.Quaternion(),
+  const priorRotation = new T.Quaternion(),
+    rotationStep = new T.Quaternion(),
     matrix = new T.Matrix4();
 
-  function step(body, dt) {
-    const { position, velocity, angular, rotation, inverseInertia } = body;
+  function collide(body, localX, n) {
+    const { velocity, angular, inverseInertia } = body;
+    tangent.crossVectors(angular, r).add(velocity);
+    const approach = -tangent.dot(n);
+    if (approach <= 0) return;
+    if (!body.struck && approach > 3 && body.age > 0.25) {
+      const { x, y, z } = body.position;
+      burst(x + r.x, y + r.y, z + r.z, velocity.x, velocity.z, false);
+      body.struck = true;
+    }
+    // the long shaft is much easier to roll than to tip end over end.
+    const lever = axis.crossVectors(r, n).dot(mast);
+    const restitution = approach > 1 ? 0.23 : 0;
+    const impulse =
+      ((1 + restitution) * approach) /
+      (1 + axis.lengthSq() * inverseInertia + body.axial * lever * lever);
+    tangent.addScaledVector(n, approach);
+    const friction = Math.min(
+      (0.56 * impulse) / (tangent.length() || 1),
+      1 / (1 + r.lengthSq() * inverseInertia + body.axial * localX ** 2),
+    );
+    tangent.multiplyScalar(-friction).addScaledVector(n, impulse);
+    velocity.add(tangent);
+    angular.addScaledVector(axis.crossVectors(r, tangent), inverseInertia);
+    angular.addScaledVector(mast, body.axial * axis.dot(mast));
+  }
+
+  // closest point on each rod against three rounded sections of the car.
+  // sampling just the ends would let the middle of a long pole cut through it.
+  const base = new T.Vector3(), delta = new T.Vector3(), centre = new T.Vector3();
+  function carContact(body, car) {
+    const { position, rotation, item } = body;
+    if (
+      !Number.isFinite(car.carX + car.carZ + car.carHeading) ||
+      car.carriageway ||
+      (position.x - car.carX) ** 2 + (position.z - car.carZ) ** 2 > (item.design.radius + 3) ** 2
+    ) return false;
+    const dx = Math.sin(car.carHeading), dz = -Math.cos(car.carHeading);
+    let contact = false;
+    for (const rod of item.design.rods) {
+      base.copy(rod.start).applyQuaternion(rotation);
+      delta.copy(rod.delta).applyQuaternion(rotation);
+      for (let i = -1; i <= 1; i++) {
+        centre.set(car.carX + i * 1.26 * dx, i ? 0.23 : 0.53, car.carZ + i * 1.26 * dz);
+        centre.sub(position);
+        const t = Math.max(0, Math.min(1, (centre.dot(delta) - base.dot(delta)) / delta.lengthSq()));
+        r.copy(base).addScaledVector(delta, t);
+        normal.subVectors(r, centre);
+        normal.y = Math.max(0, normal.y);
+        const depth = 1 + rod.radius - normal.length();
+        if (depth <= 0) continue;
+        if (normal.lengthSq() < 1e-8) normal.copy(up);
+        else normal.normalize();
+        position.addScaledVector(normal, depth);
+        collide(body, rod.start.x + rod.delta.x * t, normal);
+        contact = true;
+      }
+    }
+    return contact;
+  }
+
+  function step(body, dt, car) {
+    const { position, velocity, angular, rotation } = body;
+    previous.copy(position);
+    priorRotation.copy(rotation);
     velocity.y -= gravity * dt;
+    // quadratic drag limits the range and spin of fast launches.
+    velocity.multiplyScalar(1 / (1 + 0.015 * velocity.length() * dt));
     position.addScaledVector(velocity, dt);
     const spin = angular.length();
     if (spin > 0.0001) {
       axis.copy(angular).multiplyScalar(1 / spin);
       rotation.premultiply(rotationStep.setFromAxisAngle(axis, spin * dt)).normalize();
+      angular.multiplyScalar(1 / (1 + 0.065 * spin * dt));
     }
     mast.copy(up).applyQuaternion(rotation);
-    let grounded = false;
+    let grounded = carContact(body, car);
+    if (grounded) {
+      const support = (body.support ??= {});
+      support.x = car.carX;
+      support.z = car.carZ;
+      support.age = body.age;
+    } else if (body.support && body.age - body.support.age >= 0.1) body.support = null;
     for (const point of body.contacts) {
       r.copy(point.local).applyQuaternion(rotation);
+      // sweep each support so a fast-spinning end cannot cross a wall in one tick.
+      before.copy(point.local).applyQuaternion(priorRotation).add(previous);
+      const dx = position.x + r.x - before.x,
+        dz = position.z + r.z - before.z;
+      const distance = Math.hypot(dx, dz);
+      if (distance > 0.00001) {
+        const safe = clearance(before.x, before.z, dx / distance, dz / distance, distance, normal);
+        if (safe < distance) {
+          const depth = -(dx * normal.x + dz * normal.z) * (1 - safe / distance);
+          position.addScaledVector(normal, depth + 0.0001);
+          collide(body, point.local.x, normal);
+        }
+      }
       const floor = position.y + r.y - point.radius;
-      if (floor > 0.16) continue;
+      if (floor > 0.2) continue;
       const x = position.x + r.x,
         z = position.z + r.z;
       if (Math.hypot(x - point.x, z - point.z) > 0.4) {
@@ -237,28 +355,7 @@ function motion(scene, burst) {
       if (floor >= point.ground) continue;
       grounded = true;
       position.y += point.ground - floor;
-      tangent.crossVectors(angular, r).add(velocity);
-      if (tangent.y >= 0) continue;
-      if (!body.struck && tangent.y < -3 && body.age > 0.25) {
-        burst(x, point.ground + 0.06, z, velocity.x, velocity.z, false);
-        body.struck = true;
-      }
-      const restitution = tangent.y < -1 ? 0.23 : 0;
-      // the long shaft is much easier to roll than to tip end over end.
-      const lever = r.x * mast.z - r.z * mast.x;
-      const impulse =
-        (-(1 + restitution) * tangent.y) /
-        (1 + (r.x * r.x + r.z * r.z) * inverseInertia + body.axial * lever * lever);
-      tangent.y = 0;
-      const friction = Math.min(
-        (0.56 * impulse) / (tangent.length() || 1),
-        1 / (1 + r.lengthSq() * inverseInertia + body.axial * point.local.x ** 2),
-      );
-      tangent.multiplyScalar(-friction);
-      tangent.y = impulse;
-      velocity.add(tangent);
-      angular.addScaledVector(axis.crossVectors(r, tangent), inverseInertia);
-      angular.addScaledVector(mast, body.axial * axis.dot(mast));
+      collide(body, point.local.x, up);
     }
     if (grounded) {
       angular.multiplyScalar(Math.exp(-1.8 * dt));
@@ -266,17 +363,39 @@ function motion(scene, burst) {
       velocity.z *= Math.exp(-1.15 * dt);
     }
     body.age += dt;
-    const quiet = grounded && velocity.lengthSq() < 0.0225 && angular.lengthSq() < 0.0625;
-    body.resting = quiet ? body.resting + dt : Math.max(0, body.resting - dt);
+    // measure actual travel instead of instantaneous velocities, which oscillate
+    // as contact shifts between the head and foot of the pole.
+    const chord = 4 * (1 - body.lastRotation.dot(rotation) ** 2);
+    // allow a post wedged against masonry to sleep once it stops rocking.
+    const wedged = body.age > 8;
+    const tolerance = wedged ? 0.12 : 0.04;
+    if (
+      position.distanceToSquared(body.lastPosition) > tolerance ** 2 ||
+      chord * body.item.design.radius ** 2 > tolerance ** 2
+    ) {
+      body.lastPosition.copy(position);
+      body.lastRotation.copy(rotation);
+      body.resting = 0;
+    } else if (grounded && (position.y < 0.65 || wedged || body.support)) body.resting += dt;
   }
 
-  return function advance(body, dt) {
-    const steps = Math.ceil(dt * 120);
-    for (let i = 0; i < steps; i++) step(body, dt / steps);
+  return function advance(body, dt, car) {
+    body.remainder += dt;
+    while (body.remainder + 1e-10 >= tick && body.resting <= 0.5) {
+      step(body, tick, car);
+      body.remainder -= tick;
+    }
+    // an instanced mesh keeps its initial bounds, even when a fast hit throws
+    // a lamp out of its block. include the full body after it comes to rest too.
+    const { meshes, radius } = body.item.design;
+    for (const mesh of meshes) {
+      const bounds = mesh.boundingSphere;
+      bounds.radius = Math.max(bounds.radius, bounds.center.distanceTo(body.position) + radius);
+    }
     const origin = r.copy(body.item.design.balance).applyQuaternion(body.rotation).negate();
     origin.add(body.position);
     place(body.item, matrix.makeRotationFromQuaternion(body.rotation).setPosition(origin));
-    return body.resting > 0.2 || body.age > 6;
+    return body.resting > 0.5;
   };
 }
 
@@ -363,12 +482,14 @@ function particles(scene, random) {
   return { burst, update, reset };
 }
 
-export function createProps(scene, district) {
+export function createProps(scene, district, parking) {
   const { items, designs } = layout(scene, district.props || []);
   const random = randomStream(548);
   const effects = particles(scene, random);
-  const advance = motion(scene, effects.burst);
+  const clearance = streetClearance(district, { parking, staticOnly: true, radius: 0.16 });
+  const advance = motion(scene, effects.burst, clearance);
   const broken = new Set(),
+    supported = new Map(),
     moving = new Map();
   let last = "";
 
@@ -378,17 +499,18 @@ export function createProps(scene, district) {
     if (!value) {
       for (const id of broken) place(items[id], items[id].start);
       broken.clear();
+      supported.clear();
       moving.clear();
       effects.reset();
       return 0;
     }
     let hits = 0;
     for (const row of value.split(";")) {
-      const [id, vx, vz] = row.split(",").map(Number);
+      const [id, vx, vz, nx, nz] = row.split(",").map(Number);
       const item = items[id];
       if (!item || broken.has(id) || !Number.isFinite(vx + vz)) continue;
       broken.add(id);
-      moving.set(id, dislodge(item, vx, vz, random));
+      moving.set(id, dislodge(item, vx, vz, nx, nz));
       effects.burst(item.prop.x, 0.45, item.prop.z, vx, vz, true);
       hits++;
     }
@@ -405,8 +527,19 @@ export function createProps(scene, district) {
       lamp.visible = dx * dx + dz * dz <= (550 + bounds.radius) ** 2;
     }
     const elapsed = Math.min(0.1, Math.max(0, dt));
+    // a lamp resting on the roof falls again when the driver pulls away.
+    for (const [id, body] of supported) {
+      if (Math.hypot(pose.carX - body.support.x, pose.carZ - body.support.z) < 0.15) continue;
+      supported.delete(id);
+      body.resting = 0;
+      body.support = null;
+      moving.set(id, body);
+    }
     for (const [id, body] of moving) {
-      if (advance(body, elapsed)) moving.delete(id);
+      if (advance(body, elapsed, pose)) {
+        moving.delete(id);
+        if (body.support) supported.set(id, body);
+      }
     }
     return effects.update(elapsed) || moving.size > 0;
   }

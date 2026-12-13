@@ -502,11 +502,12 @@ impl Driver {
         if !self.broken.is_empty() {
             self.broken.push(';');
         }
-        // the renderer needs pre-impact world velocity to launch the object.
+        // keep the pre-impact velocity and the contact normal so a glancing
+        // blow can deflect the pole without transferring full forward speed.
         write!(
             self.broken,
-            "{id},{:.3},{:.3}",
-            self.velocity.x, self.velocity.y
+            "{id},{:.3},{:.3},{:.3},{:.3}",
+            self.velocity.x, self.velocity.y, normal.x, normal.y
         )
         .unwrap();
         self.velocity += normal * (closing * 0.12 * mass);
@@ -1085,7 +1086,7 @@ mod tests {
         assert!(driver.break_prop(lamp, 7., Vec2::Y));
         assert_eq!(
             driver.broken,
-            format!("{bollard},0.000,-3.500;{lamp},2.000,-7.000")
+            format!("{bollard},0.000,-3.500,0.000,1.000;{lamp},2.000,-7.000,0.000,1.000")
         );
         let [x, z, _, _] = PROPS[lamp];
         assert_ne!(

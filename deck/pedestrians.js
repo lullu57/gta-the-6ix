@@ -1,6 +1,7 @@
 import * as T from "./three.js";
 import { canvasMap, randomStream } from "./surfaces.js";
 import { footTraffic } from "./foot-traffic.js";
+import { surfaceHeight } from "./spatial.js";
 
 const tau = 2 * Math.PI;
 const capacity = 128;
@@ -307,11 +308,11 @@ export function legPose(phase, motion) {
   };
 }
 
-export function createPedestrians(scene, district, renderer, activity, footways) {
+export function createPedestrians(scene, district, renderer, activity, footways, clearance) {
   if (!footways || footways.bounds.some((v, i) => v !== district.bounds[i])) {
     return { count: 0, people: [], update: () => false, dispose() {} };
   }
-  return createPeople(scene, renderer, footTraffic(footways, activity));
+  return createPeople(scene, renderer, footTraffic(footways, activity, surfaceHeight(scene), clearance));
 }
 
 export function createPeople(scene, renderer, simulate) {
@@ -355,8 +356,94 @@ export function createPeople(scene, renderer, simulate) {
   }
   let seconds = 0,
     count = 0;
+  function torso(c, x, y, pitch, twist, glance) {
+    part("coat", c.coat, x, y, 0, pitch, twist);
+    if (c.pack) part("pack", c.pack, x, y, 0, pitch, twist);
+    const head = [x, y + 0.568, pitch * 0.65, -0.022, glance];
+    part("face", c.skin, ...head);
+    part(c.long ? "long" : "crop", c.hair, ...head);
+    if (c.cap) part("cap", c.cap, ...head);
+  }
+
+  // follow the previous link's local down axis so elbows and knees stay
+  // connected through any combination of bend, splay and whole-body spin.
+  function link(name, tint, length, pitch, bank = 0) {
+    const m = joint.matrix.elements;
+    part(name, tint, m[12] - length * m[4], m[13] - length * m[5], m[14] - length * m[6], pitch, 0, bank);
+  }
+
+  const first = [];
+  function drawFall(p, c) {
+    const { height, pitch, roll, yaw, age, force, rise } = p.fall;
+    const h = height / p.scale;
+    const airborne = rise === 0 ? fade((h - 0.24) / 0.65) * fade(age * 10) : 0;
+    const loose = airborne * (0.6 + 0.4 * force);
+    const laidOut = fade(age * 10) * (1 - fade(rise / 0.78));
+    const brace = Math.sin(Math.PI * rise);
+    const tilt = pitch + 0.48 * brace;
+    const reach = Math.sin(tilt) * Math.cos(roll);
+    const spread = Math.hypot(Math.sin(roll), reach);
+    const size = p.scale / (1 + 0.28 * Math.max(0, h - 0.92));
+    root.position.set(p.x, p.y + 0.01, p.z);
+    root.rotation.set(0, yaw + Math.atan2(-Math.sin(roll), reach), 0);
+    root.scale.set(size * c.width, 1, size * (1 + 1.3 * spread));
+    root.updateMatrix();
+    part("shadow", null, 0, 0, 0);
+
+    for (let i = 0; i < meshes.length; i++) first[i] = meshes[i].count;
+    root.position.y = p.y + height;
+    root.rotation.set(tilt, yaw, roll, "YXZ");
+    root.scale.set(p.scale * c.width, p.scale, p.scale);
+    root.updateMatrix();
+    part("hips", c.pants, 0, 0, 0);
+    torso(c, 0, 0, 0.039, 0, 0.28 * Math.sin(c.look) * (1 - rise));
+    for (const side of [-1, 1]) {
+      // in the air, limbs lag the torso. on the ground, pull the feet in
+      // under the knees before transferring weight from palms to soles.
+      const wave = side * Math.sin(c.look + age * 6.3);
+      const bank = side * (0.15 * laidOut + 0.28 * loose);
+      const z = (0.785 + 0.033 * side) * laidOut;
+      const down = (rise ? h : 0.9 - 0.73 * laidOut) - 0.087;
+      const bend = Math.acos(fade(Math.hypot(z, down) / (0.848 * Math.cos(bank))));
+      const angle = (rise ? -tilt : Math.PI * 0.5 * laidOut) - Math.atan2(z, down);
+      const upper = (angle - bend) * (1 - airborne) + airborne * (-0.66 + 0.4 * wave);
+      const lower = (angle + bend) * (1 - airborne) + airborne * (0.6 + 0.49 * wave);
+      const foot = rise ? -tilt - Math.PI * 0.5 * (1 - fade(rise * 2.7)) : lower * airborne * 0.55;
+      part("thigh", c.pants, side * 0.091, 0, 0, upper, 0, bank);
+      link("calf", c.pants, 0.424, lower, bank);
+      link("shoe", c.shoes, 0.424, foot);
+
+      const arm = 0.11 + loose * (0.86 * wave - 0.7) + 0.76 * brace;
+      const elbow = arm - 0.31 - loose * (0.6 - 0.25 * wave);
+      const splay = side * (0.092 + 0.45 * (1 - rise) * (1 + brace) + loose * (0.62 + 0.2 * wave));
+      part("sleeve", c.coat, side * 0.196, 0.441, 0.017, arm, 0, splay);
+      link("forearm", c.coat, 0.29, elbow, splay * 0.56);
+      link("hand", c.skin, 0.258, elbow);
+    }
+    if (h < 1.15) liftAboveGround(p.y);
+  }
+
+  // only inspect the few instances tumbling near the pavement. resolve
+  // contact as one body, even when a backpack or a shoe touches first.
+  function liftAboveGround(floor) {
+    let low = floor;
+    for (let i = 0; i < meshes.length; i++) {
+      const mesh = meshes[i];
+      const v = mesh.geometry.attributes.position.array;
+      const m = mesh.instanceMatrix.array;
+      for (let j = first[i] * 16; j < mesh.count * 16; j += 16)
+        for (let k = 0; k < v.length; k += 3)
+          low = Math.min(low, m[j + 1] * v[k] + m[j + 5] * v[k + 1] + m[j + 9] * v[k + 2] + m[j + 13]);
+    }
+    if (low >= floor) return;
+    for (let i = 0; i < meshes.length; i++)
+      for (let j = first[i]; j < meshes[i].count; j++)
+        meshes[i].instanceMatrix.array[j * 16 + 13] += floor - low;
+  }
+
   function draw(p) {
     const c = (p.clothes ??= style(p.style));
+    if (p.fall) return drawFall(p, c);
     const a = p.gait,
       motion = fade(p.walking),
       swing = Math.cos(a) * motion;
@@ -365,20 +452,15 @@ export function createPeople(scene, renderer, simulate) {
       hips = stride.hip;
     const sway = 0.014 * Math.sin(a) * motion;
     root.position.set(p.x, p.y, p.z);
-    root.rotation.y = p.yaw;
+    root.rotation.set(0, p.yaw, 0);
     root.scale.set(p.scale * c.width, p.scale, p.scale);
     root.updateMatrix();
     part("shadow", null, 0, 0.01, 0);
     part("hips", c.pants, sway, hips, 0, 0, swing * 0.065);
     const pitch = 0.039 + 0.08 * Math.max(0, p.walking - 1);
     const twist = -0.095 * swing;
-    part("coat", c.coat, sway, hips + breath, 0, pitch, twist);
-    if (c.pack) part("pack", c.pack, sway, hips + breath, 0, pitch, twist);
     const glance = p.look + (p.moving ? 0.14 : 0.46) * Math.sin(c.look + seconds * 1.31);
-    const head = [sway, hips + 0.568 + breath, pitch * 0.65, -0.022, glance];
-    part("face", c.skin, ...head);
-    part(c.long ? "long" : "crop", c.hair, ...head);
-    if (c.cap) part("cap", c.cap, ...head);
+    torso(c, sway, hips + breath, pitch, twist, glance);
     for (const side of [-1, 1]) {
       const leg = side === 1 ? stride : legPose(a + Math.PI, motion);
       const x = side * 0.091 + sway;
@@ -406,12 +488,16 @@ export function createPeople(scene, renderer, simulate) {
   }
   const meshes = Object.values(batches);
   const limit = renderer.domElement.clientWidth < 650 ? 64 : capacity;
+  const recovering = (p) => (p.fall || p.returnTo ? 1 : 0);
   let people = [];
   function update(pose, dt, flight, hour, closedRoad) {
     seconds += dt;
+    if (closedRoad && count) simulate.reset?.();
     people = closedRoad ? [] : simulate(pose, dt, flight, hour);
     for (const mesh of meshes) mesh.count = 0;
-    if (people.length > limit) people.sort((a, b) => a.distance2 - b.distance2);
+    // keep each impact and recovery on screen as a dense crowd moves closer.
+    if (people.length > limit)
+      people.sort((a, b) => recovering(b) - recovering(a) || a.distance2 - b.distance2);
     count = Math.min(people.length, limit);
     for (let i = 0; i < count; i++) draw(people[i]);
     for (const mesh of meshes) {
@@ -434,6 +520,7 @@ export function createPeople(scene, renderer, simulate) {
   }
   return {
     update,
+    reset: simulate.reset,
     dispose,
     get count() {
       return count;

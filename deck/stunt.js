@@ -13,10 +13,10 @@ export function stuntBest() {
   }
 }
 
-function records(raw, size, visit) {
+function records(raw, sizes, visit) {
   for (const entry of raw.split(";")) {
     const parts = entry.split(",");
-    if (parts.length !== size || parts.some((v) => !v.trim())) continue;
+    if (!sizes.includes(parts.length) || parts.some((v) => !v.trim())) continue;
     const values = parts.map(Number);
     if (!Number.isSafeInteger(values[0]) || values[0] < 0 || !values.every(Number.isFinite)) continue;
     visit(...values);
@@ -84,7 +84,8 @@ export function stunt(parking = []) {
     // exact publishes cumulative snapshots. count each id once, even if a
     // moving car keeps generating poses for several seconds after a shunt.
     if (broken !== lastBroken) {
-      records(broken, 3, (id) => {
+      // older recordings lack the last two contact normal fields.
+      records(broken, [3, 5], (id) => {
         if (posts.has(id)) return;
         posts.add(id);
         if (attempt.phase === "racing") award("Post down", 100);
@@ -92,7 +93,7 @@ export function stunt(parking = []) {
       lastBroken = broken;
     }
     if (parked !== lastParked) {
-      records(parked, 4, (id, x, z) => {
+      records(parked, [4], (id, x, z) => {
         if (cars.has(id)) return;
         const origin = parking[id] ?? origins.get(id);
         if (!origin) origins.set(id, [x, z]);

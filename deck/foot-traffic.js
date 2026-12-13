@@ -1,6 +1,7 @@
 // each walker has a stable route seed. simulate the blocks around the player,
 // rebuilding the distant walkers from their own movement clocks on re-entry.
 import { place } from "./location.js";
+import { carSweep, rejoin, strike, tumble } from "./walker-impacts.js";
 
 const tau = 2 * Math.PI;
 const cell = 96;
@@ -140,10 +141,9 @@ function move(p, driver, dt) {
   p.walking = mix(p.walking, moving, Math.min(1, dt * 12));
   p.gait = (p.gait + (dt * moving * p.speed * Math.PI) / (0.655 * p.scale)) % tau;
   p.look = mix(p.look || 0, alert ? -0.68 * Math.sign(side) : 0, Math.min(1, dt * 5));
-  if (gap < 3.2 && Math.abs(speed) > 2) p.hidden = true;
 }
 
-export function footTraffic(footways, activity = () => 1) {
+export function footTraffic(footways, activity = () => 1, ground = () => 0, clearance) {
   const cells = new Map();
   let id = 0;
   function add(path) {
@@ -164,9 +164,14 @@ export function footTraffic(footways, activity = () => 1) {
     originX = Infinity,
     originZ = Infinity;
   const visible = [];
+  let previous;
   function update(pose, dt, flight, hour = 14) {
     clock += dt;
     visible.length = 0;
+    const car = flight || pose.walking || pose.replay || pose.spectating || pose.room ||
+      pose.carriageway || pose.roadY > 0.3 ? null : pose;
+    const sweep = carSweep(previous, car, dt);
+    previous = car && { carX: car.carX, carZ: car.carZ, carHeading: car.carHeading, speed: car.speed };
     if (flight && flight.y > 85) return visible;
     const { x, z } = flight || pose;
     if (Math.hypot(x - originX, z - originZ) > 12) {
@@ -190,8 +195,14 @@ export function footTraffic(footways, activity = () => 1) {
       place.activityAt?.(hour).walking ?? 0.21 + 0.79 * ramp(Math.min((hour - 4) / 4, (24 - hour) / 5));
     for (const people of active.values())
       for (const p of people) {
-        move(p, pose, dt);
-        if (p.hidden || p.threshold > density) continue;
+        if (p.fall) tumble(p, dt, ground, clearance, car);
+        else {
+          const { x: startX, z: startZ } = p;
+          if (p.returnTo) rejoin(p, car, dt, ground);
+          else move(p, pose, dt);
+          if (!p.returnTo && p.threshold > density) continue;
+          if (sweep) strike(p, startX, startZ, sweep);
+        }
         const distance2 = (p.x - x) ** 2 + (p.z - z) ** 2;
         if (distance2 > 110 ** 2) continue;
         p.distance2 = distance2;
@@ -200,6 +211,13 @@ export function footTraffic(footways, activity = () => 1) {
     giveSpace(visible);
     return visible;
   }
+  update.reset = () => {
+    previous = null;
+    active.clear();
+    visible.length = 0;
+    originX = originZ = Infinity;
+    clock = 0;
+  };
   return update;
 }
 
@@ -208,8 +226,10 @@ export function footTraffic(footways, activity = () => 1) {
 function giveSpace(people) {
   for (let i = 1; i < people.length; i++) {
     const a = people[i];
+    if (a.fall) continue;
     for (let j = 0; j < i; j++) {
       const b = people[j];
+      if (b.fall) continue;
       const dx = a.x - b.x,
         dz = a.z - b.z;
       const gap = dx * dx + dz * dz;
