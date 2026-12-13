@@ -25,11 +25,13 @@ Run `bun exact.mjs web-build` from the same environment after making changes to 
 
 Open [the local game](http://127.0.0.1:8765/). All city geometry, textures, lighting and renderer code are in `deck/`. The scene loads without a map provider account or token.
 
-### New York
+### New York, Beirut and Dubai
 
 Run `./play-new-york` for [Midtown Drive](http://127.0.0.1:8775/). The first launch builds a separate Exact web app on the SSD. Subsequent launches use that build. Toronto can stay open on port 8765. See the [Midtown map and build notes](scene/nyc/README.md).
 
-You start on Seventh Avenue facing Times Square. Hold **W** to drive through the plaza district or follow the teal route to the Empire State Building. Press **M** to choose a race, a job or a landmark and **E** to get out and walk. Click the clock for time and weather. The New York edition covers ground travel. The flight and rail experiences are specific to Toronto.
+You start on Seventh Avenue facing Times Square. Hold **W** to drive through the plaza district or follow the teal route to the Empire State Building. Press **M** to choose a race, a job or a landmark and **E** to get out and walk. Click the clock for time and weather. Press **O** for the regional atlas. Try routing to Brooklyn, starting a time trial or flying over the Hudson. **B** opens nearby train departures. For a flight from JFK, LaGuardia or Newark, select the airport in the atlas.
+
+Run `./play-city beirut` for [Beirut Drive](http://127.0.0.1:8785/) or `./play-city dubai` for [Dubai Drive](http://127.0.0.1:8795/). These three [regional editions](scene/editions/README.md) share the atlas, transit and airport controls. The controls below describe Toronto.
 
 ## Controls
 
@@ -81,7 +83,7 @@ Press **M** and choose **Gardiner E** or **Gardiner W** to start near an on-ramp
 
 ## Time and street life
 
-The default day starts at 15:00 and lasts 24 real minutes. Select a preset or drag the slider to hold the time. Cycle resumes from the selected hour. Toronto follows the local wall clock, including daylight saving. Your browser remembers the mode and selected start time. All three modes use a repeating June 21 solar path for Toronto, based on [NOAA's solar equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF). Weather can change independently of the clock. The sun follows the same path in every season.
+The default day starts at 15:00 and lasts 24 real minutes. Select a preset or drag the slider to hold the time. Cycle resumes from the selected hour. Select **Toronto** to follow the local clock. This mode uses the current day of the year and UTC offset, including daylight saving, to estimate the sun’s path from [NOAA’s solar equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF). Fixed and Cycle repeat June 21. Your browser remembers the mode and selected start time. Weather can change independently of the clock.
 
 As daylight fades, watch for the red CN Tower, lit windows, headlights, brake lights and pools of light under the streetlamps. Knocking down a lamp removes its light. Try looking back at the city during a flight at sunset.
 

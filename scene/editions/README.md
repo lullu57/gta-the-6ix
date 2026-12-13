@@ -1,45 +1,67 @@
 # Independent web games
 
-Each game owns its app identity, origin, maps, collision geometry and saved progress. Launching a city uses its existing build if one is present. The other games can stay closed. Opening several games at once still shares the computer's memory and GPU.
+Run a launcher from the repository root. Each game has its own app identity, map, port and saved progress. The first launch builds the game. Later launches can reuse that build.
 
-| Game | Command from the repository root | Port | Save prefix |
+| Game | Command | Port | Build name |
 | --- | --- | --- | --- |
 | Toronto | `./play` | 8765 | `toronto-drive` |
 | New York | `./play-new-york` | 8775 | `midtown-drive` |
 | Beirut and Lebanon | `./play-city beirut` | 8785 | `beirut-drive` |
-| Downtown Dubai | `./play-city dubai` | 8795 | `dubai-drive` |
+| Dubai | `./play-city dubai` | 8795 | `dubai-drive` |
+
+The guide below covers New York, Beirut and Dubai. [Toronto](../../README.md) has its own map, transit tours and flight controls.
 
 ## Play
 
-Use W and S to drive and brake, A and D to steer, and Space for the handbrake. Drag to look around. Press M or tap the map to choose from twelve city events. Each city also has three time trials.
+Drive with **W/S**, steer with **A/D**, hold **Space** for the handbrake and drag to look around. Stop and press **E** to walk or return to your car. At the starting parking entrance, press **J** to enter, **E** to get out, then follow the **J** prompts for the lobby and roof. **Escape** returns you to the street.
 
-Beirut starts at Raouché on Général de Gaulle Avenue. Choose **Fly Lebanon** or press **F** in free drive. The car stops in place while you fly. Use W and S for throttle, A and D to bank, and the up and down arrows to climb or descend. Shift speeds up travel. Drag to look around and press C for an unobstructed view. The flight map opens with M or a tap on the mini map. Choose a marker or a point on the map to move there immediately. F returns to your car. On a touch screen use the on-screen arrows, speed buttons and Back to Beirut.
+**M** opens the detailed district map with twelve events. **R** opens the races menu, including three solo trials. Outside the starting district or in flight, **M** opens the regional atlas. **O** or **Atlas** opens it directly in free roam.
 
-The flight mode starts airborne and keeps the aircraft above the terrain. The map includes all of Lebanon and a buffer around it. The country's elevation grid has 180 m spacing. The national color layer uses 90 m pixels and the extra detail around Greater Beirut uses 12 m pixels. The simulator uses a simplified skyline for aerial Beirut and a separate, flat driving surface at street level. The rest of the country is flyable. Roads outside the district are visual detail.
+Select a destination or drop a pin. **Route** gives turn directions and recalculates if you leave the route. **Time trial** starts a timed drive over a route of at least 100 m. The timer starts when you move. Stay on course and in the car to record a local best for that start and finish. **Drive here** moves your car to a nearby road. **Fly over** puts you in the air above the pin.
 
-Dubai covers Downtown and adjoining parts of Business Bay, Al Wasl and Sheikh Zayed Road. Start on Sheikh Mohammed bin Rashid Boulevard looking toward the 828 m Burj Khalifa. The Dubai game supports driving and walking.
+| Starting district | Try a route to | Transit | Airports |
+| --- | --- | --- | --- |
+| Midtown Manhattan | Brooklyn Bridge or Newark | Subway and regional trains | JFK, LGA, EWR |
+| Beirut | Tripoli or Cedars of God | Buses | BEY |
+| Downtown Dubai | Dubai Marina or Palm Jumeirah | Metro, tram and monorail | DXB, DWC |
+
+**B** opens the nearest stop. Choose **Go to stop** if prompted, then select a departure and a destination. **Ride** advances the simulated timetable and places you on foot near the destination. Pick another departure to transfer, or press **Escape** to leave. Only selected services are modeled. The game skips the journey between stops.
+
+## From street to runway
+
+Press **F** for a quick runway start. To board from the street, select an airport in the atlas and choose **Drive to terminal**. Stop and follow the **J** prompts for **Gate shuttle**, **Board aircraft** and **Line up**. You can also select a runway and compatible aircraft in the atlas, then choose **Fly** or **Approach**.
+
+Hold **W** through liftoff. **W/S** change throttle, **A/D** steer or bank and the up and down arrows control pitch. **C** cycles cameras. **L** places the aircraft on final approach. Hold **Space** through touchdown until stopped, then press **F** to leave on foot at the terminal and **E** to get into the car. Leaving flight early with **F** returns you to your previous ground position.
+
+## How the map works
+
+The detailed district and the wider road network share one world. You can drive across the district edge. The atlas builds a route graph from shared road vertices and mapped one-way directions. It omits turn restrictions and live closures. A pin without nearby road access may only offer a flyover.
+
+[Staging](game.mjs) packages the current shared source and the selected city’s assets. [Regional geography](region.mjs) prepares the elevation grid, runway coordinates and building collision index for the renderer and Exact simulation. The game loads one compressed road and building dataset per region and draws nearby streets and buildings in chunks. Outlying buildings use simplified boxes. Terrain is leveled under the detailed district and airfields. The imagery, roads, bridges, tunnels, storefronts and terminals are approximate. These maps are for gameplay only.
+
+New York’s daily traffic and pedestrian patterns use 2024 NYC DOT samples. Beirut and Dubai use modeled patterns. See the [activity notes](activity/README.md), [New York](../nyc/region/README.md), [Lebanon roads](../beirut/region/README-sources.md), [terrain](../lebanon/README-sources.md) and [Dubai](../dubai/region/README-sources.md) for data sources. Each regional build also includes its own credits in `deck/map-sources.txt`.
 
 ## Build and test
 
-The launcher uses Bun, Git, tar, uv and the Exact checkout. The first build needs the engine's Rust toolchains, the pinned Git history and internet access for uncached dependencies. Source maps are checked in. Rebuilding or playing does not require an imagery service token.
+Use Bun, uv and the Exact checkout with its Rust toolchain. On the SSD, regional builds live in `/Volumes/Exact/cache/build`. Elsewhere set `EXACT` to the engine checkout. The launchers default to `target/cache/build` under the project when `EXACT_ROOT` is unset. Override `DRIVE_BUILDS` for Beirut and Dubai or `MIDTOWN_OUTPUT` for New York, including the final `/midtown-drive` directory. Map assets are checked in. Uncached dependencies need internet access.
 
-On the SSD, the two new projects live in `/Volumes/Exact/cache/build/beirut-drive` and `/Volumes/Exact/cache/build/dubai-drive`. Elsewhere set `EXACT` to the engine checkout and optionally `DRIVE_BUILDS` to an absolute directory. The default without the SSD environment is `target/cache/build`. Each project has its own `target/web-dist`. To publish independently, deploy just that city's output to its own origin with WebAssembly support.
+Use `--refresh` to repackage code and regional data with existing district geometry, or `--rebuild` to regenerate that geometry too. Add `--build-only` to skip serving or `--no-open` to serve without opening a browser. Each city produces its own `target/web-dist`. Avoid concurrent builds of the same city.
 
-Use `--rebuild` to regenerate the street geometry or `--refresh` to repackage code and terrain with existing street geometry. Use `--build-only` to skip serving and `--no-open` to serve without opening a browser. Do not run two builds of the same city concurrently.
-
-The staging script reads shared engine integration and driving assets at the fixed revision named in [stage.mjs](stage.mjs). It uses local survey data, landmarks, signs and events. No game reads another game's live output. Advancing the shared revision is an explicit change that requires rerunning both games' checks. Exact keeps the original project’s internal Rust crate names in build logs.
+Run the source checks from the repository root. Set `MIDTOWN_OUTPUT`, `BEIRUT_OUTPUT` or `DUBAI_OUTPUT` to the respective build directory to check routes against its final collision map.
 
 ```sh
-bun test scene/beirut/courses.test.mjs scene/dubai/courses.test.mjs scene/lebanon/cruise.test.mjs
-# with the relevant game running and an installed playwright chromium
-bun scene/editions/check.mjs beirut
-bun scene/editions/check.mjs dubai
-# with all four games running
-bun scene/editions/isolated.mjs
+bun test scene/nyc/courses.test.mjs scene/beirut/courses.test.mjs scene/dubai/courses.test.mjs
+bun test scene/editions/activity/profile.test.mjs scene/editions/trial.test.mjs
 ```
 
-Set `BEIRUT_OUTPUT` or `DUBAI_OUTPUT` to the corresponding app directory to test routes against the final clipped street network. Set `SHOTS` to a directory to save desktop and phone screenshots.
+Run `bun exact.mjs test-rust` from a staged regional build directory for the [airport and journey tests](tests.rs). For browser checks, start the relevant launcher and use Playwright Chromium. Run these from the repository root. Substitute `beirut` or `dubai` for `nyc` in the visit and journey checks. Set `SHOTS` to a directory for screenshots.
 
-## Data and limitations
-
-The buildings and road surfaces use original procedural artwork. Street elevations, bridges, entrances, storefronts and building exteriors are approximate. These are game maps and are unsuitable for real-world navigation. Credits, data licenses and reproduction details are included with the [Beirut street survey](../beirut/README-sources.md), [Lebanon terrain](../lebanon/README-sources.md) and [Dubai street survey](../dubai/README-sources.md).
+```sh
+bun scene/nyc/check.mjs
+bun scene/editions/check.mjs beirut
+bun scene/editions/check.mjs dubai
+bun scene/editions/visit.mjs nyc         # parking, rooftop, directions and transit
+bun scene/editions/journey.mjs nyc full  # boarding, takeoff, landing and regional travel
+bun scene/editions/journey.mjs nyc phone # touch controls and regional travel
+bun scene/editions/isolated.mjs          # requires all four games running
+```

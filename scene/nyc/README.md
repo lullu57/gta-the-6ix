@@ -21,9 +21,11 @@ Run these from the project root after mounting the SSD. The first build needs Bu
 ./play-new-york --no-open               # serve without opening a browser
 ```
 
-The launcher stages shared source files and a New York location profile in a separate app directory. It builds the scene and sidewalks from the snapshot, then generates Rust collision data and the Exact web bundle. The GLB retains the shared internal filename `bremner.glb`. The car models, renderer, physics and UI are shared. The start grid, landmarks, routes, local time, optional live weather coordinates, cab fleet and local records use the New York profile. Traffic and crowd density are simulated. This district has no rail services or aviation.
+The launcher stages shared source files and a New York location profile in a separate app directory. It builds the scene and sidewalks from the snapshot, then generates Rust collision data and the Exact web bundle. The GLB retains the shared internal filename `bremner.glb`. The car models, renderer, physics and UI are shared. The start grid, landmarks, routes, local time, optional live weather coordinates, cab fleet and local records use the New York profile. Traffic and crowd density follow daily profiles derived from 2024 NYC DOT counts.
 
-The map has six races, six jobs and ten landmark destinations. Choose Seventh Sprint to race south toward Penn Station. Last Train is a timed job ending at Grand Central. The driving events menu also has three solo trials. The city finale unlocks at eight stars.
+Midtown is the detailed starting district. Press **O** for the regional atlas and road routes through the five boroughs and into New Jersey. **B** opens nearby transit services. Rail routes use mapped alignments and simulated schedules. Choosing a stop advances the timetable and places you on foot near the station. The airport menu offers runway departures and approaches at JFK, LaGuardia and Newark. Roads and buildings beyond Midtown use simpler geometry. See the [regional map notes](region/README.md) for coverage and sources.
+
+The district map (**M**) has six races, six jobs and ten landmark destinations. Choose Seventh Sprint to race south toward Penn Station. Last Train is a timed job ending at Grand Central. The driving events menu also has three solo trials. The city finale unlocks at eight stars.
 
 ## Verify
 
