@@ -17,7 +17,17 @@ for (const [port, name] of builds) {
   assert.equal(includes(/\/(?:beirut-|lebanon-)/), name === "beirut-drive");
   assert.equal(includes(/\/(?:subway|streetcars|region|airports)\.json$/), name === "toronto-drive");
   const regional = name !== "toronto-drive";
-  for (const file of ["world.json.gz", "world.webp", "world.bin", "region-profile.json"])
+  assert.equal(includes(/\/toronto-lamps\.bin$/), !regional);
+  assert.ok(includes(/\/aerial-lights\.js$/));
+  assert.ok(includes(/\/night-windows\.js$/));
+  for (const file of [
+    "street-lights.js",
+    "lamp-layout.js",
+    "world.json.gz",
+    "world.webp",
+    "world.bin",
+    "region-profile.json",
+  ])
     assert.equal(
       assets.some((asset) => asset.name === "deck/" + file),
       regional,
