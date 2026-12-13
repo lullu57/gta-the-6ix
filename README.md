@@ -143,6 +143,8 @@ Pedestrians walk along 1,708 sidewalk routes and 3,185 crossing paths. They walk
 
 If a walker cannot get out of the way, the speed and direction of your car determine how far they tumble and slide. They can roll off the hood, bounce off a building, get back up and walk to their route. The web game simulates each impacted body at 120 Hz and animates its limbs around the hips. This response applies to local street pedestrians. Other players and transit passengers are separate.
 
+Look for two raccoons on the right sidewalk as you pull away from the Bremner start. Others forage alone or in pairs on sidewalks and in parks throughout Toronto. They look up when you approach on foot and scamper away from traffic. Visit at dusk or night to see more of them. Each browser simulates nearby wildlife locally, with a maximum of 32 animals on screen.
+
 Traffic density follows historical vehicle counts at the same 557 locations. Nearby cars follow lanes, signal turns, wait at intersections and leave room when a streetcar opens its doors. Signal timings and overnight volumes are simulated. Moving traffic yields to the player. A collision transfers a limited impulse to both cars, then the traffic car steers back into its lane.
 
 ### Road conditions

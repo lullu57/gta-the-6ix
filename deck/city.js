@@ -20,7 +20,7 @@ import { plantTrees } from "./trees.js";
 import { createCameraRig } from "./camera.js";
 import { navigation } from "./navigation.js";
 import { createProps } from "./props.js";
-import { streetClearance } from "./spatial.js";
+import { streetClearance, surfaceHeight } from "./spatial.js";
 import { createRaces } from "./race.js";
 import { createAircraft } from "./aircraft.js";
 import { loadRegion } from "./horizon.js";
@@ -30,6 +30,8 @@ import { createAirfield } from "./airfield.js";
 import { flightPose, createInstruments } from "./flight-deck.js";
 import { crowdActivity } from "./activity.js";
 import { createPedestrians } from "./pedestrians.js";
+import { createRaccoons } from "./raccoons.js";
+import { raccoonLife } from "./wildlife.js";
 import { cityClock } from "./clock.js";
 import { createTime } from "./time.js";
 import { cityTransit, transitData } from "./transit.js";
@@ -78,7 +80,7 @@ function mount(world) {
   const events = new AbortController();
   const { signal } = events;
   const sound = createAudio(el(".sound"), signal);
-  let walkers, transit, weather, places, garage, regional;
+  let walkers, wildlife, raccoons, transit, weather, places, garage, regional;
   let initialTrip, pendingArrival, online;
   let renderer, rig, drag, frame, timer, lighting, drawMap, bounds, trees, races, props, parking, parked;
   let broken = "",
@@ -225,7 +227,14 @@ function mount(world) {
       walkers,
       races.closedRoad,
     );
-    lighting.update(eye, hour, flight, damage);
+    const darkness = lighting.update(eye, hour, flight, damage);
+    const animals = wildlife?.update(
+      eye, dt, darkness, fleet, walkers.people, flight || replay || races.closedRoad || driver.room,
+    );
+    if (animals) {
+      raccoons.draw(animals);
+      if (view.dataset.raccoons !== String(animals.length)) view.dataset.raccoons = String(animals.length);
+    }
     regional?.light(camera, hour, flight);
     const sky = replay?.weather ?? conditions.kind;
     const precipitation = weather.update(camera, dt, sky, hour, flight, eye);
@@ -268,6 +277,7 @@ function mount(world) {
       zooming ||
       precipitation ||
       peopleMoving ||
+      animals?.length ||
       animating ||
       racing ||
       flying ||
@@ -502,6 +512,7 @@ function mount(world) {
         if (map.ariaExpanded === "true") toggleMap();
         rig?.reset?.();
         walkers?.reset?.();
+        wildlife?.reset();
         races?.reset();
         setMode("chase");
       }
@@ -668,6 +679,7 @@ function mount(world) {
     weather?.dispose();
     transit?.dispose();
     walkers?.dispose();
+    raccoons?.dispose();
     const maps = new Set([scene.environment, scene.background]);
     scene.traverse((obj) => {
       if (obj.isMesh) {
@@ -872,6 +884,12 @@ function mount(world) {
         driveMode = "chase";
       },
     });
+    if (place.key === "toronto-drive") {
+      const height = surfaceHeight(scene);
+      wildlife = raccoonLife(district, footways, (x, z) => Math.max(0.01, height(x, z)),
+        streetClearance(district, { parking, radius: 0.24 }));
+      raccoons = createRaccoons(scene);
+    }
     lighting = createTime(scene, renderer, sky, street, district);
     weather = createWeather(scene, renderer, district);
     places = createPlaces(view, scene, camera, cars, {

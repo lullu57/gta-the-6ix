@@ -1,5 +1,5 @@
-const gravity = 9.81;
-const tick = 1 / 120;
+export const gravity = 9.81;
+export const tick = 1 / 120;
 const tau = Math.PI * 2;
 const clamp = (n) => Math.max(0, Math.min(1, n));
 const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -29,9 +29,9 @@ export function carSweep(last, car, dt) {
   };
 }
 
-export function strike(p, x, z, sweep) {
+export function sweepImpact(p, x, z, sweep, bodyRadius) {
   if (!sweep || Math.abs(x - sweep.x) > sweep.reach || Math.abs(z - sweep.z) > sweep.reach) return;
-  const radius = 0.98 + 0.28 * p.scale;
+  const radius = 0.98 + bodyRadius * p.scale;
   let first = Infinity, nx, nz;
   for (const disc of sweep.discs) {
     const u = x - disc.x, v = z - disc.z;
@@ -51,6 +51,13 @@ export function strike(p, x, z, sweep) {
   if (first === Infinity) return;
   const closing = sweep.vx * nx + sweep.vz * nz;
   if (closing < 1.6) return;
+  return { nx, nz, closing };
+}
+
+export function strike(p, x, z, sweep) {
+  const impact = sweepImpact(p, x, z, sweep, 0.28);
+  if (!impact) return;
+  const { nx, nz, closing } = impact;
   const force = clamp((closing - 2) / 24);
   const vx = 0.24 * sweep.vx + 0.54 * closing * nx;
   const vz = 0.24 * sweep.vz + 0.54 * closing * nz;
@@ -81,14 +88,18 @@ function carContact(p, f, car, dt) {
   if (along > 2.22 || Math.abs(across) > 1.04) return;
   const top = 0.92 + 0.63 * smooth((2.22 - along) / 1.5);
   if (f.height > top) return;
-  f.height = top;
+  // a small body rolls up from bumper height over several steps.
+  f.height = Math.min(top, f.height + (f.maxLift ?? Infinity) * dt);
   f.vy = Math.max(f.vy, 0);
   const push = 5 * dt * (Math.sign(across) || f.side);
   f.vx += cos * push;
   f.vz += sin * push;
 }
 
-function fly(p, f, dt, ground, clearance, car) {
+// share the ballistic step between pedestrians and wildlife. only walkers
+// record wall contacts to retrace on the way back to a sidewalk.
+export function advanceImpact(p, ground, clearance, car, rest, route) {
+  const f = p.fall, dt = tick;
   const speed = Math.hypot(f.vx, f.vz);
   if (speed > 0) {
     const dx = f.vx / speed, dz = f.vz / speed;
@@ -101,10 +112,11 @@ function fly(p, f, dt, ground, clearance, car) {
       const impulse = 1.22 * Math.min(0, f.vx * x + f.vz * z);
       f.vx -= impulse * x;
       f.vz -= impulse * z;
-      // retrace deflections on foot so the return path cannot cut a corner.
-      const last = p.returnTo.via.at(-1) ?? p.returnTo;
-      if (Math.hypot(p.x - last.x, p.z - last.z) > 0.3)
-        p.returnTo.via.push({ x: p.x, z: p.z });
+      if (route) {
+        const last = route.via.at(-1) ?? route;
+        if (Math.hypot(p.x - last.x, p.z - last.z) > 0.3)
+          route.via.push({ x: p.x, z: p.z });
+      }
     }
   }
   const floor = ground(p.x, p.z);
@@ -112,7 +124,6 @@ function fly(p, f, dt, ground, clearance, car) {
   p.y = floor;
   f.vy -= gravity * dt;
   carContact(p, f, car, dt);
-  const rest = 0.17 * p.scale;
   if (f.height <= rest && f.vy < 0) {
     f.height = rest;
     const bounce = f.vy < -1.5 ? -0.16 * f.vy : 0;
@@ -124,7 +135,10 @@ function fly(p, f, dt, ground, clearance, car) {
   } else {
     f.grounded = false;
   }
+}
 
+function fly(p, f, dt, ground, clearance, car) {
+  advanceImpact(p, ground, clearance, car, 0.17 * p.scale, p.returnTo);
   // rotate about the hips in flight. stronger impulses carry enough angular
   // momentum for a full tumble. settle on the back before starting to rise.
   const t = clamp(f.age / f.airtime);

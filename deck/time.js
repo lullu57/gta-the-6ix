@@ -511,6 +511,7 @@ function cityLights(scene, district) {
       node.parent?.name.startsWith("parked-") ||
       node.parent?.parent?.name === "player-car" ||
       node.parent?.name === "pedestrians" ||
+      node.parent?.name === "raccoons" ||
       node.name.startsWith("street-")
     ) {
       streetShader(m, uniforms);
@@ -617,6 +618,7 @@ export function createTime(scene, renderer, sky, street, district) {
       renderer.shadowMap.needsUpdate = true;
     }
     lights(pose, lit, broken, flight);
+    return lit;
   }
   return { update };
 }
