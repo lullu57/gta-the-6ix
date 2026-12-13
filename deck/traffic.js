@@ -4,6 +4,7 @@ import * as T from "./three.js";
 import { place } from "./location.js";
 import { canvasMap } from "./surfaces.js";
 import { sunlight } from "./time.js";
+import { gardinerFlow } from "./gardiner-flow.js";
 import { trafficFlow } from "./traffic-flow.js";
 
 // the district exporter builds each lit lens from six or eight tapered quads.
@@ -227,10 +228,10 @@ function pavement(shadow) {
     } else {
       for (const x of [35, 61]) {
         ctx.save();
-        ctx.translate(x, 161);
+        ctx.translate(x, 128);
         ctx.scale(0.33, 1);
         const fade = ctx.createRadialGradient(0, 0, 0, 0, 0, 127);
-        fade.addColorStop(0, "#ffeeda51");
+        fade.addColorStop(0, "#ffeeda43");
         fade.addColorStop(0.64, "#ffeeda17");
         fade.addColorStop(1, "#ffeeda00");
         ctx.fillStyle = fade;
@@ -253,16 +254,52 @@ function pavement(shadow) {
   });
 }
 
+// a single billboard batch keeps the four lenses legible beyond the distance
+// where the actual light strips are smaller than a pixel.
+function lensGlow() {
+  return new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    uniforms: { brightness: { value: 0 } },
+    vertexShader: `
+      varying vec2 point;
+      varying vec3 tint;
+      void main() {
+        mat4 model = modelViewMatrix * instanceMatrix;
+        vec4 centre = model[3];
+        float side = instanceColor.b > .3 ? 1. : -1.;
+        float facing = dot(model[2].xyz*side, -normalize(centre.xyz));
+        tint = instanceColor * smoothstep(.05,.62,facing);
+        point = position.xy*2.;
+        centre.xy += position.xy * max(1.25,-centre.z*.023);
+        gl_Position = projectionMatrix * centre;
+      }`,
+    fragmentShader: `
+      varying vec2 point;
+      varying vec3 tint;
+      uniform float brightness;
+      void main() {
+        float glow = pow(max(0.,1.-length(point)),3.)*.52;
+        float core = 1.-smoothstep(.08,.24,length(point*vec2(.73,1.5)));
+        gl_FragColor = vec4(tint, brightness*(glow+core));
+      }`,
+  });
+}
+
 const paints = [0xf3f6f8, 0x355682, 0xf3f0ea, 0x273949, 0x89817c, 0xa03939, 0xabadba, 0x2c2f34].map(
   (t) => new T.Color(t),
 );
 const crossover = [0xc12a30, 0x9aacbc, 0x272a30, 0xecdfba, 0x1b4263, 0xa2221d].map((t) => new T.Color(t));
 
 export function createTraffic(scene, district, cars, trafficData, services) {
-  const capacity = 32;
+  const streetCapacity = 32;
+  const elevatedCapacity = place.key === "toronto-drive" ? 32 : 0;
+  const expressway = elevatedCapacity && gardinerFlow(elevatedCapacity);
+  const capacity = streetCapacity + elevatedCapacity;
   const baked = scene.getObjectByName("green");
   const heads = signalHeads(baked?.geometry?.attributes.position);
-  const flow = trafficFlow(district.roads, trafficData.sites, heads, capacity, services);
+  const flow = trafficFlow(district.roads, trafficData.sites, heads, streetCapacity, services);
   const root = new T.Object3D();
   root.name = "traffic";
   const meshes = [];
@@ -290,6 +327,7 @@ export function createTraffic(scene, district, cars, trafficData, services) {
   const yellow = taxis && new T.Color(0xffbe0a).multiplyScalar(1.22);
   const patch = batch(new T.PlaneGeometry(3.05, 6.1).rotateX(-Math.PI / 2), pavement(true));
   const spill = batch(new T.PlaneGeometry(5.7, 12).rotateX(-Math.PI / 2), pavement(false));
+  const glow = batch(new T.PlaneGeometry(), lensGlow(), capacity * 4);
   const signalMesh = batch(
     new T.CylinderGeometry(0.148, 0.148, 0.014, 10).rotateX(Math.PI / 2),
     lensMaterial,
@@ -323,14 +361,16 @@ export function createTraffic(scene, district, cars, trafficData, services) {
     lastSignal = -1;
   function update(pose, dt, flight, hour, people, trams, closedRoad) {
     seconds += dt;
-    const fleet = closedRoad ? [] : flow.update(pose, dt, flight, hour, people, trams);
+    const streets = closedRoad ? [] : flow.update(pose, dt, flight, hour, people, trams);
     if (dt > 0)
-      transfer(flight || pose.spectating || pose.replay ? null : pose, fleet, dt, (hit) =>
+      transfer(flight || pose.spectating || pose.replay ? null : pose, streets, dt, (hit) =>
         trafficImpact([++contacts, ...hit.map((n) => n.toFixed(5))].join(",")),
       );
+    const fleet = expressway && !closedRoad ? streets.concat(expressway(pose, dt, flight)) : streets;
     const { lights } = sunlight(hour);
     frontColor.setRGB(0.35 + 0.85 * lights, 0.4 + 0.82 * lights, 0.46 + 0.72 * lights);
     spill.material.opacity = lights;
+    glow.material.uniforms.brightness.value = lights;
     tag.material.color.setScalar(0.33 - 0.18 * lights);
     for (const mesh of meshes) if (mesh !== signalMesh) mesh.count = 0;
     const signalTick = Math.floor(seconds * 10);
@@ -341,7 +381,7 @@ export function createTraffic(scene, district, cars, trafficData, services) {
         const { x, y, z, dx, dz, color } = head;
         if ((x - (flight || pose).x) ** 2 + (z - (flight || pose).z) ** 2 > 420 * 420) continue;
         obj.position.set(x - 0.018 * dx, y, z - 0.018 * dz);
-        obj.rotation.y = Math.atan2(dx, dz);
+        obj.rotation.set(0, Math.atan2(dx, dz), 0);
         obj.updateMatrix();
         add(signalMesh, color === "green" ? green : off, 0, 0, 0);
         add(signalMesh, color === "amber" ? amberLight : off, 0, 0.43, 0);
@@ -352,8 +392,8 @@ export function createTraffic(scene, district, cars, trafficData, services) {
       const suv = c.style % 4 === 3;
       const taxi = taxis && !suv && c.style % 3 === 0;
       const m = models[Number(suv)];
-      obj.position.set(c.x, 0.018, c.z);
-      obj.rotation.y = Math.atan2(c.dx, c.dz);
+      obj.position.set(c.x, (c.roadY ?? 0) + 0.018, c.z);
+      obj.rotation.set(-(c.roadPitch ?? 0), Math.atan2(c.dx, c.dz), 0, "YXZ");
       obj.updateMatrix();
       add(
         m.shapes[0],
@@ -380,7 +420,13 @@ export function createTraffic(scene, district, cars, trafficData, services) {
       add(m.front, frontColor, 0, 0, 0);
       backColor.setRGB(c.braking ? 1 : 0.34 + 0.27 * lights, c.braking ? 0.027 : 0.004, 0.006);
       add(m.back, backColor, 0, 0, 0);
-      if (lights > 0.01) add(spill, null, 0, 0.025, 7.65);
+      if (lights > 0.01) {
+        add(spill, null, 0, 0.025, 7.65);
+        for (const side of [-1, 1]) {
+          add(glow, frontColor, side * 0.64, suv ? 0.84 : 0.7, suv ? 2.01 : 2.22);
+          add(glow, backColor, side * 0.57, suv ? 1.05 : 0.94, suv ? -2 : -2.19);
+        }
+      }
       if (c.indicator && seconds % 0.82 < 0.41)
         add(
           amber,
