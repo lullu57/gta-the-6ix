@@ -21,7 +21,8 @@ fi
 
 echo "Keep this window open while playing."
 open "$home"
-if [[ -z "${GAME_URL:-}" ]] && ! curl -fsS --max-time 2 http://127.0.0.1:8765/app.plan >/dev/null 2>&1; then
+# the game may still be open after its phone service exits.
+if [[ -z "${GAME_URL:-}" ]]; then
   ./play --no-open
 fi
 if [[ -n "$site_pid" ]]; then wait "$site_pid"; fi
