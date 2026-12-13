@@ -1,14 +1,46 @@
 # GTA: The 6ix
 
-*Greater Toronto Area*
+Drive, walk and fly through the Greater Toronto Area in your browser. Explore on your own or meet other drivers downtown.
+
+**[Play The 6ix](https://playthe6ix.com/play/)** · [Trailer and map](https://playthe6ix.com/) · [Support the project](https://github.com/sponsors/rami-maalouf?frequency=one-time) · [MIT license](LICENSE) · [Data and asset credits](NOTICES.md)
+
+![Illustration of two cars on the Gardiner Expressway at sunset with the CN Tower in the background](launch/public/media/driver-ace.webp)
+
+## Run a local game
+
+The repository includes the Toronto scene and local renderer. The solo game runs without a sign-in, a Cloudflare account or a map API key. Use a browser with WebGPU, WebGL 2 and hardware acceleration enabled.
+
+Install Git, [Bun](https://bun.sh/) and Rust via [rustup](https://rustup.rs/). Follow the [Exact prerequisites](https://github.com/expo/exact/tree/e1d19108811792027266e7184f8c1d5321cf5aea#quick-start) for your platform. This uses the public Exact revision tested with the web build. The generated launcher records an older revision, so it may print a version notice.
+
+```sh
+git clone https://github.com/rami-maalouf/gta-the-6ix.git
+git clone https://github.com/expo/exact.git expo-exact
+cd expo-exact
+git checkout --detach e1d19108811792027266e7184f8c1d5321cf5aea
+bun scripts/exact.mjs setup
+cd ../gta-the-6ix
+export EXACT="$PWD/../expo-exact"
+bun install --cwd scene --frozen-lockfile
+bun exact.mjs web --port 8765
+```
+
+Open [the local game](http://127.0.0.1:8765/). To work on the public site, run `bun launch/serve.mjs` from the game folder in a second terminal and open [the landing page](http://127.0.0.1:8790/). See the [launch guide](launch/README.md) for the site tests and [hosting guide](hosting/README.md) for sign-in, multiplayer and local phone pairing.
+
+For a separate deployment, configure your own domain, database, email and credentials in [the hosting project](hosting/). Replace the Observe project ID in [app.json](app.json) with your own or remove the Observe launch and module settings. Keep secrets out of Git.
+
+## License
+
+The [MIT License](LICENSE) covers the original software and documentation, including commercial reuse. Include the copyright and license notice with copies or substantial portions. [Notices and credits](NOTICES.md) describe the separate terms for third-party code, maps, models, fonts, media and branding.
+
+## Explore Toronto
 
 Start beside Rogers Centre on Bremner Boulevard. Follow the teal route along Bremner, Lower Simcoe, Front and Yonge to the Eaton Centre entrance by Dundas. Look up at the pedestrian bridge where it crosses Queen, or get out at the mall and walk around the square. For the waterfront, turn right on Rees Street and right again under the Gardiner onto Queens Quay West.
 
 For a first flight, press **F** or click **Fly** for a Porter Dash 8-400 at Billy Bishop. Press **P** or select **YYZ** for an Air Canada A220-300 at Pearson. Hold **W** through liftoff, then release it. Press **C** for the cockpit or **T** for a terminal panorama while stopped. Starting the takeoff roll brings the camera back to the plane.
 
-The playable web district covers 19.25 km² of central Toronto, from the waterfront north to Bloor and beyond. Press **M** and choose a gold landmark label for directions to Kensington, U of T, Queen’s Park, the ROM, St. Lawrence Market or the Distillery District. The map contains 11,811 mapped building shapes, 174 parks and 415 street names across 240.8 km of roads, counting each side of a divided road separately. The roads and footprints come from local map extracts. The skyline, glass atrium, storefronts, props and road widths are artistic reconstructions. Four Queen Street blocks marked for construction use their open alignment in the game. You can drive above Lake Shore on the Gardiner, park under Bremner and take a lift to the roof. This build runs the single-player game. The multiplayer prototype runs separately.
+The playable web district covers 19.25 km² of central Toronto, from the waterfront north to Bloor and beyond. Press **M** and choose a gold landmark label for directions to Kensington, U of T, Queen’s Park, the ROM, St. Lawrence Market or the Distillery District. The map contains 11,811 mapped building shapes, 174 parks and 415 street names across 240.8 km of roads, counting each side of a divided road separately. The roads and footprints come from local map extracts. The skyline, glass atrium, storefronts, props and road widths are artistic reconstructions. Four Queen Street blocks marked for construction use their open alignment in the game. You can drive above Lake Shore on the Gardiner, park under Bremner and take a lift to the roof.
 
-## Play locally
+### Existing SSD launcher
 
 On SSK SSD, open the exact folder and double-click **Play Toronto Drive.command**. This mounts the workspace and opens the game in your browser. Use a browser with WebGPU, WebGL 2 and hardware acceleration enabled. Press Control-C in the server Terminal before ejecting Exact, then eject SSK SSD.
 
@@ -22,8 +54,6 @@ bun exact.mjs web --port 8765
 ```
 
 Run `bun exact.mjs web-build` from the same environment after making changes to refresh the packaged game used by the Finder launcher. The game source, Rust targets and local web builds live on the SSD. The original Mac project path is a link to this folder.
-
-Open [the local game](http://127.0.0.1:8765/). All city geometry, textures, lighting and renderer code are in `deck/`. The scene loads without a map provider account or token.
 
 ### New York, Beirut and Dubai
 
@@ -256,7 +286,7 @@ Contains information licensed under the [Open Government Licence - Toronto](http
 
 The [TTC schedule feed](https://open.toronto.ca/dataset/ttc-routes-and-schedules/) from December 20, 2026 to January 2, 2027 supplies the streetcar routes, service destinations, stop positions and subway distances. The streetcar importer follows the most frequent rail pattern in each direction and skips replacement buses. It matches these patterns to local tracks. The streetcars and trains are original models. References include the [TTC floor plan](https://cdn.ttc.ca/-/media/Project/TTC/DevProto/Images/Home/Safety-and-Security/StreetCarCameras_v4.jpg) and [Flexity fleet photos](https://www.barraclou.com/bus/toronto/flexity.html).
 
-Airport layouts, regional scenery, roads, building footprints, height data and tree locations are derived from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The extracted data in `scene/toronto.json`, `scene/neighbourhood.json`, `deck/district.json`, `deck/carriageways.js`, `logic/src/carriageways.rs`, `deck/footways.json`, `deck/streetcars.json`, `deck/subway.json`, `logic/src/district.rs`, `logic/src/route.rs`, `logic/src/airspace.rs`, `logic/src/airports.rs`, `deck/airports.json`, `deck/region.json`, `deck/region-0.webp`, `deck/region-1.webp` and `logic/src/skyline.bin` are available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Some building heights use storey estimates. The landmark profiles, façade patterns, widths, parking pockets and other details are artistic reconstructions.
+Airport layouts, regional scenery, roads, building footprints, height data and tree locations are derived from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The extracted data in `scene/toronto.json`, `scene/neighbourhood.json`, `deck/district.json`, `deck/carriageways.js`, `logic/src/carriageways.rs`, `deck/footways.json`, `deck/streetcars.json`, `deck/subway.json`, `logic/src/district.rs`, `logic/src/route.rs`, `logic/src/airspace.rs`, `logic/src/airports.rs`, `deck/airports.json`, `deck/region.json`, `deck/region-0.webp`, `deck/region-1.webp`, their mobile variants, `deck/toronto-lamps.bin` and `logic/src/skyline.bin` are available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Some building heights use storey estimates. The landmark profiles, façade patterns, widths, parking pockets and other details are artistic reconstructions.
 
 [Poly Haven](https://polyhaven.com/license) provides the CC0 photographs and HDR environments. The assets are [Asphalt 02](https://polyhaven.com/a/asphalt_02), [Concrete Pavement 02](https://polyhaven.com/a/concrete_pavement_02), [Concrete Wall 004](https://polyhaven.com/a/concrete_wall_004), [Red Brick 03](https://polyhaven.com/a/red_brick_03), [Grass Path 2](https://polyhaven.com/a/grass_path_2), [Tree Small 02](https://polyhaven.com/a/tree_small_02), [Kloofendal 48d Partly Cloudy Pure Sky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) and [Urban Street 01](https://polyhaven.com/a/urban_street_01). The sky and reflection photographs were taken outside this simulated street.
 

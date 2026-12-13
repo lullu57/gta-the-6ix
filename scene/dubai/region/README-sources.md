@@ -11,6 +11,10 @@ This pack spans 55.6 km north to south and 53.4 km west to east. The detailed Do
 
   > produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
 
+  > The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
+
+  When sharing these elevation data or modifications, keep both notices and pass on the obligations in [Article 6 of the Copernicus WorldDEM-30 licence](https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf) to subsequent users. Do not imply endorsement by the providers.
+
 ## Highway geometry
 
 [Motorways](../deck/motorways.bin) uses the same Geofabrik source and ODbL terms as the regional road graph. The sample covers 1,161 mapped ways including 701 ramp and connector ways in the coastal corridor south of Downtown. The 460.7 km total counts each carriageway separately. It excludes the centre of the city and does not represent the length of distinct highways.
