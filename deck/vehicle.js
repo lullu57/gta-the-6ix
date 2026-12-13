@@ -333,10 +333,8 @@ function crumple(body) {
 }
 
 export function createVehicle(scene, cars, camera, gt) {
-  const models = {
-    sedan: touringCar(cars[0], false),
-    trail: touringCar(cars[1], true),
-  };
+  const models = { sedan: touringCar(cars[0], false) };
+  if (cars[1]) models.trail = touringCar(cars[1], true);
   if (gt) models.gt = vectorGT(gt, plate());
   let current = models.gt || models.sedan;
   const ground = curbHeight(scene);
@@ -408,6 +406,7 @@ export function createVehicle(scene, cars, camera, gt) {
     effects?.reset();
   }
   return {
+    root: car,
     update: updateVehicle,
     reset,
     get body() {

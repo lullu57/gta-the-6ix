@@ -149,9 +149,8 @@ function labels(models) {
 }
 
 function model(scene, sedan, driver, index) {
-  const vehicle = createVehicle(scene, sedan);
-  const body = vehicle.body,
-    root = body.parent;
+  const vehicle = createVehicle(scene, [sedan]);
+  const { body, root } = vehicle;
   root.name = "rival-" + driver.name.toLowerCase();
   livery(body.children[0].material, driver, index);
   const plate = body.children.find(
