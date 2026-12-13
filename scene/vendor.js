@@ -27,6 +27,11 @@ export {
   Vector2,
   Vector3,
   WebGLRenderer,
+  WebGLRenderTarget,
+  MeshPhysicalMaterial,
+  TorusGeometry,
+  SphereGeometry,
+  FrontSide,
   RepeatWrapping,
   SRGBColorSpace,
   EquirectangularReflectionMapping,
@@ -37,3 +42,4 @@ export {
 export { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 export { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 export { HDRLoader } from "three/addons/loaders/HDRLoader.js";
+export { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
