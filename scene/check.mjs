@@ -39,15 +39,16 @@ async function waterfront(page) {
     [3, -329],
     [14, -336],
     [24, -341],
-    [34, -345],
-    [47, -349],
-    [75, -358],
-    [85, -362],
-    [101, -368],
-    [128, -376],
-    [140, -379],
-    [166, -386],
-    [186, -391],
+    // keep to the southbound side of the yellow line through the underpass.
+    [34, -344],
+    [47, -347.5],
+    [75, -356.5],
+    [85, -360],
+    [101, -366],
+    [128, -374],
+    [140, -377],
+    [166, -384],
+    [186, -389.5],
     [194, -393],
     [199, -392],
     [202, -383],
@@ -58,7 +59,11 @@ async function waterfront(page) {
   ];
   let index = 1,
     pose,
-    worstImpact = 0;
+    worstImpact = 0,
+    trafficImpact = 0,
+    previousImpact = 0,
+    previousContact = "",
+    contactTick = -Infinity;
   const held = new Set();
   async function hold(key, on) {
     if (held.has(key) === on) return;
@@ -73,9 +78,29 @@ async function waterfront(page) {
   const started = Date.now();
   let last = 0;
   while (Date.now() - started < 48000) {
-    pose = await page.getByTestId("city-pose").evaluate((el) => el.textContent.split(",").map(Number));
+    const { position, contact, ticks } = await page.evaluate(() => ({
+      position: document.querySelector("[data-testid=city-pose]").textContent.split(",").map(Number),
+      contact: document.querySelector("[data-testid=traffic-input]").value,
+      ticks: Number(document.querySelector("[data-testid=ticks]").textContent),
+    }));
+    pose = position;
     const [x, z, heading, , , , , speed, steer, , impact] = pose;
-    worstImpact = Math.max(impact, worstImpact);
+    // measure street clearance separately from cars crossing the route. a
+    // traffic impulse is published on the next tick, then decays over time.
+    if (contact && contact !== previousContact) {
+      previousContact = contact;
+      contactTick = ticks;
+    }
+    if (impact > previousImpact) {
+      const [, cx, cz] = contact.split(",").map(Number);
+      if (ticks - contactTick <= 6 && Math.hypot(x - cx, z - cz) < 7) {
+        trafficImpact = Math.max(trafficImpact, impact);
+      } else {
+        worstImpact = Math.max(worstImpact, impact);
+        if (impact >= 0.25) console.log("Street collision", index, pose);
+      }
+    }
+    previousImpact = impact;
     const distance = (i) => Math.hypot(path[i][0] - x, path[i][1] - z);
     const ahead = speed > 11 ? 11 : 7;
     while (index < path.length - 1 && distance(index) < ahead) index++;
@@ -104,9 +129,11 @@ async function waterfront(page) {
   );
   await page.keyboard.up("Space");
   const street = await page.locator(".street").textContent();
-  console.log("Rees to Queens Quay", street, pose, "max impact", worstImpact);
+  console.log("Rees to Queens Quay", street, pose, { worstImpact, trafficImpact });
   await shot(page, "waterfront");
   assert.equal(street, "Queens Quay W");
+  assert.equal(await page.getByTestId("broken").textContent(), "");
+  assert.equal(await page.getByTestId("parked").textContent(), "");
   assert.ok(pose[0] > 210 && pose[1] > -333 && worstImpact < 0.25);
 }
 
@@ -203,9 +230,9 @@ try {
   await page.keyboard.up("Space");
   await reset();
   assert.equal(await page.getByTestId("parked").textContent(), "");
-  // face the bremner lamp at the regular spawn. a timed turn changes
-  // trajectory with gearing, grip and frame delivery.
-  const [x, z] = start.split(",").map(Number);
+  // start beside the bremner lamp to avoid crossing traffic. a timed
+  // turn from the regular spawn changes trajectory with each powertrain.
+  const [x, z] = [-6, -301];
   const heading = Math.atan2(-16.1 - x, z + 288.57);
   await page.evaluate(
     async (grid) => {
@@ -214,7 +241,7 @@ try {
     },
     { x, z, heading },
   );
-  await waitPose(page, 2, Number(heading.toFixed(5)));
+  await waitPose(page, 0, x);
   await page.keyboard.down("w");
   await page.waitForFunction(
     () => document.querySelector("[data-testid=broken]")?.textContent?.length > 0,
