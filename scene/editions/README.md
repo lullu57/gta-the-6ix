@@ -60,8 +60,9 @@ Run `bun exact.mjs test-rust` from a staged regional build directory for the [ai
 bun scene/nyc/check.mjs
 bun scene/editions/check.mjs beirut
 bun scene/editions/check.mjs dubai
-bun scene/editions/visit.mjs nyc         # parking, rooftop, directions and transit
+bun scene/editions/visit.mjs nyc         # garage, roof, transit and a complete time trial
 bun scene/editions/journey.mjs nyc full  # boarding, takeoff, landing and regional travel
 bun scene/editions/journey.mjs nyc phone # touch controls and regional travel
 bun scene/editions/isolated.mjs          # requires all four games running
+bun scene/editions/pins.mjs /Volumes/Exact/cache/build/beirut-drive/target/web-dist
 ```

@@ -8,6 +8,8 @@
     500 14px/1.4 system-ui,
     sans-serif;
 }
+[data-room] .metro-service,
+[data-clean] .metro-service .metro-near,
 [data-testid="world"] .metro-service [hidden] {
   display: none !important;
 }
