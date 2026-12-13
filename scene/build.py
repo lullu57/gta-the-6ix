@@ -1611,8 +1611,10 @@ def gardiner():
     shape = decks.buffer(6.9, quad_segs=3).simplify(0.12)
     surface("asphalt", shape, 11.2, 8.2)
     surface("concrete", shape, 9.6)
-    edges("concrete", shape, 9.6, 12.1)
-    surface("stone", shape.difference(shape.buffer(-0.37)), 12.1)
+    edges("concrete", shape, 9.6, 11.2)
+    import gardiner as expressway
+
+    expressway.build(sys.modules[__name__], city.data)
     for line in parts(decks, LineString):
         for s in range(12, int(line.length), 32):
             p, angle = pose(line, s)

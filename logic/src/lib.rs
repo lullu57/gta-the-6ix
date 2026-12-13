@@ -55,6 +55,7 @@ fn publish_position(w: &mut World, ticks: u64) {
         d.brake,
     );
     w.publish("damage", d.damage() as f64);
+    w.publish("highway", d.highway_pose());
     w.publish("room", d.visit.room.as_str());
     w.publish("parked", d.parked_pose());
     w.publish("broken", d.broken.as_str());
@@ -200,7 +201,7 @@ impl Game for TorontoDrive {
             let configured = driver.configure(&options.vehicle);
             let before = driver.impact;
             let contact = driver.traffic_contact(&options.traffic);
-            let moved = location::FLIGHT && driver.enter(&options.visit);
+            let moved = location::FLIGHT && driver.highway == 0 && driver.enter(&options.visit);
             let weather = if driver.visit.room.is_empty() {
                 &options.weather
             } else {

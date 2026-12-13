@@ -4,6 +4,7 @@ shape Hud
   flight: string
   broken: string
   parked: string
+  highway: string
   ticks: number
   room: string
   damage: number
@@ -69,6 +70,7 @@ component TorontoDrive
         text hud.room testId="room" aria-hidden=true font-size=0
         text hud.flight testId="flight" aria-hidden=true font-size=0
         text hud.broken testId="broken" aria-hidden=true font-size=0
+        text hud.highway testId="highway" aria-hidden=true font-size=0
         text hud.parked testId="parked" aria-hidden=true font-size=0
         text `${hud.ticks}` testId="ticks" aria-hidden=true font-size=0
         row testId="dashboard" position="absolute" bottom=36 right=24 align-items="center" gap=8

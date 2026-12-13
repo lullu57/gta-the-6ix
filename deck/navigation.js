@@ -1,3 +1,5 @@
+import { carriageways } from "./carriageways.js";
+import { approaches } from "./gardiner.js";
 import { place } from "./location.js";
 // local x is south, local z is west. every view of the map faces north.
 import { eventColor } from "./events.js";
@@ -8,6 +10,8 @@ const landmarks = place.landmarks ?? [
   [...eaton, "Eaton Centre"],
   [-209, -357, "CN Tower"],
   [-92, -192, "Rogers Centre"],
+  [-53.11, -1179.74, "Island ferry"],
+  ...approaches.map(({ x, z, name }) => [x, z, name]),
   [-1118.77, -2557.4, "Distillery"],
   [-1568.6, 854.67, "Kensington"],
   [-3020.84, 183.1, "ROM"],
@@ -73,7 +77,19 @@ export function navigation(button, district, region) {
       );
     }
   }
+  if (place.flight) {
+    for (const lane of carriageways) {
+      path(lane);
+      pen.lineWidth = 10;
+      pen.strokeStyle = "#172435";
+      pen.stroke();
+      pen.lineWidth = 6;
+      pen.strokeStyle = "#d8ab61";
+      pen.stroke();
+    }
+  }
   function street(pose) {
+    if (pose.carriageway) return approaches[pose.carriageway - 1].name;
     let best = Infinity,
       label = place.district;
     for (const { x, z, dx, dz, square, name } of nearby.at(pose.x, pose.z)) {

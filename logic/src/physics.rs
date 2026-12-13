@@ -4,6 +4,8 @@ use exact_game::*;
 use std::fmt::Write;
 use std::sync::LazyLock;
 
+#[path = "gardiner.rs"]
+mod gardiner;
 #[path = "places.rs"]
 mod places;
 #[path = "powertrain.rs"]
@@ -63,6 +65,7 @@ pub(super) struct Driver {
     pub car: Vec2,
     pub car_heading: f32,
     pub walking: bool,
+    pub highway: u8,
     pub steering: f32,
     pub slip: f32,
     pub impact: f32,
@@ -92,6 +95,7 @@ impl Default for Driver {
             car: START,
             car_heading: HEADING,
             walking: false,
+            highway: 0,
             steering: 0.,
             slip: 0.,
             impact: 0.,
@@ -190,7 +194,7 @@ impl Driver {
     }
 
     pub fn step(&mut self, axis: Vec2, brake: bool, interact: bool, dt: f32) -> bool {
-        if interact && self.change_mode() {
+        if interact && self.highway == 0 && self.change_mode() {
             return true;
         }
         if axis == Vec2::ZERO
@@ -223,7 +227,9 @@ impl Driver {
             self.drive(axis, brake, dt);
         }
         self.position += self.velocity * dt;
-        self.resolve_contacts(previous);
+        if !self.on_highway(previous.0, dt) {
+            self.resolve_contacts(previous);
+        }
         if self.velocity.length_squared() < 0.000001 {
             self.velocity = Vec2::ZERO;
         }
@@ -267,7 +273,7 @@ impl Driver {
     }
 
     fn drive(&mut self, axis: Vec2, handbrake: bool, dt: f32) {
-        let paved = !self.visit.room.is_empty() || on_road(self.position);
+        let paved = self.highway != 0 || !self.visit.room.is_empty() || on_road(self.position);
         let facing = self.forward();
         let along = self.velocity.dot(facing);
         let pace = along.abs();

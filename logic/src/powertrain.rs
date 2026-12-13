@@ -67,7 +67,7 @@ impl Driver {
             return false;
         }
         self.motor.contact = event.to_owned();
-        if self.walking || !self.visit.room.is_empty() {
+        if self.walking || self.highway != 0 || !self.visit.room.is_empty() {
             return false;
         }
         let mut parts = event.split(',');
