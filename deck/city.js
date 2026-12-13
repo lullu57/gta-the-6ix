@@ -2,6 +2,7 @@ import { createPlaces } from "./places.js";
 import { createGarage } from "./garage.js";
 import { approaches, highwaySigns } from "./gardiner.js";
 import { place } from "./location.js";
+import { hosted } from "./hosted.js";
 // exact owns the simulation. this camera reads the published local pose in metres.
 import { createLiveAir } from "./live-air.js";
 import { createWeather } from "./weather.js";
@@ -76,7 +77,7 @@ function mount(world) {
   const { signal } = events;
   const sound = createAudio(el(".sound"), signal);
   let walkers, transit, weather, places, garage, regional;
-  let initialTrip, pendingArrival;
+  let initialTrip, pendingArrival, online;
   let renderer, rig, drag, frame, timer, lighting, drawMap, bounds, trees, races, props, parking, parked;
   let broken = "",
     lastBroken,
@@ -131,10 +132,12 @@ function mount(world) {
     const dt = lastTime ? Math.min(0.05, Math.max(0, (now - lastTime) / 1000)) : 1 / 60;
     lastTime = now;
     if (transit.underground(dt)) {
+      online?.(null, now);
       schedule();
       return;
     }
     const replay = races.replay.frame(now);
+    online?.(flight || transit.active || pose.room || replay ? null : pose, now);
     garage?.update(pose, flight || transit.active || replay);
     const driver = replay ? { ...replay.pose, replay: true } : pose;
     const damage = replay?.broken ?? broken;
@@ -220,6 +223,7 @@ function mount(world) {
     }
     if (flight && !regional) drawMap.flight(flight);
     if (
+      online ||
       regional ||
       zooming ||
       precipitation ||
@@ -664,6 +668,15 @@ function mount(world) {
     trees = plantTrees(scene, JSON.parse(scenery.trees), maps);
     const positions = JSON.parse(scenery.parking);
     parking = parkCars(scene, cars, positions);
+    if (hosted && place.key === "toronto-drive" && new URLSearchParams(location.search).get("online") === "1") {
+      const style = document.createElement("link");
+      style.rel = "stylesheet";
+      style.href = "/online.css";
+      view.append(style);
+      const { sixOnline } = await import("/online.js");
+      if (signal.aborted) return;
+      online = sixOnline({ scene, camera, renderer, cars, view, signal, schedule });
+    }
     bounds = district.bounds;
     props = createProps(scene, district);
     races = createRaces(view, scene, cars[0], district, {

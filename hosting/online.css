@@ -1,0 +1,132 @@
+.road-view .online-drive {
+  position: absolute;
+  top: 72px;
+  right: 20px;
+  z-index: 2;
+  cursor: default;
+  color: #fff;
+}
+.road-view .online-drive button {
+  margin-left: auto;
+  height: 36px;
+  padding: 0 14px !important;
+  font-size: 13px !important;
+  font-variant-numeric: tabular-nums;
+}
+.online-drive i, .online-drive li::before {
+  content: "";
+  display: block;
+  height: 8px;
+  width: 8px;
+  border-radius: 50%;
+  background: var(--paint, #ffc472);
+}
+.online-drive[data-connected] i {
+  background: #78f6d5;
+  box-shadow: 0 0 7px #78f6d561;
+}
+.online-drive button[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.online-drive section {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 7px);
+  width: 205px;
+  max-height: calc(100dvh - 146px);
+  display: flex;
+  flex-direction: column;
+  background: #0b1726f5;
+  box-shadow: var(--rim);
+  border-radius: 18px;
+  padding: 14px;
+  font-size: 14px;
+}
+.online-drive section[hidden],
+[data-clean] .online-drive,
+[data-flight="true"] .online-drive,
+[data-transit] .online-drive,
+.road-view:has(.atlas[aria-expanded="true"], .event-picker:not([hidden]), .time-panel:not([hidden])) .online-drive {
+  display: none;
+}
+.online-drive ul {
+  overflow: auto;
+  touch-action: pan-y;
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+}
+.online-drive li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 1px;
+}
+.online-drive nav {
+  display: flex;
+  gap: 8px;
+}
+.road-view .online-drive a {
+  position: static;
+  text-shadow: none;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 40px;
+  text-align: center;
+  flex: 1;
+  border-radius: 13px;
+  background: #ffffff16;
+}
+.road-view .online-drive a:last-child {
+  color: #87f9dc;
+  background: #46d7bd20;
+}
+@media (pointer: coarse), (max-width: 800px), (max-height: 520px) {
+  .road-view .online-drive {
+    top: 60px;
+    right: 11px;
+  }
+}
+@media (max-width: 560px) {
+  .road-view .online-drive {
+    right: 58px;
+  }
+  .road-view .online-drive button {
+    max-width: calc(100vw - 242px);
+    padding: 0 10px !important;
+    gap: 6px;
+  }
+  .road-view .online-drive button span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .online-drive section {
+    right: -47px;
+  }
+}
+@media (max-width: 350px) {
+  .road-view .online-drive {
+    top: 151px;
+    right: 11px;
+  }
+  .road-view .online-drive button {
+    max-width: 140px;
+  }
+  .online-drive section {
+    right: 0;
+    max-height: calc(100dvh - 242px);
+  }
+}
+@media (pointer: coarse) and (max-height: 520px) {
+  .online-drive section {
+    padding: 10px 12px;
+    max-height: max(86px, calc(100dvh - 254px));
+  }
+  .online-drive section strong {
+    display: none;
+  }
+  .online-drive ul {
+    margin-top: 0;
+  }
+}

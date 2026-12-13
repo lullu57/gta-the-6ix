@@ -35,7 +35,7 @@ try {
   };
   await page.goto(origin + "/play/", { waitUntil: "domcontentloaded" });
   await page.locator("#email").fill("six-smoke-test@example.invalid");
-  await page.locator("form button[type=submit]").tap();
+  await page.locator("#signup button[type=submit]").tap();
   await page.locator(".connect-pad").waitFor({ timeout: 60000 });
   await page.locator(".loading").waitFor({ state: "hidden", timeout: 90000 });
   const tap = id => page.getByTestId(id).tap();

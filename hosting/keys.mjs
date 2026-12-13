@@ -18,7 +18,16 @@ if (!await Bun.file(secret).exists()) {
 if (!await Bun.file(dev).exists()) {
   await writeFile(dev, "SESSION_KEY=" + random() + "\n", options);
 }
-const { SESSION_KEY } = await Bun.file(secret).json();
+const keys = await Bun.file(secret).json();
+const { SESSION_KEY } = keys;
 if (!/^[\w-]{43}$/.test(SESSION_KEY)) {
   throw Error("invalid session key in .exact/hosting/session.json");
+}
+// keep guest and account signing keys independent and stable across deployments.
+if (!keys.BETTER_AUTH_SECRET) {
+  keys.BETTER_AUTH_SECRET = random();
+  await writeFile(secret, JSON.stringify(keys), { mode: 0o600 });
+}
+if (!/^BETTER_AUTH_SECRET=/m.test(await Bun.file(dev).text())) {
+  await writeFile(dev, "\nBETTER_AUTH_SECRET=" + random() + "\n", { flag: "a", mode: 0o600 });
 }

@@ -3,10 +3,13 @@ import landing from "./.build/landing.json";
 import media from "./.build/media.json";
 import { serveMedia } from "./media.js";
 import { session } from "./session.js";
+import { accountOrigin, authenticate, currentPlayer, joinDrive } from "./accounts.js";
+import { providers } from "./auth-config.js";
 import { place } from "../deck/location.js";
 import { flightFeed } from "../scene/air-feed.mjs";
 export { PhoneRooms } from "./rooms.js";
 export { Signups } from "./signups.js";
+export { DriveRooms } from "./drive-rooms.js";
 
 const flights = flightFeed();
 const pages = new Set(["/play/", "/controller/"]);
@@ -30,8 +33,9 @@ function destination(path, search = "") {
   return starts.has(target) ? target : "/play/";
 }
 
-function signup(path, status = 200, message = "") {
-  const html = gate.replace("__NEXT_PATH__", path).replace("__ERROR__", message);
+function signup(path, status = 200, message = "", account = {}) {
+  const state = JSON.stringify(account).replaceAll("<", "\\u003c");
+  const html = gate.replace("__NEXT_PATH__", path).replace("__ERROR__", message).replace("__ACCOUNT_STATE__", state);
   return new Response(html, {
     status,
     headers: {
@@ -54,9 +58,9 @@ async function authorize(request, env, auth, path) {
     const result = await registry.register(
       form.get("email"), form.get("updates") === "yes", await auth.signupBucket(),
     ).catch(() => "unavailable");
-    if (result === "invalid") return signup(next, 400, "Enter a valid email address to continue.");
-    if (result === "limited") return signup(next, 429, "Too many attempts. Try again in ten minutes.");
-    if (result !== "ok") return signup(next, 503, "We couldn’t save your signup. Please try again.");
+    if (result === "invalid") return signup(next, 400, "Enter a valid email address to continue.", providers(env));
+    if (result === "limited") return signup(next, 429, "Too many attempts. Try again in ten minutes.", providers(env));
+    if (result !== "ok") return signup(next, 503, "We couldn’t save your signup. Please try again.", providers(env));
     // this grants the same access to every browser. it conveys no identity or ownership.
     return new Response(null, {
       status: 303,
@@ -108,6 +112,13 @@ export default {
       if (publicAssets.has(url.pathname)) return assets(request, env, url, true);
     }
     if (!env.SESSION_KEY || env.SESSION_KEY.length < 32) return deny(503);
+    if (path.startsWith("/api/auth/") || path === "/drive") {
+      try {
+        return path === "/drive" ? await joinDrive(request, env) : await authenticate(request, env, destination);
+      } catch {
+        return deny(503);
+      }
+    }
     const local = request.headers.get("Origin") === url.origin;
     const auth = await session(request, env);
     if (request.method === "POST") return local ? authorize(request, env, auth, path) : deny();
@@ -117,6 +128,22 @@ export default {
     }
 
     const member = await auth.read("play") === "guest";
+    const online = url.searchParams.get("online") === "1";
+    if (path === "/account/" || path === "/account" || (path === "/play/" && (online || !member))) {
+      const origin = accountOrigin(env, url);
+      if (origin && origin !== url.origin) return Response.redirect(origin + path + url.search, 302);
+      const start = url.searchParams.get("start");
+      const next = path === "/play/" ? destination("/play/", start ? "?start=" + start : "")
+        : destination(url.searchParams.get("next"));
+      const player = await currentPlayer(request, env).catch(() => null);
+      if (path !== "/play/" || !player) {
+        return signup(next, 200, "", { ...providers(env), player, guest: member, online });
+      }
+      // issue only asset access here. every online socket checks the actual auth session.
+      const response = await assets(request, env, url);
+      if (!member) response.headers.append("Set-Cookie", await auth.issue("play", "guest", 30 * 86400));
+      return response;
+    }
     const grant = member ? null : await auth.read("qr");
     if (path === "/host" || path === "/phone") {
       if (!local || url.search || request.method !== "GET" ||

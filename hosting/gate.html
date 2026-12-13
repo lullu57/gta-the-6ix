@@ -37,7 +37,8 @@
       display:flex; gap:9px; align-items:center; min-height:44px;
       font-size:15px; font-weight:600; text-decoration:none; color:#cedbeb;
     }
-    form {width:min(390px,40vw)}
+    [hidden] {display:none !important}
+    .entry {width:min(390px,40vw); min-width:0}
     h1 {margin:0 0 16px -3%; width:90%}
     h1 svg {display:block; width:100%}
     .tag {
@@ -47,11 +48,11 @@
     .tag::before {content:""; width:26px; height:3px; background:#ff533d; transform:skewX(-24deg)}
     .email,#claim {display:block; margin:0 0 12px; font-size:18px; font-weight:550; color:#fffaf0}
     #claim:empty,.pairing #signup {display:none}
-    #email,button {
+    input:not([type=checkbox]),button,.launch {
       width:100%; min-height:54px; border:1px solid #71829b; border-radius:8px;
       color:inherit; font:inherit; padding:12px 16px;
     }
-    #email {background:#081526df}
+    input:not([type=checkbox]) {background:#081526df}
     input::placeholder {color:#b4bfd2}
     :focus-visible {outline:3px solid #fffaf0; outline-offset:4px}
     .updates {
@@ -59,18 +60,47 @@
       font-size:15px; cursor:pointer; margin:8px 0; padding:9px 0;
     }
     #updates {flex:none; width:19px; height:19px; accent-color:#d62f26; margin:1px 0; cursor:pointer}
-    button {
+    button,.launch {
       display:flex; justify-content:center; align-items:center; gap:14px;
       cursor:pointer; font-weight:700; font-size:17px; color:white; background:#d62f26; border-color:transparent;
     }
-    button:hover {background:#bd251d}
-    #privacy,.scan {margin:16px 0 0; font-size:14px; color:#c5d1e1; text-wrap:pretty}
+    button:hover,.launch:hover {background:#bd251d}
+    button:disabled {cursor:wait; opacity:.7}
+    .launch {text-decoration:none}
+    .privacy,.scan {margin:16px 0 0; font-size:14px; color:#c5d1e1; text-wrap:pretty}
     .scan {margin:0 0 14px; color:#e0e7f1; font-size:16px}
-    .manual,form:has([name=next][value="/controller/"]) .play {display:none}
-    form:has([name=next][value="/controller/"]) .manual {display:block}
+    .manual,.entry:has([name=next][value="/controller/"]) .play {display:none}
+    .entry:has([name=next][value="/controller/"]) .manual {display:block}
     .error {font-size:15px; font-weight:550; color:#ffb5a6; margin:12px 0 0}
     .error:empty {display:none}
     form:has(.error:not(:empty)) #email {border-color:#ff9985}
+    #modes {
+      display:flex; padding:4px; gap:4px; margin:0 0 20px;
+      background:#061122df; border:1px solid #445775; border-radius:12px;
+    }
+    #modes button {gap:8px; font-size:16px; min-height:44px; padding:8px 4px; background:transparent; color:#cbd6e6}
+    #modes button:hover {background:#182b44}
+    #modes button[aria-pressed=true] {background:#2c4360; color:white; box-shadow:inset 0 1px #ffffff20}
+    #modes svg {width:19px; flex:none; stroke:currentColor; stroke-width:1.9; fill:none; stroke-linecap:round}
+    .detail {font-size:16px; line-height:1.4; margin:0 0 14px; color:#dfebf9; overflow-wrap:anywhere; text-wrap:pretty}
+    .detail strong {color:#fffaf0}
+    #signin button[type=submit],#verify button[type=submit],.launch + .launch {margin-top:12px}
+    #otp {font-size:22px; font-weight:600; text-align:center; font-variant-numeric:tabular-nums; letter-spacing:.3em}
+    #otp[aria-invalid=true] {border-color:#ff9985}
+    .secondary {background:#12233ae6; border-color:#71829b}
+    .secondary:hover {background:#233a58}
+    #google {color:#1f1f1f; background:#fff; font-weight:550; font-size:16px; gap:12px}
+    #google:hover {background:#eaf2ff}
+    #divider {display:flex; align-items:center; gap:12px; margin:12px 0; font-size:14px; color:#c5d1e1}
+    #divider::before,#divider::after {content:""; flex:1; height:1px; background:#465d78}
+    .tools {display:flex; justify-content:space-between; align-items:center; margin-top:6px; flex-wrap:wrap}
+    .link {width:auto; padding:6px 0; min-height:44px; font-size:15px; font-weight:550; color:#d9e5f5; text-decoration:underline; text-underline-offset:3px}
+    .link,.link:hover {background:transparent}
+    .link:hover {color:white}
+    .link:disabled {text-decoration:none}
+    #driver {font-size:24px; color:#fffaf0; display:block; margin-top:2px}
+    #verify:not([hidden]) ~ .privacy {margin-top:0}
+    #member .privacy {display:flex; align-items:center; justify-content:space-between; margin-top:6px}
     @media(max-aspect-ratio: 1/1), (max-width: 620px) and (min-height: 520px) {
       main {
         justify-content:center; align-items:flex-start;
@@ -84,28 +114,35 @@
         background:linear-gradient(transparent 49%,#08142575 65%,#081425 81%);
       }
       .back {top:max(8px,env(safe-area-inset-top)); text-shadow:0 1px 3px #081425}
-      form {width:min(100%,390px)}
+      .entry {width:min(100%,390px)}
+      main:has(#modes:not([hidden])) {--sky-height:max(210px,min(50svh,100svh - 506px))}
+      .entry:has(#modes:not([hidden])) h1 {width:min(78%,250px)}
       h1 {width:min(80%,290px); margin-bottom:10px}
       .email {font-size:17px; margin-bottom:10px}
-      #privacy {font-size:13px}
+      .privacy {font-size:13px}
     }
     @media(max-height:515px) and (min-aspect-ratio: 1/1) {
       main {--edge:max(6vw,env(safe-area-inset-left)); padding:55px var(--edge) 20px}
       .back {top:5px}
       main::before {background:linear-gradient(90deg,#081425 0%,#081425e6 35%,#081425af 49%,transparent 62%)}
-      form {width:min(365px,49vw)}
+      .entry {width:min(365px,49vw)}
       h1 {width:min(82%,38svh); margin-bottom:6px}
       .tag {display:none}
       .email {font-size:16px; margin-bottom:7px}
       .updates {font-size:14px; margin:4px 0; padding:6px 0}
-      #email,button {min-height:46px; padding:9px 13px}
-      #privacy {font-size:13px; margin-top:10px}
+      input:not([type=checkbox]),button,.launch {min-height:46px; padding:9px 13px}
+      #modes {margin-bottom:10px}
+      #modes button {font-size:15px; gap:5px}
+      main:has(#modes:not([hidden])) {align-items:flex-start; padding-bottom:10px}
+      .entry:has(#modes:not([hidden])) h1 {position:absolute; top:6px; left:calc(var(--edge) + min(365px,49vw) - 94px); width:94px; margin:0}
+      .privacy {font-size:13px; margin-top:10px}
+      .detail,#divider {font-size:14px; margin-block:6px}
     }
     @media(max-height:350px) and (min-aspect-ratio: 1/1) {
       main {padding-block:47px 9px}
       .back {top:1px}
       h1 {width:34svh; margin-bottom:4px}
-      #privacy {margin-top:7px}
+      .privacy {margin-top:7px}
     }
   </style>
 </head>
@@ -238,8 +275,7 @@
       </svg>
       Back to overview
     </a>
-    <form action="/signup" method="post">
-      <input type="hidden" name="next" value="__NEXT_PATH__">
+    <section class="entry" aria-label="Early access">
       <p class="tag"><span class="play">Early access</span><span class="manual">Phone controller</span></p>
       <h1>
         <svg role="img" aria-label="The 6ix" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 766 345">
@@ -264,30 +300,93 @@
         </svg>
       </h1>
       <p id="claim" role="status"></p>
-      <div id="signup">
-        <p class="scan manual">Already playing? Press K in the game and scan the QR code to skip signup.</p>
-        <label class="email" for="email">
-          <span class="play">Enter your email to play for free.</span>
-          <span class="manual">Or enter your email to pair manually.</span>
-        </label>
-        <input id="email" name="email" type="email" placeholder="you@example.com" required maxlength="254"
-          autocomplete="email" autocapitalize="none" spellcheck="false" enterkeyhint="go" aria-describedby="error privacy">
-        <p id="error" class="error" role="alert">__ERROR__</p>
-        <label class="updates">
-          <input id="updates" name="updates" type="checkbox" value="yes">
-          I’d like updates from Rami about multiplayer and new cities.
-        </label>
-        <button type="submit">
-          <span class="play">Start playing</span>
-          <span class="manual">Open controller</span>
-          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 12h16m-7-7 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.3"/>
-          </svg>
+      <div id="modes" role="group" aria-label="Game mode" hidden>
+        <button type="button" id="solo-mode" aria-pressed="true" aria-controls="solo">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="4"/><path d="M4 21v-1a8 6 0 0 1 16 0v1"/></svg>
+          Play solo
         </button>
-        <p id="privacy">We store your email for early access. <a href="/privacy">Privacy</a></p>
+        <button type="button" id="online-mode" aria-pressed="false" aria-controls="online">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7.5" r="4"/><path d="M2 21v-1a7 6 0 0 1 14 0v1M16 4a4 4 0 0 1 0 7.5M18 15q4 1 4 6"/></svg>
+          Play online
+        </button>
       </div>
-    </form>
+      <div id="solo">
+        <form id="signup" action="/signup" method="post">
+          <input type="hidden" name="next" value="__NEXT_PATH__">
+          <p class="scan manual">Already playing? Press K in the game and scan the QR code to skip signup.</p>
+          <label class="email" for="email">
+            <span class="play">Enter your email to play for free.</span>
+            <span class="manual">Or enter your email to pair manually.</span>
+          </label>
+          <input id="email" name="email" type="email" placeholder="you@example.com" required maxlength="254"
+            autocomplete="email" autocapitalize="none" spellcheck="false" enterkeyhint="go" aria-describedby="error privacy">
+          <p id="error" class="error" role="alert">__ERROR__</p>
+          <label class="updates">
+            <input id="updates" name="updates" type="checkbox" value="yes">
+            I’d like updates from Rami about multiplayer and new cities.
+          </label>
+          <button type="submit">
+            <span class="play">Start playing</span>
+            <span class="manual">Open controller</span>
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 12h16m-7-7 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.3"/>
+            </svg>
+          </button>
+          <p id="privacy" class="privacy">We store your email for early access. <a href="/privacy">Privacy</a></p>
+        </form>
+        <div id="returning" hidden>
+          <p class="detail">You’re ready to drive on this device.</p>
+          <a class="launch" href="/play/">Start playing</a>
+        </div>
+      </div>
+      <div id="online" hidden>
+        <div id="providers">
+          <p class="detail">Sign in or create an account to drive together.</p>
+          <button id="google" type="button" hidden>
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285f4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.07 5.07 0 0 1-2.2 3.32v2.76h3.56c2.08-1.92 3.28-4.74 3.28-8.09Z"/>
+              <path fill="#34a853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.56-2.76c-.99.66-2.25 1.05-3.72 1.05-2.86 0-5.29-1.93-6.16-4.53H2.16v2.84A11 11 0 0 0 12 23Z"/>
+              <path fill="#fbbc05" d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.06H2.16a11 11 0 0 0 0 9.88Z"/>
+              <path fill="#ea4335" d="M12 5.37c1.62 0 3.07.56 4.21 1.65l3.15-3.15A10.56 10.56 0 0 0 12 1a11 11 0 0 0-9.84 6.06L5.84 9.9C6.71 7.3 9.14 5.37 12 5.37Z"/>
+            </svg>
+            Continue with Google
+          </button>
+          <div id="divider" hidden>or</div>
+          <form id="signin" method="post" hidden>
+            <label for="address" class="email">Email address</label>
+            <input id="address" type="email" autocomplete="email" placeholder="you@example.com" required maxlength="254"
+              autocapitalize="none" spellcheck="false" enterkeyhint="send" aria-describedby="auth-error">
+            <button type="submit">Send sign-in code</button>
+          </form>
+        </div>
+        <form id="verify" method="post" hidden>
+          <p class="detail" role="status"><span id="sent"></span> <strong id="recipient"></strong>.</p>
+          <label class="email" for="otp">6-digit code</label>
+          <input id="otp" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"
+            enterkeyhint="go" required aria-describedby="auth-error">
+          <button type="submit">Verify and sign in</button>
+          <div class="tools">
+            <button class="link" type="button" id="change">Change email</button>
+            <button class="link" type="button" id="resend">Resend code</button>
+          </div>
+        </form>
+        <p class="privacy">Only your driver name appears in the game. <a href="/privacy">Privacy</a></p>
+      </div>
+      <div id="member" hidden>
+        <p class="detail">Signed in as <strong id="driver"></strong></p>
+        <div id="launches">
+          <a class="launch" id="drive" href="/play/">Play solo</a>
+          <a class="launch" id="join" href="/play/?online=1" hidden>Play online</a>
+        </div>
+        <div class="privacy">
+          <button type="button" id="signout" class="link">Sign out</button>
+          <a href="/privacy">Privacy</a>
+        </div>
+      </div>
+      <p id="auth-error" class="error" role="alert"></p>
+    </section>
   </main>
+  <script type="application/json" id="account-state">__ACCOUNT_STATE__</script>
   <script>
     async function claimController(token) {
       document.documentElement.classList.add("pairing");
@@ -330,6 +429,129 @@
     }
     addEventListener("hashchange", openInvite);
     openInvite();
+
+    function account(state) {
+      const el = id => document.getElementById(id);
+      const next = el("signup").elements.next.value;
+      if (next === "/controller/") return;
+      const enabled = state.email || state.google;
+      const accountPath = "/account/?next=" + encodeURIComponent(next);
+      const callbackURL = accountPath + "&online=1";
+      const error = el("auth-error");
+      const address = el("address");
+      const otp = el("otp");
+
+      async function request(path, body, fallback) {
+        error.textContent = "";
+        const controls = document.querySelectorAll("#modes button,#online button,#signout");
+        for (const button of controls) button.disabled = true;
+        address.readOnly = otp.readOnly = true;
+        try {
+          const response = await fetch("/api/auth/" + path, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body), redirect: "error", signal: AbortSignal.timeout(15000)
+          });
+          if (response.ok) return response;
+          if (response.status === 429) error.textContent = "Too many attempts. Wait a minute and try again.";
+          else if (response.status >= 500) error.textContent = "Sign-in is unavailable right now. Try again shortly.";
+          else error.textContent = fallback;
+        } catch {
+          error.textContent = "Couldn’t connect. Check your connection and try again.";
+        } finally {
+          for (const button of controls) button.disabled = false;
+          address.readOnly = otp.readOnly = false;
+        }
+      }
+
+      if (state.player) {
+        el("solo").hidden = true;
+        el("member").hidden = false;
+        el("driver").textContent = state.player.name;
+        const drive = el("drive");
+        const join = el("join");
+        drive.href = next;
+        join.hidden = !enabled;
+        join.href = next + (next.includes("?") ? "&" : "?") + "online=1";
+        if (enabled && state.online) {
+          el("launches").prepend(join);
+          drive.classList.add("secondary");
+        } else join.classList.add("secondary");
+        el("signout").onclick = async () => {
+          if (await request("sign-out", {}, "Couldn’t sign out. Try again.")) location.replace(accountPath);
+        };
+        return;
+      }
+      if (state.guest) {
+        el("signup").hidden = true;
+        el("returning").hidden = false;
+        el("returning").querySelector("a").href = next;
+      }
+      if (!enabled) return;
+
+      el("providers").after(error);
+      function mode(online) {
+        el("solo-mode").setAttribute("aria-pressed", String(!online));
+        el("online-mode").setAttribute("aria-pressed", String(online));
+        el("solo").hidden = online;
+        el("online").hidden = !online;
+        error.textContent = "";
+      }
+      el("modes").hidden = false;
+      el("signin").hidden = !state.email;
+      el("google").hidden = !state.google;
+      el("divider").hidden = !state.google || !state.email;
+      el("solo-mode").onclick = () => mode(false);
+      el("online-mode").onclick = () => {
+        if (!address.value) address.value = el("email").value;
+        mode(true);
+      };
+      mode(state.online && !el("error").textContent);
+      if (new URLSearchParams(location.search).has("error")) {
+        error.textContent = "Sign-in didn’t finish. Try again or play solo.";
+      }
+      el("google").onclick = async () => {
+        const failed = "Couldn’t start Google sign-in. Try again.";
+        const response = await request("sign-in/social", { provider: "google", callbackURL }, failed);
+        if (!response) return;
+        const data = await response.json().catch(() => null);
+        if (data?.url?.startsWith("https://accounts.google.com/")) location.assign(data.url);
+        else error.textContent = failed;
+      };
+      function verification(show) {
+        el("providers").hidden = show;
+        el("verify").hidden = !show;
+        (show ? otp : el("providers")).after(error);
+        otp.value = "";
+        otp.removeAttribute("aria-invalid");
+        error.textContent = "";
+        (show ? otp : address).focus();
+      }
+      async function send(event) {
+        event.preventDefault();
+        const email = address.value.trim();
+        const response = await request("email-otp/send-verification-otp", { email, type: "sign-in" },
+          "Couldn’t send a code. Check your email address and try again.");
+        if (!response) return;
+        el("sent").textContent = el("verify").hidden ? "We sent a code to" : "New code sent to";
+        el("recipient").textContent = email;
+        verification(true);
+      }
+      el("signin").onsubmit = send;
+      el("change").onclick = () => verification(false);
+      el("resend").onclick = send;
+      el("verify").onsubmit = async event => {
+        event.preventDefault();
+        const response = await request("sign-in/email-otp", { email: address.value.trim(), otp: otp.value },
+          "That code is incorrect or expired. Try again or request another code.");
+        if (response) location.replace(callbackURL);
+        else {
+          otp.setAttribute("aria-invalid", "true");
+          otp.focus();
+          otp.select();
+        }
+      };
+    }
+    account(JSON.parse(document.getElementById("account-state").textContent));
   </script>
 </body>
 </html>

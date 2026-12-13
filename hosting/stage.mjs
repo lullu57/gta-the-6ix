@@ -44,6 +44,9 @@ await tree(join(root, "launch/public"));
 // only the files copied from the launch site may bypass registration.
 const landing = [...files].map(name => "/" + name);
 await tree(game);
+for (const file of ["online.js", "online.css"]) {
+  await stage(join(import.meta.dir, file), file);
+}
 for (const file of ["index.html", "controller.css", "controller.js", "link.js"]) {
   await stage(join(root, "controller", file), "controller/" + file);
 }

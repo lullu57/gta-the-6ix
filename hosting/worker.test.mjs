@@ -64,3 +64,45 @@ test("only game and controller entries can be returned in the form or redirect",
   expect(await form.text()).toContain('name="next" value="/play/"');
   expect((await visit("/app.wasm?start=flight")).status).toBe(403);
 });
+
+const entry = async response => JSON.parse((await response.text()).match(/id="account-state">([^<]+)</)[1]);
+test("solo signup never grants a verified driver identity or room access", async () => {
+  const cookie = (await signup("/play/")).headers.get("set-cookie").split(";")[0];
+  const state = await entry(await visit("/play/?start=yonge&online=1", cookie));
+  expect(state).toMatchObject({ online: true, player: null, guest: true, google: false, email: false });
+  const request = new Request(origin + "/drive", {
+    headers: { Origin: origin, Cookie: cookie, Upgrade: "websocket", "X-Player-Id": crypto.randomUUID() },
+  });
+  expect((await worker.fetch(request, env)).status).toBe(401);
+  expect((await visit("/drive", cookie)).status).toBe(403);
+});
+
+test("provider switches, canonical origin and account paths do not expose private config", async () => {
+  const prod = {
+    ...env, PLAYERS: {}, DRIVES: {}, EMAIL: {}, ACCOUNT_ORIGIN: origin,
+    BETTER_AUTH_SECRET: crypto.randomUUID(), GOOGLE_CLIENT_ID: "client", GOOGLE_CLIENT_SECRET: "secret",
+  };
+  const path = "/account/?online=1&next=" + encodeURIComponent("/play/?start=union");
+  const page = () => worker.fetch(new Request(origin + path), prod);
+  expect(await entry(await page())).toEqual({ online: true, guest: false, player: null, email: false, google: true });
+  expect(await (await page()).text()).toContain('name="next" value="/play/?start=union"');
+  prod.LOGIN_MAIL = "cloudflare";
+  expect((await entry(await page())).email).toBe(true);
+  const alias = await worker.fetch(new Request("https://beta.example.test" + path), prod);
+  expect(alias.headers.get("location")).toBe(origin + path);
+  const hostile = await visit("/account/?next=" + encodeURIComponent("https://example.invalid/"));
+  expect(await hostile.text()).toContain('name="next" value="/play/"');
+});
+
+test("account handlers reject foreign origins and omit internal auth endpoints", async () => {
+  const root = { ...env, ACCOUNT_ORIGIN: origin };
+  function post(path, source, input) {
+    const body = JSON.stringify(input);
+    return worker.fetch(new Request(origin + "/api/auth/" + path, {
+      method: "POST", body, headers: { Origin: source, "Content-Type": "application/json", "Content-Length": String(body.length) },
+    }), root);
+  }
+  expect((await post("sign-out", "https://example.invalid", {})).status).toBe(403);
+  expect((await post("admin/list-users", origin, {})).status).toBe(404);
+  expect((await post("email-otp/send-verification-otp", origin, { email: "a@example.invalid", type: "sign-in" })).status).toBe(404);
+});

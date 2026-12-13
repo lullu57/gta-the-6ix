@@ -3,10 +3,18 @@
   "name": "the-6ix-beta",
   "main": "worker.js",
   "compatibility_date": "2026-06-01",
+  "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "preview_urls": false,
   "routes": [{ "pattern": "playthe6ix.com", "custom_domain": true }],
   "observability": { "enabled": false },
+  "vars": { "ACCOUNT_ORIGIN": "https://playthe6ix.com", "LOGIN_MAIL": "disabled" },
+  "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["codes@login.playthe6ix.com"] }],
+  "d1_databases": [{
+    "binding": "PLAYERS",
+    "database_name": "the-6ix-players",
+    "database_id": "d66464e8-7b6f-456f-a27f-1ae904eaae1e"
+  }],
   "assets": {
     "directory": "./.build/assets",
     "binding": "ASSETS",
@@ -18,11 +26,13 @@
   "durable_objects": {
     "bindings": [
       { "name": "ROOMS", "class_name": "PhoneRooms" },
-      { "name": "SIGNUPS", "class_name": "Signups" }
+      { "name": "SIGNUPS", "class_name": "Signups" },
+      { "name": "DRIVES", "class_name": "DriveRooms" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["PhoneRooms"] },
-    { "tag": "v2", "new_sqlite_classes": ["Signups"] }
+    { "tag": "v2", "new_sqlite_classes": ["Signups"] },
+    { "tag": "v3", "new_sqlite_classes": ["DriveRooms"] }
   ]
 }
