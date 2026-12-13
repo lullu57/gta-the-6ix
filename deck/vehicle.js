@@ -2,38 +2,16 @@ import { place } from "./location.js";
 import { surfaceHeight } from "./spatial.js";
 import * as T from "./three.js";
 import { canvasMap, randomStream } from "./surfaces.js";
-
 import { vectorGT } from "./vector.js";
+import { splitWheels } from "./wheels.js";
 
-// the sedan glb has one draw call, but its four tyres are separate shells.
-// split only the indices so the rolling wheels keep their original uv and normal maps.
-function touringCar(sedan, suv) {
-  const scale = suv ? 2.16 : 2.39;
-  const radius = suv ? 0.34 : 0.35;
-  const { geometry, material } = sedan;
-  const origin = -geometry.boundingBox.min.y * scale;
-  const indices = [[], [], [], [], []];
-  const points = geometry.attributes.position;
-  const axles = suv ? [-1.3, 1.2] : [-1.295, 1.45];
-  for (let i = 0; i < geometry.index.count; i += 3) {
-    const a = geometry.index.getX(i);
-    const x = points.getX(a) * scale;
-    const y = points.getY(a) * scale + origin;
-    const z = points.getZ(a) * scale;
-    const axle = z > 0 ? 1 : 0;
-    const wheel = Math.abs(x) > 0.62 && Math.hypot(y - radius, z - axles[axle]) < radius + 0.01;
-    const part = wheel ? 1 + axle * 2 + Number(x > 0) : 0;
-    indices[part].push(a, geometry.index.getX(i + 1), geometry.index.getX(i + 2));
-  }
-
+function touringCar(car, suv) {
+  const { geometry, material } = car;
+  const { parts, floor, scale, radius, axles, halfTrack, depth } = splitWheels(geometry, suv);
   function part(index, paint) {
-    const subset = new T.BufferGeometry().setIndex(indices[index]);
-    for (const [name, attribute] of Object.entries(geometry.attributes)) {
-      subset.setAttribute(name, attribute);
-    }
-    const mesh = new T.Mesh(subset, paint);
+    const mesh = new T.Mesh(parts[index], paint);
     mesh.scale.setScalar(scale);
-    mesh.position.y = origin;
+    mesh.position.y = floor;
     mesh.receiveShadow = true;
     return mesh;
   }
@@ -63,15 +41,17 @@ function touringCar(sedan, suv) {
   paint.envMapIntensity = 1.85;
   const body = new T.Object3D();
   const shell = part(0, paint);
-  shell.geometry.setAttribute("position", points.clone());
+  shell.geometry.setAttribute("position", geometry.attributes.position.clone());
   body.add(shell);
   const wheels = [];
   for (const z of axles) {
     for (const side of [-1, 1]) {
       const pivot = new T.Object3D();
-      pivot.position.set(0.76 * side, radius, z);
+      pivot.position.set(halfTrack * side, radius, z);
       const wheel = part(1 + wheels.length, material);
       wheel.position.sub(pivot.position);
+      wheel.scale.z *= depth;
+      wheel.position.z *= depth;
       pivot.add(wheel);
       wheels.push(pivot);
     }

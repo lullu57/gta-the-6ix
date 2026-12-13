@@ -1,3 +1,4 @@
+import { splitWheels } from "./wheels.js";
 import { transfer } from "./traffic-contact.js";
 import { trafficImpact } from "./drive-controls.js";
 import * as T from "./three.js";
@@ -44,28 +45,7 @@ export function signalHeads(position) {
 }
 
 function wheelSet(car, suv) {
-  // keep the original textured body and turn the two axles independently.
-  const scale = suv ? 2.16 : 2.39;
-  const { geometry } = car;
-  const floor = -geometry.boundingBox.min.y * scale;
-  const radius = suv ? 0.34 : 0.35;
-  const axles = suv ? [-1.3, 1.2] : [-1.295, 1.45];
-  const points = geometry.attributes.position;
-  const indices = [[], [], []];
-  for (let i = 0; i < geometry.index.count; i += 3) {
-    const a = geometry.index.getX(i);
-    const x = points.getX(a) * scale,
-      y = points.getY(a) * scale + floor,
-      z = points.getZ(a) * scale;
-    const axle = Number(z > 0);
-    const tyre = Math.abs(x) > 0.62 && Math.hypot(y - radius, z - axles[axle]) < radius + 0.01;
-    indices[tyre ? axle + 1 : 0].push(a, geometry.index.getX(i + 1), geometry.index.getX(i + 2));
-  }
-  const parts = indices.map((ids) => {
-    const part = new T.BufferGeometry().setIndex(ids);
-    for (const [name, attribute] of Object.entries(geometry.attributes)) part.setAttribute(name, attribute);
-    return part;
-  });
+  const wheels = splitWheels(car.geometry, suv, true);
   const paint = car.material.clone();
   paint.normalScale.setScalar(0.48);
   paint.roughness = 0.61;
@@ -108,7 +88,7 @@ function wheelSet(car, suv) {
       );
     };
   }
-  return { parts, paint, scale, floor, axles, radius };
+  return { ...wheels, paint };
 }
 
 function lenses(suv, front) {
@@ -395,7 +375,7 @@ export function createTraffic(scene, district, cars, trafficData, services) {
       for (let i = 0; i < 2; i++) {
         local.position.set(0, m.radius, m.axles[i]);
         local.rotation.x = c.s / m.radius;
-        local.scale.setScalar(m.scale);
+        local.scale.set(m.scale, m.scale, m.scale * m.depth);
         local.updateMatrix();
         shift.makeTranslation(0, (m.floor - m.radius) / m.scale, -m.axles[i] / m.scale);
         matrix.multiplyMatrices(obj.matrix, local.matrix).multiply(shift);
