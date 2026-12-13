@@ -1,3 +1,4 @@
+import { mapCamera, mapGestures, drawRoadPin } from "./map-camera.js";
 import { startTrial } from "./trial.js";
 
 // road vertices are decimetre coordinates. matching the full pair keeps crossings
@@ -175,7 +176,9 @@ export function createAtlas({
   travel,
   nearest,
   read,
-  image,
+  drawBase,
+  pickRoad,
+  onOpen,
   onRoute,
   available,
   cityKey,
@@ -183,7 +186,6 @@ export function createAtlas({
 }) {
   const { roads, airports, places, bounds } = data;
   const [north, east, south, west] = bounds;
-  const [top, right, bottom, left] = data.imageBounds || bounds;
   const airportsList = [];
   let strip = 0;
   for (const airport of airports) {
@@ -284,42 +286,22 @@ export function createAtlas({
     network,
     serial = 0,
     loading = false;
-  let cx = 0,
-    cz = 0,
-    scale = 1,
-    fitScale = 1,
-    w = 0,
-    h = 0,
-    hits = [],
+  const camera = mapCamera(bounds, paint);
+  const { X, Y } = camera;
+  let hits = [],
     frame = 0;
-  const X = (z) => w / 2 + (cz - z) * scale,
-    Y = (x) => h / 2 + (x - cx) * scale;
-  const point = (u, v) => ({ x: cx + (v - h / 2) / scale, z: cz - (u - w / 2) / scale });
   const inBounds = ({ x, z }) => x >= north && x < south && z >= east && z < west;
   function paint() {
     if (!frame && panel.open) frame = requestAnimationFrame(draw);
   }
-  function center(x, z, s) {
-    cx = clamp(x, north, south);
-    cz = clamp(z, east, west);
-    scale = clamp(s, fitScale, Math.max(0.65, fitScale * 8));
-    paint();
-  }
-  function fit() {
-    if (!panel.open) return;
-    w = canvas.clientWidth;
-    h = canvas.clientHeight;
-    if (!w || !h) return;
-    fitScale = Math.min((w - 24) / (west - east), (h - 30) / (south - north));
-    center((north + south) / 2, (west + east) / 2, fitScale);
-  }
-  function zoom(factor, u = w / 2, v = h / 2) {
-    const at = point(u, v);
-    const s = clamp(scale * factor, fitScale, Math.max(0.65, fitScale * 8));
-    center(at.x - (v - h / 2) / s, at.z + (u - w / 2) / s, s);
+  function resizeCamera() {
+    if (panel.open) camera.resize(canvas.clientWidth, canvas.clientHeight);
   }
   function draw() {
     frame = 0;
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight,
+      { scale } = camera;
     if (!panel.open || !w || !h) return;
     const ratio = Math.min(devicePixelRatio, 2);
     const width = Math.round(w * ratio),
@@ -329,42 +311,8 @@ export function createAtlas({
       canvas.height = height;
     }
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.fillStyle = "#0d2230";
-    ctx.fillRect(0, 0, w, h);
-    if (image?.width && image.complete !== false) {
-      ctx.drawImage(image, X(left), Y(top), (left - right) * scale, (bottom - top) * scale);
-      ctx.fillStyle = "#06152470";
-      ctx.fillRect(0, 0, w, h);
-    }
-    ctx.lineJoin = ctx.lineCap = "round";
-    // reduce visual density at country scale. local street detail appears on zoom.
-    const minWidth = scale < 0.012 ? 8.1 : scale < 0.045 ? 6.4 : 0;
-    ctx.beginPath();
-    for (const [, width, , , line] of roads) {
-      if (width < minWidth) continue;
-      const u = X(line[1]),
-        v = Y(line[0]);
-      if (u < -300 * scale || u > w + 300 * scale || v < -300 * scale || v > h + 300 * scale) {
-        let visible = false;
-        for (let j = 2; j < line.length; j += 2) {
-          if (
-            X(line[j + 1]) >= -30 &&
-            X(line[j + 1]) <= w + 30 &&
-            Y(line[j]) >= -30 &&
-            Y(line[j]) <= h + 30
-          ) {
-            visible = true;
-            break;
-          }
-        }
-        if (!visible) continue;
-      }
-      ctx.moveTo(u, v);
-      for (let i = 2; i < line.length; i += 2) ctx.lineTo(X(line[i + 1]), Y(line[i]));
-    }
-    ctx.strokeStyle = "#fef7dc70";
-    ctx.lineWidth = clamp(scale * 4, 1, 4);
-    ctx.stroke();
+    drawBase(ctx, { w, h, scale, X, Y });
+    ctx.lineCap = ctx.lineJoin = "round";
     for (const airport of airports) {
       for (const [, , x, z, u, v, width] of airport.runways) {
         if (Math.hypot(x - u, z - v) * scale < 8) continue;
@@ -392,7 +340,7 @@ export function createAtlas({
     hits = [];
     ctx.font = "600 12px system-ui";
     ctx.textBaseline = "middle";
-    for (const pin of [selected, ...pins]) {
+    for (const pin of selected?.custom ? pins : [selected, ...pins]) {
       if (!pin || (pin === selected && hits.length)) continue;
       const x = X(pin.z),
         y = Y(pin.x);
@@ -435,6 +383,10 @@ export function createAtlas({
       ctx.fill();
       ctx.restore();
     }
+    if (selected?.custom) {
+      const marker = access || selected;
+      drawRoadPin(ctx, X(marker.z), Y(marker.x), !!access);
+    }
     const step = 10 ** Math.floor(Math.log10(87 / scale));
     const units = step * (5 * step * scale < 87 ? 5 : 2 * step * scale < 87 ? 2 : 1);
     ctx.strokeStyle = "#102332";
@@ -464,29 +416,34 @@ export function createAtlas({
     action("fly").disabled = action("approach").disabled = length < 1000;
   }
   function select(pin, reveal = false) {
-    selected = pin;
+    const inside = inBounds(pin);
+    access = inside ? (pin.custom ? pickRoad(pin) : nearest(pin.x, pin.z)) : null;
+    // the road index returns the starting position with infinite distance when it misses.
+    if (access && (access.distance === Infinity || !inBounds(access) || !Number.isFinite(access.heading)))
+      access = null;
+    selected = pin.custom ? { ...pin, name: access?.name || "Dropped pin" } : pin;
     const i = pins.indexOf(pin);
+    dropped.text = pin.custom ? selected.name : "Dropped pin";
     choice.value = i < 0 ? "" : String(i);
-    access = nearest(pin.x, pin.z);
-    // the regional index supplies the spawn as a fallback outside its search area.
-    if (access?.distance === Infinity) access = undefined;
+    const marker = pin.custom && access ? access : pin;
     const p = position(),
-      dist = p ? Math.hypot(pin.x - p.x, pin.z - p.z) : 0;
+      dist = p ? Math.hypot(marker.x - p.x, marker.z - p.z) : 0;
     const gap = access ? Math.hypot(pin.x - access.x, pin.z - access.z) : 0;
-    $(".journey-info strong").textContent = pin.airport?.name || pin.name;
+    $(".journey-info strong").textContent = pin.airport?.name || selected.name;
     $(".journey-info span").textContent =
-      metres(dist) + " direct" + (gap > 150 ? " · Road " + metres(gap) + " from pin" : "");
-    action("drive").textContent = pin.airport ? "Drive to terminal" : "Drive here";
+      metres(dist) + " direct" + (gap > (pin.custom ? 1 : 150) ? " · Road " + metres(gap) + " from pin" : "");
+    action("drive").textContent = pin.custom ? "Teleport" : pin.airport ? "Drive to terminal" : "Drive here";
     action("drive").disabled = !access;
     action("route").disabled = !access || !!read().flight;
     action("trial").disabled = action("route").disabled || !!read().pose?.walking;
     action("route").title = read().flight ? "Land or drive first" : "Get driving directions";
-    action("cruise").disabled = !inBounds(pin);
+    action("cruise").disabled = !inside;
     air.hidden = !pin.airport;
     status.textContent = route
       ? "Route to " + route.name + " · " + metres(route.remaining[route.index]) + " by road"
       : "";
-    if (!access) status.textContent = "No road nearby. Choose a different point or fly over.";
+    if (!inside) status.textContent = "Choose a point inside the region.";
+    else if (!access) status.textContent = "No road nearby. Choose a different point or fly over.";
     if (pin.airport) {
       runway.replaceChildren();
       if (data.runwayPairs?.[pin.airport.id]) runway.add(new Option("Auto", "auto"));
@@ -498,18 +455,22 @@ export function createAtlas({
       });
       runwayDetails();
     }
+    resizeCamera();
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight;
     if (reveal && (X(pin.z) < 90 || X(pin.z) > w - 90 || Y(pin.x) < 40 || Y(pin.x) > h - 40))
-      center(pin.x, pin.z, scale);
+      camera.center(pin.x, pin.z, camera.scale);
     paint();
   }
   function toggle(show = !panel.open) {
     if (show === panel.open) return;
     if (show) {
       if (!available()) return;
+      onOpen?.();
       panel.showModal();
       document.exitPointerLock?.();
-      fit();
-      select(selected || { ...position(), name: "Current position" });
+      select(selected || { ...position(), name: "Current position", custom: true });
+      camera.fit();
       action("close").focus({ preventScroll: true });
     } else {
       panel.close();
@@ -587,17 +548,18 @@ export function createAtlas({
       const op = event.target.closest("[data-do]")?.dataset.do;
       const p = position();
       if (op === "close" || event.target === panel) toggle(false);
-      if (op === "fit") fit();
-      if (op === "in" || op === "out") zoom(op === "in" ? 1.8 : 1 / 1.8);
-      if (op === "here" && p) center(p.x, p.z, Math.max(0.075, scale));
+      if (op === "fit") camera.fit();
+      if (op === "in" || op === "out") camera.move(op === "in" ? 1.8 : 1 / 1.8);
+      if (op === "here" && p) camera.center(p.x, p.z, Math.max(0.075, camera.scale));
       if (op === "cancel") clear();
       if (op === "fly" || op === "approach") {
         const [outbound, inbound] = selectedRunways();
         depart(op, op === "fly" ? outbound : inbound, Number(aircraft.value));
       }
-      if (op === "cruise") depart("cruise", selected.x, selected.z, p?.heading || 0, 1400);
+      if (op === "cruise" && inBounds(selected))
+        depart("cruise", selected.x, selected.z, p?.heading || 0, 1400);
       if (op === "drive" && access) {
-        const road = selected.airport ? access : arrival(access);
+        const road = selected.airport || selected.custom ? access : arrival(access);
         depart("drive", road.x, road.z, road.heading);
       }
       if ((op === "route" || op === "trial") && access) {
@@ -636,8 +598,8 @@ export function createAtlas({
           event.preventDefault();
           toggle(false);
         }
-        if (event.key === "+" || event.key === "=") zoom(1.8);
-        if (event.key === "-") zoom(1 / 1.8);
+        if (event.key === "+" || event.key === "=") camera.move(1.8);
+        if (event.key === "-") camera.move(1 / 1.8);
         event.stopImmediatePropagation();
       }
     },
@@ -648,66 +610,17 @@ export function createAtlas({
   for (const type of ["click", "dblclick", "pointerdown", "pointermove", "pointerup", "wheel"]) {
     panel.addEventListener(type, (event) => event.stopPropagation(), { signal });
   }
-  const touches = new Map();
-  let moved = false,
-    origin;
-  const coords = (event) => {
-    const rect = canvas.getBoundingClientRect();
-    return { u: event.clientX - rect.left, v: event.clientY - rect.top };
-  };
-  canvas.addEventListener(
-    "pointerdown",
-    (event) => {
-      canvas.setPointerCapture(event.pointerId);
-      touches.set(event.pointerId, coords(event));
-      moved = touches.size > 1;
-      origin = coords(event);
-    },
-    { signal },
-  );
-  canvas.addEventListener(
-    "pointermove",
-    (event) => {
-      const prior = touches.get(event.pointerId);
-      if (!prior) return;
-      const { u, v } = coords(event);
-      if (!moved && Math.hypot(origin.u - u, origin.v - v) < 5) return;
-      moved = true;
-      if (touches.size === 2) {
-        const other = [...touches.values()].find((p) => p !== prior);
-        const d = Math.hypot(prior.u - other.u, prior.v - other.v);
-        if (d > 0) zoom(Math.hypot(u - other.u, v - other.v) / d, other.u, other.v);
-      } else center(cx - (v - prior.v) / scale, cz + (u - prior.u) / scale, scale);
-      touches.set(event.pointerId, { u, v });
-    },
-    { signal },
-  );
-  canvas.addEventListener(
-    "pointerup",
-    (event) => {
-      if (!touches.delete(event.pointerId) || moved) return;
-      const { u, v } = coords(event);
+  mapGestures(canvas, {
+    signal,
+    enabled: () => panel.open,
+    move: camera.move,
+    pick(u, v) {
       const hit = hits.find((mark) => Math.abs(v - mark.y) < 13 && u >= mark.start - 6 && u <= mark.end + 5);
-      const p = point(u, v);
-      if (hit) select(hit.pin);
-      else if (inBounds(p)) select({ ...p, name: "Dropped pin" });
-      else status.textContent = "Choose a point inside the region";
+      select(hit?.pin || { ...camera.point(u, v), custom: true });
     },
-    { signal },
-  );
-  canvas.addEventListener("lostpointercapture", (event) => touches.delete(event.pointerId), { signal });
-  canvas.addEventListener(
-    "wheel",
-    (event) => {
-      event.preventDefault();
-      const { u, v } = coords(event);
-      zoom(Math.exp(clamp(-event.deltaY * 0.004, -1, 1)), u, v);
-    },
-    { signal, passive: false },
-  );
-  const resize = new ResizeObserver(fit);
+  });
+  const resize = new ResizeObserver(resizeCamera);
   resize.observe(canvas);
-  image?.addEventListener?.("load", paint, { signal });
   signal.addEventListener(
     "abort",
     () => {
@@ -727,7 +640,7 @@ export function createAtlas({
     if (dock.hidden === enabled) dock.hidden = !enabled;
     if (panel.open) {
       const p = flight || pose;
-      if (Math.hypot(p.x - lastX, p.z - lastZ) * scale > 2) {
+      if (Math.hypot(p.x - lastX, p.z - lastZ) * camera.scale > 2) {
         lastX = p.x;
         lastZ = p.z;
         paint();
@@ -763,6 +676,9 @@ export function createAtlas({
       );
     } else showGuide(prefix + route.name, metres(left) + " to go");
   }
+  update.clear = clear;
+  update.navigate = navigate;
+  update.route = () => route;
   update.toggle = toggle;
   update.isOpen = () => panel.open;
   return update;

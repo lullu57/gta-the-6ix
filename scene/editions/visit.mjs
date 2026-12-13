@@ -101,12 +101,19 @@ try {
     await page.locator(".loading").waitFor({ state: "hidden", timeout: 60000 });
     await page.locator(".journey-open").click();
     await page.locator('[data-do="here"]').click();
-    for (let i = 0; i < 5; i++) await page.locator('[data-do="in"]').click();
+    const steps = 5;
+    for (let i = 0; i < steps; i++) await page.locator('[data-do="in"]').click();
     const map = page.locator(".journey-map canvas");
-    const { width, height } = await map.boundingBox();
+    const [width, height] = await map.evaluate((canvas) => [canvas.clientWidth, canvas.clientHeight]);
     const [x, z] = await pose();
-    const zoom = 0.65;
+    const {
+      imageBounds: [north, east, south, west],
+    } = await page.evaluate(() => fetch("./deck/region-profile.json").then((r) => r.json()));
+    const fit = Math.min((width - 20) / (west - east), (height - 20) / (south - north));
+    const zoom = Math.min(3, Math.max(fit, 0.075) * 1.8 ** steps);
     await map.click({ position: { x: width / 2 + (z - 43.2) * zoom, y: height / 2 + (61.9 - x) * zoom } });
+    assert.equal(await page.locator('.journey [data-do="drive"]').innerText(), "Teleport");
+    assert.equal(await page.locator(".journey-info strong").innerText(), "7th Avenue");
     await page.locator('[data-do="trial"]').click();
     const guide = page.locator(".journey-guide");
     await guide.filter({ hasText: "Ready" }).waitFor();

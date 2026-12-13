@@ -1,0 +1,186 @@
+.road-view .atlas[aria-expanded="true"] canvas {
+  cursor: crosshair;
+  pointer-events: auto;
+  touch-action: none;
+}
+.road-view :is(.atlas[aria-expanded="true"], .journey) canvas[data-dragging] {
+  cursor: grabbing;
+}
+.road-view .map-tools {
+  position: absolute;
+  pointer-events: none;
+  z-index: 7;
+  color: #f2f9ff;
+  user-select: none;
+  container-type: size;
+}
+.road-view .map-tools[hidden],
+.road-view .map-tools [hidden] {
+  display: none !important;
+}
+.map-tools :is(.map-selection, .map-zoom, [data-map="region"]) {
+  position: absolute;
+  box-sizing: border-box;
+  background: #0a1829f5 !important;
+  box-shadow:
+    0 4px 14px #07132150,
+    0 0 0 1px #d7f3ff38;
+  border-radius: 14px;
+  pointer-events: auto;
+  overflow: hidden;
+}
+.road-view .map-tools button {
+  pointer-events: auto;
+  cursor: pointer;
+  color: inherit;
+  padding: 0 !important;
+  width: 40px;
+  height: 40px;
+  font-weight: 600;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none;
+  touch-action: manipulation;
+}
+.map-tools svg {
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  width: 19px;
+  height: 19px;
+}
+.map-tools .map-zoom {
+  top: 14px;
+  right: 14px;
+}
+.map-zoom button + button {
+  border-top: 1px solid #afcade26;
+}
+.road-view .map-tools [data-map="here"] {
+  color: #84f8d9;
+}
+.road-view .map-tools [data-map="region"] {
+  top: 14px;
+  left: 14px;
+  background: #0a1829f5 !important;
+  padding: 0 14px !important;
+  width: auto;
+  border-radius: 12px;
+  font-size: 13px !important;
+}
+.map-tools [data-map="region"] svg {
+  color: #84f8d9;
+  width: 17px;
+}
+.map-selection {
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(480px, calc(100% - 28px));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 8px 12px 18px;
+}
+.map-selection [role="status"] {
+  flex: 1;
+  min-width: 0;
+}
+.map-selection :is(strong, small) {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  line-height: 20px;
+  text-align: left;
+}
+.map-selection strong {
+  font-size: 15px;
+}
+.map-selection small {
+  font-size: 12px;
+  color: #b5ccdb;
+}
+.road-view .map-tools [data-map="close"] {
+  width: 30px;
+  border-radius: 10px;
+  color: #c4d4df;
+}
+.road-view .map-tools :is([data-map="teleport"], [data-map="route"]) {
+  width: auto;
+  padding: 0 15px !important;
+  border-radius: 10px;
+  font-size: 13px !important;
+  background: #243e53 !important;
+}
+.road-view .map-tools [data-map="teleport"] {
+  color: #072337;
+  background: #81f6d6 !important;
+}
+.road-view .map-tools button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.road-view .map-tools button:enabled:is(:hover, :focus-visible) {
+  box-shadow: inset 0 0 0 42px #ffffff1e;
+  color: white;
+}
+.road-view .map-tools [data-map="teleport"]:enabled:is(:hover, :focus-visible) {
+  color: #072337;
+  background: #aeffea !important;
+}
+@container (width < 492px) {
+  .map-tools .map-selection {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+    bottom: 10px;
+    padding: 10px 12px;
+    width: calc(100% - 20px);
+  }
+  .map-selection [role="status"] {
+    grid-column: 1/-1;
+    padding-right: 36px;
+  }
+  .map-selection [data-map="close"] {
+    position: absolute;
+    right: 10px;
+    top: 9px;
+  }
+  .map-selection [data-map="route"][hidden] + button {
+    grid-column: 1/-1;
+  }
+  .road-view .map-tools button {
+    height: 36px;
+    width: 36px;
+  }
+  .map-tools .map-zoom {
+    right: 9px;
+    top: 9px;
+  }
+  .road-view .map-tools [data-map="region"] {
+    left: 9px;
+    top: 9px;
+    height: 34px;
+    padding: 0 10px !important;
+  }
+}
+@container (height < 275px) {
+  .map-tools .map-zoom {
+    display: flex;
+  }
+  .map-tools .map-zoom button + button {
+    border-top: 0;
+    border-left: 1px solid #afcade26;
+  }
+  .road-view .map-tools [data-map="region"] {
+    max-width: calc(100% - 175px);
+  }
+  [data-map="region"] span {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+}

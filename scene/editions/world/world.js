@@ -5,7 +5,8 @@ import { createTerrain, terrainHeight as height } from "./terrain.js";
 import { roadIndex, createRoads } from "./roads.js";
 import { createAirports } from "./airports.js";
 import { createTransitLines } from "./transit-lines.js";
-import { driveArrival } from "./arrival.js";
+import { createMapLayer } from "./map-layer.js";
+import { driveArrival, pinArrival } from "./arrival.js";
 import { createAtlas } from "./atlas.js";
 import { journey } from "./drive-controls.js";
 import { sunlight } from "./time.js";
@@ -73,7 +74,11 @@ export async function loadWorld(signal) {
       focus();
       schedule();
     };
+    const drawBase = createMapLayer(data, roads, terrain.image);
+    const pickRoad = (p) => (roads.gap(p.x, p.z) < 0 ? context.localArrival(p) : pinArrival(data, roads, p));
     const options = {
+      drawBase,
+      pickRoad,
       ...context,
       data,
       height,
@@ -98,6 +103,9 @@ export async function loadWorld(signal) {
       runways,
       outside,
       toggle: atlas.toggle,
+      map: { drawBase, pickRoad, bounds: data.bounds, places: data.places, route: atlas.route },
+      clearRoute: atlas.clear,
+      navigate: atlas.navigate,
       position: roads.position,
       update(pose, dt, hour, flight, liveCount) {
         const p = flight || pose;

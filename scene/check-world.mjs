@@ -101,6 +101,7 @@ try {
   await page
     .locator(".atlas")
     .click({ position: { x: w / 2 + (-600 + 2557.4) * scale, y: h / 2 + (1625 - 1118.77) * scale } });
+  await page.locator('[data-map="route"]').click();
   await page.waitForFunction(() => document.querySelector(".guide").innerText.includes("Distillery"), null, {
     timeout: 5000,
   });

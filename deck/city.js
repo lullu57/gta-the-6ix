@@ -6,7 +6,10 @@ import { place } from "./location.js";
 import { createLiveAir } from "./live-air.js";
 import { createWeather } from "./weather.js";
 import { cityConditions } from "./conditions.js";
-import { startGrid } from "./drive-controls.js";
+import { mapExplorer } from "./map-explorer.js";
+import { districtArrivals } from "./road-arrival.js";
+import { carriageways } from "./carriageways.js";
+import { journey, startGrid } from "./drive-controls.js";
 import { controllers } from "./controllers.js";
 import * as T from "./three.js";
 import { applyMaterials, textures } from "./surfaces.js";
@@ -52,7 +55,7 @@ function mount(world) {
     </div>
     <button class="atlas" type="button" aria-label="District map" aria-expanded="false" title="Open map (M)">
       <canvas aria-hidden="true"></canvas>
-      <span class="map-footer"><span class="street"></span><span class="pin-help">Pick an event or tap a road</span><span class="map-control">M</span></span>
+      <span class="map-footer"><span class="street"></span><span class="pin-help">Drag to pan · Tap a road or event</span><span class="map-control">M</span></span>
     </button>
     <div class="road-help"><span><b>W S</b> <span class="forward">Drive</span></span><span><b>A D</b> <span class="turn">Steer</span></span><span class="drift"><b>Space</b> Handbrake</span><span class="drift"><b>Q</b> Look back</span><span>Drag to look</span></div>
     <div class="tach" aria-hidden="true"><b>1</b><i></i></div>
@@ -70,6 +73,7 @@ function mount(world) {
   const { signal } = events;
   const sound = createAudio(el(".sound"), signal);
   let walkers, transit, weather, places, garage, regional;
+  let pendingArrival;
   let renderer, rig, drag, frame, timer, lighting, drawMap, bounds, trees, races, props, parking, parked;
   let broken = "",
     lastBroken,
@@ -94,7 +98,7 @@ function mount(world) {
 
   const clock = cityClock(view, { schedule, focus, signal });
   const conditions = cityConditions(view, { schedule, signal });
-  for (const file of ["conditions", "events", "controllers", "garage"]) {
+  for (const file of ["conditions", "events", "controllers", "garage", "map-explorer"]) {
     const css = document.createElement("link");
     css.rel = "stylesheet";
     css.href = new URL(file + ".css", import.meta.url).href;
@@ -327,6 +331,8 @@ function mount(world) {
       label(el(".forward"), walking ? "Walk" : "Drive");
       label(el(".turn"), walking ? "Turn" : "Steer");
     }
+    if (pendingArrival && !walking && !flight && Math.hypot(x - pendingArrival.x, z - pendingArrival.z) < 6)
+      pendingArrival = null;
     const distance = Math.hypot(x - carX, z - carZ);
     const canInteract = walking ? distance <= 3.5 : !carriageway && Math.abs(speed) <= 1.5;
     if (world.dataset.near !== String(canInteract)) world.dataset.near = String(canInteract);
@@ -383,6 +389,7 @@ function mount(world) {
     view.classList.toggle("event-map", open && !flight);
     map.setAttribute("aria-expanded", String(open));
     label(el(".map-control"), open ? "Close" : "M");
+    drawMap?.explorer?.toggle(open, !!flight);
     map.title = open ? "Close map (M)" : "Open map (M)";
     focus();
     schedule();
@@ -390,14 +397,7 @@ function mount(world) {
   map.addEventListener(
     "click",
     (e) => {
-      if (!flight && map.ariaExpanded === "true" && e.detail && drawMap && !e.target.closest(".map-footer")) {
-        const goal = drawMap.location(e.clientX, e.clientY);
-        if (goal?.event) {
-          races.board.select(goal.event);
-          return;
-        }
-        if (goal) races.navigate(goal.point, goal.name);
-      }
+      if (map.ariaExpanded === "true" && e.detail && e.target === el(".atlas canvas")) return;
       toggleMap();
     },
     { signal },
@@ -451,6 +451,7 @@ function mount(world) {
     "keydown",
     (e) => {
       if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || !ready) return;
+      if (map.ariaExpanded === "true" && drawMap.explorer.key(e)) return;
       if (e.code === "KeyV" && !flight) {
         garage?.toggle();
         return;
@@ -544,7 +545,7 @@ function mount(world) {
       if (
         drag ||
         e.target.closest(
-          "button,a,.garage,[role=slider],.event-picker,.series-panel,.event-result,.replay,.time-panel,.rail-ticket,.rail-switch",
+          "button,a,.map-tools,.garage,[role=slider],.event-picker,.series-panel,.event-result,.replay,.time-panel,.rail-ticket,.rail-switch",
         )
       )
         return;
@@ -669,6 +670,29 @@ function mount(world) {
       reset: () => world.querySelector("[data-testid=restart]").click(),
     });
     drawMap = navigation(map, district, region);
+    let resolveStreet;
+    function localArrival(point) {
+      resolveStreet ??= districtArrivals(district, place.regional ? [] : carriageways);
+      return resolveStreet(point);
+    }
+    const available = () =>
+      !garage?.open &&
+      !transit?.active &&
+      !races.closedRoad &&
+      !races.replay.active &&
+      !races.open &&
+      !pose?.room &&
+      !document.querySelector("dialog[open]");
+    function resetTravel() {
+      if (map.ariaExpanded === "true") toggleMap(false);
+      clock.close();
+      races.suspend();
+      races.navigate(null, "");
+      roadRig.reset();
+      groundView = driveMode = "chase";
+      roadRig.setMode(driveMode);
+      renderer.shadowMap.needsUpdate = true;
+    }
     roadRig = rig = createCameraRig(scene, camera, cars, district, parking, gt.scene, renderer, view);
     if (place.flight) {
       if (place.regional) {
@@ -684,23 +708,11 @@ function mount(world) {
           focus,
           schedule,
           read: () => ({ pose, flight }),
-          available: () =>
-            !garage?.open &&
-            !transit?.active &&
-            !races.closedRoad &&
-            !races.replay.active &&
-            !races.open &&
-            !pose?.room &&
-            !document.querySelector("dialog[open]"),
-          reset() {
+          available,
+          localArrival,
+          reset: resetTravel,
+          onOpen() {
             if (map.ariaExpanded === "true") toggleMap(false);
-            clock.close();
-            races.suspend();
-            races.navigate(null, "");
-            roadRig.reset();
-            driveMode = "chase";
-            roadRig.setMode(driveMode);
-            renderer.shadowMap.needsUpdate = true;
           },
         });
       } else {
@@ -710,6 +722,45 @@ function mount(world) {
       liveAir = createLiveAir(scene, signal, conditions.notify);
       instruments.setAirports(region.airports);
     }
+    drawMap.explorer = mapExplorer(view, map, {
+      signal,
+      schedule,
+      available,
+      bounds,
+      region: regional?.map,
+      localArrival,
+      position: () => flight || pose,
+      location: drawMap.location,
+      select: (course) => races.board.select(course),
+      route(point, name) {
+        if (!available() || flight) return;
+        toggleMap(false);
+        regional?.clearRoute();
+        if (regional?.outside(point)) {
+          races.navigate(null, "");
+          regional.navigate({ ...point, name }, point);
+        } else races.navigate([point.x, point.z], name);
+      },
+      teleport(road) {
+        if (!available()) return;
+        regional?.clearRoute();
+        resetTravel();
+        pendingArrival = road;
+        setTimeout(() => {
+          if (signal.aborted || pendingArrival !== road) return;
+          pendingArrival = null;
+          const notice = el(".notice");
+          const message = "Road blocked. Pick another spot.";
+          label(notice, message);
+          setTimeout(() => {
+            if (notice.textContent === message) label(notice, "");
+          }, 3000);
+        }, 1200);
+        journey("drive", road.x, road.z, road.heading, ...(road.highway ? [road.highway] : []));
+        focus();
+        schedule();
+      },
+    });
     walkers = createPedestrians(scene, district, renderer, crowdActivity(activity.sites), footways);
     transit = cityTransit(view, scene, renderer, cars, district, transitAssets, {
       signal,

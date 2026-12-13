@@ -185,16 +185,17 @@ function positionOnStrip(p, { points: [[x, z], [x2, z2]] }) {
   };
 }
 
+export const flightBounds = [-14400, -8800, 8600, 25700];
+
 // the full chart shows the flight boundary. the inset follows the aircraft.
 export function flightChart(button, atlas, bounds, region) {
   const canvas = button.querySelector("canvas"),
     ctx = canvas.getContext("2d");
   const address = button.querySelector(".street");
   const [north, east, south, west] = bounds;
-  const airNorth = -14400,
-    airWest = 25700,
-    airWidth = 34500,
-    airHeight = 23000;
+  const [airNorth, airEast, airSouth, airWest] = flightBounds;
+  const airWidth = airWest - airEast,
+    airHeight = airSouth - airNorth;
   const map = document.createElement("canvas");
   map.width = 3450;
   map.height = 2300;
@@ -245,13 +246,16 @@ export function flightChart(button, atlas, bounds, region) {
     "M0 -12 Q2 -12 2 -4 L11 1 L11 4 L2 2 L1.5 8 L5 10 L5 12 L0 11 L-5 12 L-5 10 L-1.5 8 L-2 2 L-11 4 L-11 1 L-2 -4 Q-2 -12 0 -12",
   );
   let last;
-  return (p, force) => {
+  return (p, force, explorer) => {
     const full = button.ariaExpanded === "true",
       w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return;
+    const camera = full ? explorer?.camera : null,
+      revision = full ? explorer?.revision : null;
     if (
       !force &&
+      revision === last?.revision &&
       last &&
       last.full === full &&
       last.w === w &&
@@ -260,23 +264,34 @@ export function flightChart(button, atlas, bounds, region) {
       Math.abs(p.heading - last.heading) < 0.01
     )
       return;
-    last = { ...p, w, h, full };
+    last = { ...p, w, h, full, revision };
     const dpr = Math.min(2, devicePixelRatio);
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
     }
-    const scale = full
-      ? Math.min((w - 14) / airWidth, (h - 14) / airHeight)
-      : w / (p.y > 190 ? 10500 : p.jet ? 7100 : 4100);
-    const left = full ? (w - airWidth * scale) / 2 : w / 2 - (airWest - p.z) * scale;
-    const top = full ? (h - airHeight * scale) / 2 : h / 2 - (p.x - airNorth) * scale;
+    const scale = camera
+      ? camera.scale
+      : full
+        ? Math.min((w - 14) / airWidth, (h - 14) / airHeight)
+        : w / (p.y > 190 ? 10500 : p.jet ? 7100 : 4100);
+    const left = camera
+      ? camera.X(airWest)
+      : full
+        ? (w - airWidth * scale) / 2
+        : w / 2 - (airWest - p.z) * scale;
+    const top = camera
+      ? camera.Y(airNorth)
+      : full
+        ? (h - airHeight * scale) / 2
+        : h / 2 - (p.x - airNorth) * scale;
     const X = (z) => left + (airWest - z) * scale,
       Y = (x) => top + (x - airNorth) * scale;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = "#0c1725";
     ctx.fillRect(0, 0, w, h);
     ctx.drawImage(map, left, top, airWidth * scale, airHeight * scale);
+    if (camera) ctx.drawImage(atlas, X(west), Y(north), (west - east) * scale, (south - north) * scale);
     ctx.strokeStyle = "#eabb73";
     ctx.setLineDash([4, 4]);
     ctx.lineWidth = 1;
@@ -316,7 +331,8 @@ export function flightChart(button, atlas, bounds, region) {
     ctx.fillStyle = "#75ffda";
     ctx.fill(glyph);
     ctx.restore();
-    label("N", w - 19, 24);
+    if (camera) explorer.paint(ctx);
+    else label("N", w - 19, 24);
     if (full) label("Simulated traffic", w / 2, h - 24);
     const site = region.airports[p.runway >= 2 ? 1 : 0];
     const runway = site.runways[p.runway >= 2 ? p.runway - 2 : p.runway];

@@ -33,6 +33,8 @@ You start on Seventh Avenue facing Times Square. Hold **W** to drive through the
 
 Run `./play-city beirut` for [Beirut Drive](http://127.0.0.1:8785/) or `./play-city dubai` for [Dubai Drive](http://127.0.0.1:8795/). These three [regional editions](scene/editions/README.md) share the atlas, transit and airport controls. The controls below describe Toronto.
 
+All four games use the same map controls. Use the crosshair to find your position and the four corners to fit the map. The pin marks the proposed arrival on a road, which can be a few metres from your click. You can dismiss it without moving. Zoom in before picking a lane, especially where the Gardiner crosses local streets. Toronto supports driving within the playable downtown district and on the elevated expressway. For a wider view in the other games, select **All Lebanon**, **All New York** or **All Dubai** and tap a place name to zoom in.
+
 ## Controls
 
 | Control | What it does |
@@ -53,7 +55,7 @@ Run `./play-city beirut` for [Beirut Drive](http://127.0.0.1:8785/) or `./play-c
 | Drag | Look horizontally and vertically. Escape or double-click to recenter. |
 | B or Transit | Watch streetcars or ride Line 1. C changes the camera or boards a train. Esc or Street returns to the street. |
 | N or the clock | N jumps to the next of dawn, day, sunset and night. The clock lets you set any minute, cycle through a day or follow Toronto time. Open the clock for weather and live aircraft. |
-| M or tap the minimap | Choose a numbered event, or select a road or gold landmark for directions. M, Escape or Close dismisses the map. |
+| M or tap the minimap | Drag to pan. Use the wheel, pinch or + / - to zoom. Pick a numbered event or a road. Choose **Route** for directions or **Teleport** to put your car at the pin. Escape clears the pin, then closes the map. |
 | R or Races | Open City events, choose a solo time trial, play Street scramble or return to free drive. |
 | Restart | Reset the car, parked vehicles and street furniture, then return to Bremner in chase view. |
 
@@ -130,7 +132,7 @@ With power on, the Dash climbs toward 420 m and the A220 toward 610 m until you 
 | Space | Set a gentle glide and approach speed in the air. Brake on the runway. |
 | X or Reset | Return to the start of the runway, including after a crash. |
 | C / Q / T | Cycle chase, cockpit and cinematic views, hold to look behind, or look toward the terminal while stopped, Pearson in the west or the CN Tower downtown. Drag to look around and press Escape to recenter. |
-| M | Open the flight chart. The small map shows the bearing and distance to the runway. |
+| M | Pan and zoom the flight chart. Select **Toronto streets** and pick a road to return to the car. The small map shows the bearing and distance to the runway. |
 
 On touchscreens, move the stick up or down for throttle and sideways to bank. Use Climb, Descend and Brake on the left. Hold Brake through touchdown until stopped. Switching to the plane ends any unfinished event and pauses the street simulation. Returning to the street resumes the car or walker where you left them.
 
