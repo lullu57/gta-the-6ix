@@ -6,13 +6,42 @@ const home = 'http://127.0.0.1:' + (process.env.LAUNCH_PORT || '8790') + '/';
 const browser = await chromium.launch();
 const problems = [];
 
+async function checkParallax(page, reduced) {
+  const layers = ['.poster-art > picture', '.hero h1'];
+  if (!reduced) layers.push('.foreground');
+  const positions = () => page.evaluate(selectors => selectors.map(
+    selector => document.querySelector(selector).getBoundingClientRect().left,
+  ), layers);
+  const before = await positions();
+  const { width, height } = page.viewportSize();
+  await page.mouse.move(width * .9, height * .35);
+  if (reduced) {
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.deepEqual(await positions(), before);
+  } else {
+    await page.waitForFunction(({ layers, before }) => layers.every(
+      (selector, i) => Math.abs(document.querySelector(selector).getBoundingClientRect().left - before[i]) > .5,
+    ), { layers, before });
+  }
+}
+
+async function checkStillMap(page) {
+  await page.waitForFunction(() => Math.abs(document.querySelector('#map').getBoundingClientRect().top) < 2);
+  await page.locator('#play-stop').click({ trial: true });
+  assert.equal(await page.locator('.tour.showing').count(), 0);
+  assert.equal(await page.locator('.photo video').getAttribute('src'), null);
+  assert.equal(await page.locator('[data-scene=yonge]').getAttribute('aria-pressed'), 'true');
+}
+
 async function visit(width, height, mobile) {
   const page = await browser.newPage({
     viewport: { width, height }, hasTouch: mobile, isMobile: mobile,
     reducedMotion: mobile ? 'reduce' : 'no-preference',
   });
   const shot = async (name) => {
-    if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, width + '-' + name + '.png') });
+    if (process.env.SHOTS) await page.screenshot({
+      path: join(process.env.SHOTS, width + '-' + name + '.png'), animations: 'disabled',
+    });
   };
   page.on('pageerror', error => problems.push(error.message));
   page.on('response', response => {
@@ -29,7 +58,9 @@ async function visit(width, height, mobile) {
   assert.equal(await page.locator('audio').evaluate(audio => audio.paused), true);
   await shot('cover');
   const postcard = page.locator('.photo video');
+  const action = page.locator('#play-stop');
   assert.equal(await postcard.getAttribute('src'), null);
+  if (!mobile) await checkParallax(page, false);
   const menuSound = page.locator('.menu .sound');
   await menuSound.click();
   await page.waitForFunction(() => document.querySelector('audio').currentTime > 0);
@@ -51,49 +82,75 @@ async function visit(width, height, mobile) {
   else await page.keyboard.press('Escape');
   await page.waitForFunction(() => !document.querySelector('audio').paused && document.querySelector('.photo video').paused);
   assert(await page.locator('#cinema video').evaluate(v => v.paused && v.currentTime === 0));
-  if (mobile) await page.locator('.enter').tap();
-  else await page.mouse.wheel(0, height);
-  await page.waitForFunction(() => Math.abs(document.querySelector('#map').getBoundingClientRect().top) < 2);
   if (mobile) {
-    assert.equal(await postcard.getAttribute('src'), null);
+    await page.locator('.enter').tap();
+    await checkStillMap(page);
   } else {
+    await page.mouse.wheel(0, height);
+    await page.waitForFunction(() => Math.abs(document.querySelector('#map').getBoundingClientRect().top) < 2);
     await page.waitForFunction(() => document.querySelector('.photo video').currentTime > .18);
-    assert(await postcard.evaluate(v => !v.muted));
-    await shot('drift');
-    await page.locator('.tour:not(.showing)').waitFor();
+    assert(await postcard.evaluate(v => v.currentSrc.endsWith('/yonge.mp4') && !v.muted));
+    const full = await postcard.boundingBox();
+    assert(full.width >= width * .98 && full.height >= height * .98);
+    await shot('yonge');
+    await page.waitForFunction(() => !document.querySelector('.tour.showing'));
     const time = await postcard.evaluate(v => v.currentTime);
-    assert(time >= 3.67 && time < 5);
-    await page.locator('.replay').click();
-    assert(await postcard.evaluate(v => v.paused));
-    await page.locator('.replay').click();
-    await page.waitForFunction(t => document.querySelector('.photo video').currentTime > t + .05, time);
+    assert(time >= 1.65 && time < 2.4, 'Yonge pullback at ' + time);
   }
   await page.locator('.map-menu .sound').click();
-  await page.waitForTimeout(780);
+  await page.locator('.replay').click({ trial: true });
   await shot('map');
+
+  // switch again before the previous preview can finish.
+  for (const id of ['drift', 'flight', 'yonge']) {
+    await page.locator('[data-scene=' + id + ']').click();
+    assert.equal(await page.locator('.atlas').evaluate(el => el.inert), false);
+    assert.equal(await page.locator('.tour.showing').count(), 0);
+  }
+  await page.waitForFunction(() => document.querySelector('.photo video').currentTime > .1);
+  assert(await postcard.evaluate(v => v.currentSrc.endsWith('/yonge.mp4')));
+
   for (const id of ['union', 'yonge', 'flight', 'drift']) {
     const pin = page.locator('[data-scene=' + id + ']');
     await pin.click();
     assert.equal(await pin.getAttribute('aria-pressed'), 'true');
-    const href = await page.locator('#play-stop').evaluate(el => el.href);
+    assert.equal(await page.locator('.tour.showing').count(), 0);
+    const href = await action.evaluate(el => el.href);
     assert.equal(new URL(href).searchParams.get('start'), id);
+    // check the target without scrolling the map out of view during the hover transition.
+    assert(await action.evaluate(el => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    }));
     const redirect = await page.request.get(href, { maxRedirects: 0 });
     assert.equal(redirect.status(), 302);
     assert.equal(new URL(redirect.headers().location).searchParams.get('start'), id);
     assert.equal(await page.locator('.caption h3').textContent(), (await pin.textContent()).trim());
     await page.waitForFunction(() => document.querySelector('.photo video').currentTime > .1);
-    assert(await postcard.evaluate(v => v.muted));
-    if (mobile) {
-      assert.equal(await page.locator('.tour.showing').count(), 0);
-      await page.locator('.replay').click();
-    } else if (id === 'drift') await page.locator('.skip').click();
-    else await page.locator('.tour:not(.showing)').waitFor();
-    await page.waitForTimeout(mobile ? 0 : 760);
+    assert(await postcard.evaluate((v, name) => v.muted && !v.paused && v.currentSrc.endsWith('/' + name + '.mp4'), id), 'playing ' + id);
     const box = await page.locator('.photo').boundingBox();
-    const action = await page.locator('#play-stop').boundingBox();
-    assert(box.y + box.height < action.y);
+    assert(box.y + box.height < (await action.boundingBox()).y);
     await shot('map-' + id);
+    if (id === 'flight') {
+      await page.locator('.expand').click();
+      await page.waitForFunction(() => {
+        const v = document.querySelector('#scene-view[open] video');
+        return v?.currentTime > .1 && !v.paused && v.currentSrc.endsWith('/flight.mp4');
+      });
+      assert.equal(await page.locator('#scene-view .start').evaluate(el => el.href), href);
+      await shot('expanded');
+      await page.keyboard.press('Escape');
+      await page.locator('#scene-view').waitFor({ state: 'hidden' });
+      assert.equal(await action.evaluate(el => el.href), href);
+      assert.equal(await pin.getAttribute('aria-pressed'), 'true');
+      assert(await postcard.evaluate(v => v.currentSrc.endsWith('/flight.mp4')));
+    }
   }
+  await page.locator('.replay').click();
+  assert(await postcard.evaluate(v => v.paused));
+  const pausedAt = await postcard.evaluate(v => v.currentTime);
+  await page.locator('.replay').click();
+  await page.waitForFunction(t => document.querySelector('.photo video').currentTime > t + .05, pausedAt);
   await page.locator('.map-title a').click();
   await page.waitForFunction(() => window.scrollY === 0);
   await page.locator(".preview-link").click();
@@ -127,7 +184,18 @@ async function visit(width, height, mobile) {
   await page.keyboard.press('Escape');
   if (!mobile) {
     const game = process.env.GAME_URL || 'http://127.0.0.1:8765/';
+    await page.goto('about:blank');
+    await page.goto(home);
+    await page.locator('.enter').click();
+    await page.locator('.skip').click();
+    assert.equal(await page.locator('.tour.showing').count(), 0);
+    assert.equal(new URL(page.url()).hash, '#map');
+    await page.reload();
+    await checkStillMap(page);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(home + '#home');
+    await page.waitForFunction(() => window.scrollY === 0);
+    await checkParallax(page, true);
     await page.locator('header .start').click();
     await page.waitForURL(game, { waitUntil: 'domcontentloaded' });
     console.log('Play now reached', page.url(), await page.title());

@@ -18,14 +18,14 @@ Serve the contents of `dist/launch` on the site origin with byte ranges enabled 
 
 ## Map and film
 
-Scroll down from the illustrated cover or choose **Scroll into Toronto**. The Distillery chase pulls back into a postcard during the overhead shot at 3.70 seconds. The transition follows the video clock. **Skip to map**, the direct link `/#map`, reduced motion and data saver all bypass the opening chase. Sound starts off. The full trailer loads on demand.
+The illustrated cover moves the skyline, car and lettering separately as you scroll or move the pointer. Scroll down or choose **Scroll into Toronto** to see Yonge & Dundas fill the screen. The shot pulls back into a postcard at 1.77 seconds, timed to the video. **Skip to map**, the direct link `/#map`, reduced motion and data saver all bypass the opening film. Sound starts off. The full trailer loads on demand.
 
-Pick a map sticker to watch a short scene, then choose the red action below the postcard. The game accepts four named starts via `/play/?start=`. The same selection survives first-time signup.
+Pick any sticker to change the scene in place. **Expand preview** opens a larger player at the same point in the clip. Choose **Back to map** or press Escape to return to your selection. The action below either player starts the game at that location via `/play/?start=`. The same selection survives first-time signup.
 
 | Sticker | Start | In the game |
 | --- | --- | --- |
-| Distillery District | `drift` | Mill Street. Explore the pedestrian lanes on foot. The race in the film is staged. |
 | Yonge & Dundas | `yonge` | Driving on Yonge near the intersection |
+| Distillery District | `drift` | Mill Street. Explore the pedestrian lanes on foot. The race in the film is staged. |
 | Union Station | `union` | Line 1 platform, with the car on Front Street |
 | CN Tower | `flight` | Dash 8 on the Billy Bishop runway |
 

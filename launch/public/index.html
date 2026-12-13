@@ -20,6 +20,7 @@
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" hidden>
     <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="enlarge" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
     <symbol id="go" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
     <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 2 22 12 5 22Z"/></symbol>
     <symbol id="drivers" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3.5"/><path d="M2 21v-2.5C2 15 5 14 9 14s7 1 7 4.5V21M16 4a3.5 3.5 0 0 1 0 7m2 3.5c2.5.5 4 1.8 4 4V21"/></symbol>
@@ -30,12 +31,16 @@
   <main>
     <div class="opening" id="home">
       <header class="hero">
-        <picture>
-          <source media="(min-aspect-ratio: 13/20) and (max-aspect-ratio: 1/1)" srcset="media/toronto-pad.webp">
-          <source media="(max-aspect-ratio: 1/1)" srcset="media/toronto-phone.webp">
-          <img fetchpriority="high" src="media/toronto-day.webp" alt="An illustrated red coupe racing past a streetcar, Rogers Centre and the CN Tower">
-        </picture>
-        <div class="sparks" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="poster-art">
+          <picture>
+            <source media="(min-aspect-ratio: 13/20) and (max-aspect-ratio: 1/1)" srcset="media/toronto-pad.webp">
+            <source media="(max-aspect-ratio: 1/1)" srcset="media/toronto-phone.webp">
+            <img fetchpriority="high" src="media/toronto-day.webp" alt="An illustrated red coupe racing past a streetcar, Rogers Centre and the CN Tower">
+          </picture>
+          <div class="foreground" aria-hidden="true">
+            <div class="sparks"><i></i><i></i><i></i></div>
+          </div>
+        </div>
         <div class="intro">
           <h1><img src="wordmark.svg" alt="The 6ix" width="766" height="345"></h1>
           <p>Race the streets. Fly the skyline.<br>Toronto is yours.</p>
@@ -71,14 +76,14 @@
               <circle cx="177" cy="319" r="7"/><circle cx="330" cy="253" r="7"/><circle cx="407" cy="321" r="7"/>
             </svg>
             <button data-scene="flight" aria-pressed="false" data-action="Fly from Billy Bishop"><i></i><span>CN Tower</span></button>
-            <button data-scene="yonge" aria-pressed="false" data-action="Drive on Yonge"><i></i><span>Yonge &amp; Dundas</span></button>
+            <button data-scene="yonge" aria-pressed="true" data-action="Drive on Yonge"><i></i><span>Yonge &amp; Dundas</span></button>
             <button data-scene="union" aria-pressed="false" data-action="Ride Line 1"><i>
               <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="3" width="22" height="22" rx="5"/><path d="M5 15h22M12 7h8M10 20h2m8 0h2M11 25l-4 4m14-4 4 4"/></svg>
             </i><span>Union Station</span></button>
-            <button data-scene="drift" aria-pressed="true" data-action="Drive by the Distillery"><i></i><span>Distillery District</span></button>
+            <button data-scene="drift" aria-pressed="false" data-action="Drive by the Distillery"><i></i><span>Distillery District</span></button>
           </div>
           <div class="map-actions">
-            <a class="start" href="./play/?start=drift" id="play-stop"><span>Drive by the Distillery</span><svg><use href="#go"/></svg></a>
+            <a class="start" href="./play/?start=yonge" id="play-stop"><span>Drive on Yonge</span><svg><use href="#go"/></svg></a>
             <button data-open="cinema"><svg><use href="#play"/></svg>Trailer</button>
           </div>
           <div class="map-menu">
@@ -92,10 +97,11 @@
         </div>
         <div class="postcard">
           <div class="photo">
-            <video muted playsinline preload="none" poster="media/drift.webp" aria-label="Distillery District cinematic"></video>
+            <video muted playsinline preload="none" poster="media/yonge.webp" aria-label="Yonge &amp; Dundas cinematic"></video>
             <span class="tape" aria-hidden="true"></span>
             <div class="caption">
-              <h3 aria-live="polite">Distillery District</h3>
+              <h3 aria-live="polite">Yonge &amp; Dundas</h3>
+              <button class="expand" aria-label="Expand preview" aria-haspopup="dialog" title="Expand preview"><svg><use href="#enlarge"/></svg></button>
               <button class="replay" aria-label="Play scene"><svg><use href="#play"/></svg></button>
             </div>
           </div>
@@ -182,6 +188,13 @@
     <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
     <button data-open="credits">Credits</button>
   </footer>
+  <dialog id="scene-view" aria-labelledby="scene-title">
+    <div class="scene-bar">
+      <h2 id="scene-title"></h2>
+      <button class="dismiss" aria-label="Back to map"><svg><use href="#close"/></svg></button>
+    </div>
+    <a class="start" href="./play/?start=yonge"><span>Drive on Yonge</span><svg><use href="#go"/></svg></a>
+  </dialog>
   <dialog id="cinema" aria-label="The 6ix official trailer">
     <button class="dismiss" aria-label="Close trailer"><svg><use href="#close"/></svg></button>
     <video controls playsinline preload="none" poster="media/cover.jpg" src="media/trailer.mp4" aria-label="The 6ix cinematic trailer, 28 seconds with game sounds">
