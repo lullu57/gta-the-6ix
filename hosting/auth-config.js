@@ -1,6 +1,8 @@
 import { admin } from "better-auth/plugins/admin";
 import { emailOTP } from "better-auth/plugins/email-otp";
 
+export const cookiePrefix = "six-player";
+
 export function providers(env) {
   const ready = Boolean(env.PLAYERS && env.DRIVES && env.BETTER_AUTH_SECRET?.length >= 32);
   return {
@@ -18,7 +20,7 @@ export function accountOptions(env, origin) {
     database: env.PLAYERS,
     telemetry: { enabled: false },
     advanced: {
-      cookiePrefix: "six-player",
+      cookiePrefix,
       ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
     },
     session: { expiresIn: 7 * 86400, updateAge: 86400 },

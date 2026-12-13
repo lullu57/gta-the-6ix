@@ -6,7 +6,9 @@ For development with an existing game server, use the SSD environment and run `b
 
 ## Hosting
 
-The public site includes an interactive multiplayer preview at `/#multiplayer`. Its two images came from two connected browsers in the separate Toronto Drive Together prototype. The cars were positioned on Bremner and photographed from two in-game cameras with the other player's name tag visible. Play now opens the solo game. The hosted signup, privacy notice and phone pairing flows are described in [the hosting guide](../hosting/README.md).
+The public site includes an interactive multiplayer preview at `/#multiplayer`. Its two images came from two connected browsers in the separate Toronto Drive Together prototype. The cars were positioned on Bremner and photographed from two in-game cameras with the other player's name tag visible.
+
+On the hosted site, **Play now** opens `/play/` with Google and email code sign-in on one screen. Signed-in players choose solo or online. Solo play skips the public session and still requires a connection to load the game. See [the hosting guide](../hosting/README.md) for account and phone pairing details.
 
 The static page and the Exact game can be hosted separately. The example below prepares static files locally with absolute social preview and game links. Supply the real HTTPS addresses before publishing. This command does not upload anything.
 
@@ -20,7 +22,7 @@ Serve the contents of `dist/launch` on the site origin with byte ranges enabled 
 
 The illustrated cover moves the skyline, car and lettering separately as you scroll or move the pointer. Scroll down or choose **Scroll into Toronto** to see Yonge & Dundas fill the screen. The shot pulls back into a postcard at 1.77 seconds, timed to the video. **Skip to map**, the direct link `/#map`, reduced motion and data saver all bypass the opening film. Sound starts off. The full trailer loads on demand.
 
-Pick any sticker to change the scene in place. **Expand preview** opens a larger player at the same point in the clip. Choose **Back to map** or press Escape to return to your selection. The action below either player starts the game at that location via `/play/?start=`. The same selection survives first-time signup.
+Pick any sticker to change the scene in place. **Expand preview** opens a larger player at the same point in the clip. Choose **Back to map** or press Escape to return to your selection. The action below either player starts the game at that location via `/play/?start=`. The selection carries through sign-in and mode choice.
 
 | Sticker | Start | In the game |
 | --- | --- | --- |

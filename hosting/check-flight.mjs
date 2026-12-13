@@ -1,11 +1,13 @@
-// bun hosting/check-flight.mjs <beta origin> [screenshot directory]
+// bun hosting/check-flight.mjs <local wrangler origin> [screenshot directory]
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { webkit } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
+import { isLocal, signInLocally } from "./check-login.mjs";
 
 const [address, shots] = process.argv.slice(2);
 const { origin } = new URL(address);
+assert(isLocal(origin), "flight checks require a local worker");
 const root = process.env.WEBKIT_ROOT;
 const browser = await webkit.launch(root ? { executablePath: join(root, "pw_run.sh") } : {});
 try {
@@ -18,6 +20,9 @@ try {
   const problems = [];
   const assets = new Set();
   page.on("crash", () => problems.push("WebKit crashed"));
+  page.on("websocket", socket => {
+    if (new URL(socket.url()).pathname === "/drive") problems.push("unexpected multiplayer connection");
+  });
   page.on("pageerror", e => problems.push(e.message));
   page.on("response", response => {
     const { pathname } = new URL(response.url());
@@ -34,9 +39,13 @@ try {
     if (shots) await page.screenshot({ path: join(shots, name + ".jpg"), quality: 90, scale: "css" });
   };
   await page.goto(origin + "/play/", { waitUntil: "domcontentloaded" });
-  await page.locator("#email").fill("six-smoke-test@example.invalid");
-  await page.locator("#signup button[type=submit]").tap();
-  await page.locator(".connect-pad").waitFor({ timeout: 60000 });
+  try {
+    await signInLocally(page);
+  } catch {
+    throw Error("failed to sign in with simulated email");
+  }
+  await page.locator("#drive").tap();
+  await page.locator(".connect-pad").waitFor({ state: "attached", timeout: 60000 });
   await page.locator(".loading").waitFor({ state: "hidden", timeout: 90000 });
   const tap = id => page.getByTestId(id).tap();
   const flight = active => page.waitForFunction(expected =>

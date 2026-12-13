@@ -116,7 +116,7 @@ async function visit(width, height, mobile) {
     assert.equal(await pin.getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('.tour.showing').count(), 0);
     const href = await action.evaluate(el => el.href);
-    assert.equal(new URL(href).searchParams.get('start'), id);
+    assert.equal(new URL(href).search, '?start=' + id);
     // check the target without scrolling the map out of view during the hover transition.
     assert(await action.evaluate(el => {
       const { x, y, width, height } = el.getBoundingClientRect();
@@ -163,7 +163,11 @@ async function visit(width, height, mobile) {
   await shot("multiplayer-river");
   await page.keyboard.press("ArrowLeft");
   assert(await page.getByRole("radio", { name: "Ace" }).isChecked());
-  assert.equal(await page.locator(".race-update a").getAttribute("href"), "https://www.youtube.com/@ramimaalouf");
+  for (const selector of ['header .start', '.race-update a', '.last .start', '#controls .start']) {
+    const link = page.locator(selector);
+    assert.equal((await link.textContent()).trim(), 'Play now');
+    assert.equal(await link.evaluate(el => el.href), home + 'play/');
+  }
   await page.locator("details[open] summary").press("Enter");
   assert.equal(await page.locator("details[open]").count(), 0);
   assert.equal(await page.locator(".still img").getAttribute("src"), "media/drive.jpg");

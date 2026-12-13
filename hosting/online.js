@@ -60,10 +60,13 @@ function panel(view, signal) {
     <section id="drive-players" hidden>
       <strong>Online drive</strong>
       <ul></ul>
-      <nav><a href="/account/">Account</a><a href="/play/">Play solo</a></nav>
+      <nav><a href="/account/">Account</a><a class="play-solo" href="/play/?online=0">Play solo</a></nav>
     </section>`;
   const button = dock.querySelector("button"), message = dock.querySelector("span");
   const sheet = dock.querySelector("section"), list = dock.querySelector("ul");
+  const solo = new URL(location.href);
+  solo.searchParams.set("online", "0");
+  sheet.querySelector(".play-solo").href = solo.href;
   const toggle = (open) => {
     sheet.hidden = !open;
     button.setAttribute("aria-expanded", String(open));

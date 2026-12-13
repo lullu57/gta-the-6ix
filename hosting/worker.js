@@ -26,18 +26,15 @@ const privateHeaders = {
 const deny = (status = 403) => new Response(null, { status, headers: privateHeaders });
 const rooms = env => env.ROOMS.get(env.ROOMS.idFromName("beta"));
 
-// only known destinations may reach the hidden form field or the redirect header.
-function destination(path, search = "") {
-  if (path === "/controller/") return path;
-  const target = path + search;
-  return starts.has(target) ? target : "/play/";
+// only game starts and the manual phone controller can be sign-in destinations.
+function destination(path) {
+  return path === "/controller/" || starts.has(path) ? path : "/play/";
 }
 
-function signup(path, status = 200, message = "", account = {}) {
-  const state = JSON.stringify(account).replaceAll("<", "\\u003c");
-  const html = gate.replace("__NEXT_PATH__", path).replace("__ERROR__", message).replace("__ACCOUNT_STATE__", state);
-  return new Response(html, {
-    status,
+function entry(env, next, player) {
+  const state = { ...providers(env), next, player: player && { name: player.name } };
+  const json = JSON.stringify(state).replaceAll("<", "\\u003c");
+  return new Response(gate.replace("__ACCOUNT_STATE__", () => json), {
     headers: {
       ...privateHeaders,
       "Content-Type": "text/html; charset=utf-8",
@@ -47,37 +44,18 @@ function signup(path, status = 200, message = "", account = {}) {
   });
 }
 
-async function authorize(request, env, auth, path) {
-  const type = request.headers.get("Content-Type")?.split(";")[0];
+async function claim(request, env, auth) {
+  if (request.headers.get("Content-Type")?.split(";")[0] !== "application/json") return deny();
   const length = Number(request.headers.get("Content-Length"));
   if (!length || length > 1024) return deny(413);
-  if (path === "/signup" && type === "application/x-www-form-urlencoded") {
-    const form = new URLSearchParams(await request.text());
-    const next = destination(form.get("next"));
-    const registry = env.SIGNUPS.getByName("early-access");
-    const result = await registry.register(
-      form.get("email"), form.get("updates") === "yes", await auth.signupBucket(),
-    ).catch(() => "unavailable");
-    if (result === "invalid") return signup(next, 400, "Enter a valid email address to continue.", providers(env));
-    if (result === "limited") return signup(next, 429, "Too many attempts. Try again in ten minutes.", providers(env));
-    if (result !== "ok") return signup(next, 503, "We couldn’t save your signup. Please try again.", providers(env));
-    // this grants the same access to every browser. it conveys no identity or ownership.
-    return new Response(null, {
-      status: 303,
-      headers: { ...privateHeaders, Location: next, "Set-Cookie": await auth.issue("play", "guest", 30 * 86400) },
-    });
-  }
-  if (path === "/claim" && type === "application/json") {
-    const token = (await request.json().catch(() => null))?.token;
-    if (typeof token !== "string" || !/^[\w-]{32}$/.test(token)) return deny();
-    const result = await rooms(env).fetch(request.url, { method: "POST", body: JSON.stringify({ token }) });
-    if (result.status !== 204) return deny();
-    return new Response(null, {
-      status: 204,
-      headers: { ...privateHeaders, "Set-Cookie": await auth.issue("qr", token, 120) },
-    });
-  }
-  return deny();
+  const token = (await request.json().catch(() => null))?.token;
+  if (typeof token !== "string" || !/^[\w-]{32}$/.test(token)) return deny();
+  const result = await rooms(env).fetch(request.url, { method: "POST", body: JSON.stringify({ token }) });
+  if (result.status !== 204) return deny();
+  return new Response(null, {
+    status: 204,
+    headers: { ...privateHeaders, "Set-Cookie": await auth.issue("qr", token, 120) },
+  });
 }
 
 async function assets(request, env, url, isPublic = false) {
@@ -94,6 +72,12 @@ async function assets(request, env, url, isPublic = false) {
   for (const [name, value] of Object.entries(privateHeaders)) response.headers.set(name, value);
   if (isPublic) response.headers.delete("X-Robots-Tag");
   if (!url.pathname.endsWith(".html")) response.headers.set("Cache-Control", "private, no-cache");
+  return response;
+}
+
+async function grantAssets(request, env, url, auth) {
+  const response = await assets(request, env, url);
+  if (response.ok) response.headers.append("Set-Cookie", await auth.issue("play", "verified", 600));
   return response;
 }
 
@@ -114,41 +98,54 @@ export default {
     if (!env.SESSION_KEY || env.SESSION_KEY.length < 32) return deny(503);
     if (path.startsWith("/api/auth/") || path === "/drive") {
       try {
-        return path === "/drive" ? await joinDrive(request, env) : await authenticate(request, env, destination);
+        if (path === "/drive") return await joinDrive(request, env);
+        const response = await authenticate(request, env, destination);
+        if (path === "/api/auth/sign-out" && response.ok) {
+          response.headers.append("Set-Cookie", (await session(request, env)).clear("play"));
+        }
+        return response;
       } catch {
         return deny(503);
       }
     }
+
     const local = request.headers.get("Origin") === url.origin;
     const auth = await session(request, env);
-    if (request.method === "POST") return local ? authorize(request, env, auth, path) : deny();
+    if (request.method === "POST") {
+      return local && path === "/claim" ? claim(request, env, auth) : deny();
+    }
     if (request.method !== "GET" && request.method !== "HEAD") return deny(405);
     if (path === "/play" || path === "/controller") {
-      return Response.redirect(url.origin + destination(path + "/", url.search), 308);
+      return Response.redirect(url.origin + path + "/" + url.search, 308);
     }
+    if (path === "/play/index.html" || path === "/controller/index.html") return deny(404);
 
-    const member = await auth.read("play") === "guest";
-    const online = url.searchParams.get("online") === "1";
-    if (path === "/account/" || path === "/account" || (path === "/play/" && (online || !member))) {
+    const player = () => currentPlayer(request, env).catch(() => null);
+    const phonePage = path === "/controller/" && url.searchParams.get("claimed") === "1";
+    if ((phonePage || controller.has(path)) && await auth.read("qr")) return assets(request, env, url);
+
+    // always verify a page launch, even in browsers with a prior solo cookie.
+    const account = path === "/account/" || path === "/account";
+    if (account || pages.has(path)) {
       const origin = accountOrigin(env, url);
       if (origin && origin !== url.origin) return Response.redirect(origin + path + url.search, 302);
       const start = url.searchParams.get("start");
-      const next = path === "/play/" ? destination("/play/", start ? "?start=" + start : "")
-        : destination(url.searchParams.get("next"));
-      const player = await currentPlayer(request, env).catch(() => null);
-      if (path !== "/play/" || !player) {
-        return signup(next, 200, "", { ...providers(env), player, guest: member, online });
-      }
-      // issue only asset access here. every online socket checks the actual auth session.
-      const response = await assets(request, env, url);
-      if (!member) response.headers.append("Set-Cookie", await auth.issue("play", "guest", 30 * 86400));
-      return response;
+      const next = account ? destination(url.searchParams.get("next"))
+        : destination(path === "/play/" && start ? "/play/?start=" + start : path);
+      const driver = await player();
+      if (!driver) return entry(env, next, null);
+      if (account && next === "/controller/") return Response.redirect(url.origin + next, 302);
+      const mode = url.searchParams.get("online");
+      if (account || (path === "/play/" && mode !== "0" && mode !== "1")) return entry(env, next, driver);
+      return grantAssets(request, env, url, auth);
     }
-    const grant = member ? null : await auth.read("qr");
+
     if (path === "/host" || path === "/phone") {
       if (!local || url.search || request.method !== "GET" ||
           request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return deny();
-      if (!member && !(path === "/phone" && grant)) return deny();
+      const member = await player();
+      const grant = path === "/phone" && !member && await auth.read("qr");
+      if (!member && !grant) return deny();
       const headers = new Headers();
       for (const name of ["Upgrade", "Connection", "Origin", "Sec-WebSocket-Key", "Sec-WebSocket-Version", "CF-Connecting-IP"]) {
         if (request.headers.has(name)) headers.set(name, request.headers.get(name));
@@ -156,13 +153,10 @@ export default {
       if (grant) headers.set("x-qr-token", grant);
       return rooms(env).fetch(request.url, { headers });
     }
-    if (!member) {
-      const phonePage = path === "/controller/" && url.searchParams.get("claimed") === "1";
-      if (!grant || !(phonePage || controller.has(path))) {
-        return pages.has(path) ? signup(destination(path, url.search)) : deny();
-      }
-    }
+    // avoid a database query per model or texture. recheck the login on a late load.
+    const cached = await auth.read("play") === "verified";
+    if (!cached && !(await player())) return deny();
     if (path === "/flights") return request.method === "GET" && !url.search ? flights("toronto") : deny(404);
-    return assets(request, env, url);
+    return cached ? assets(request, env, url) : grantAssets(request, env, url, auth);
   },
 };

@@ -1,6 +1,7 @@
 import { expect, mock, test } from "bun:test";
+import { session } from "./session.js";
 
-// exercise the actual signup form and worker without requiring a staged game.
+// exercise the sign-in page and worker without requiring a staged game.
 const gate = await Bun.file(new URL("./gate.html", import.meta.url)).text();
 mock.module("cloudflare:workers", () => ({ DurableObject: class {} }));
 mock.module("./gate.html", () => ({ default: gate }));
@@ -11,7 +12,6 @@ const { default: worker } = await import("./worker.js");
 const origin = "https://example.test";
 const env = {
   SESSION_KEY: "test".repeat(12),
-  SIGNUPS: { getByName: () => ({ register: async email => email ? "ok" : "invalid" }) },
   ASSETS: { fetch: async url => new Response(url.pathname) },
 };
 
@@ -19,62 +19,65 @@ function visit(path, cookie = "") {
   return worker.fetch(new Request(origin + path, { headers: { Cookie: cookie } }), env);
 }
 
-function signup(next, email = "six-smoke-test@example.invalid") {
-  const body = new URLSearchParams({ email, next }).toString();
-  return worker.fetch(new Request(origin + "/signup", {
-    method: "POST", body,
-    headers: {
-      Origin: origin, "Content-Type": "application/x-www-form-urlencoded",
-      "Content-Length": String(body.length),
-    },
-  }), env);
-}
+const entry = async response => JSON.parse((await response.text()).match(/id="account-state">([^<]+)</)[1]);
 
-test("the four map starts survive the trailing slash redirect, signup and validation retry", async () => {
+test("sign-in remembers each map start without preselecting a mode", async () => {
   for (const scene of ["flight", "yonge", "union", "drift"]) {
-    const target = "/play/?start=" + scene;
+    const next = "/play/?start=" + scene;
     const redirect = await visit("/play?start=" + scene);
     expect(redirect.status).toBe(308);
-    expect(redirect.headers.get("Location")).toBe(origin + target);
-    const field = 'name="next" value="' + target + '"';
-    expect(await (await visit(target)).text()).toContain(field);
-    const retry = await signup(target, "");
-    expect(retry.status).toBe(400);
-    expect(await retry.text()).toContain(field);
-    expect(retry.headers.has("Set-Cookie")).toBe(false);
-    const access = await signup(target);
-    expect(access.status).toBe(303);
-    expect(access.headers.get("Location")).toBe(target);
-    const cookie = access.headers.get("Set-Cookie").split(";")[0];
-    expect(await (await visit(target, cookie)).text()).toBe("/play/index.html");
+    expect(redirect.headers.get("Location")).toBe(origin + next);
+    for (const query of ["", "&online=0", "&online=1"]) {
+      const response = await visit(next + query);
+      expect(response.headers.has("Set-Cookie")).toBe(false);
+      expect(await entry(response)).toEqual({ next, player: null, email: false, google: false });
+    }
   }
 });
 
-test("only game and controller entries can be returned in the form or redirect", async () => {
-  for (const target of ["/play/", "/controller/"]) {
-    expect((await signup(target)).headers.get("Location")).toBe(target);
+test("only game starts and the phone controller are allowed return destinations", async () => {
+  for (const next of ["/play/", "/controller/", "/play/?start=drift"]) {
+    expect((await entry(await visit("/account/?next=" + encodeURIComponent(next)))).next).toBe(next);
   }
   for (const next of [
     "/play/?start=unknown", "/play/?start=drift&other=1", "/play/?start=union#x",
     "/controller/?claimed=1", "/app.wasm", "//example.invalid/", "https://example.invalid/",
   ]) {
-    expect((await signup(next)).headers.get("Location")).toBe("/play/");
+    expect((await entry(await visit("/account/?next=" + encodeURIComponent(next)))).next).toBe("/play/");
   }
-  const form = await visit("/play/?start=invalid");
-  expect(await form.text()).toContain('name="next" value="/play/"');
-  expect((await visit("/app.wasm?start=flight")).status).toBe(403);
+  expect((await entry(await visit("/play/?start=invalid"))).next).toBe("/play/");
 });
 
-const entry = async response => JSON.parse((await response.text()).match(/id="account-state">([^<]+)</)[1]);
-test("solo signup never grants a verified driver identity or room access", async () => {
-  const cookie = (await signup("/play/")).headers.get("set-cookie").split(";")[0];
-  const state = await entry(await visit("/play/?start=yonge&online=1", cookie));
-  expect(state).toMatchObject({ online: true, player: null, guest: true, google: false, email: false });
+test("the old signup and guest cookie cannot launch a game or grant asset access", async () => {
+  const form = new URLSearchParams({ email: "test@example.invalid", next: "/play/" });
+  const result = await worker.fetch(new Request(origin + "/signup", {
+    method: "POST", body: form, headers: { Origin: origin, "Content-Length": String(form.toString().length) },
+  }), env);
+  expect(result.status).toBe(403);
+  expect(result.headers.has("set-cookie")).toBe(false);
+  const auth = await session(new Request(origin), env);
+  const cookie = (await auth.issue("play", "guest", 600)).split(";")[0];
+  for (const path of ["/play/", "/play/?online=1", "/play/?online=0", "/account/?online=1"]) {
+    expect((await entry(await visit(path, cookie))).player).toBeNull();
+  }
+  for (const path of ["/app.wasm", "/online.js", "/flights"]) expect((await visit(path, cookie)).status).toBe(403);
+  expect((await visit("/play/index.html", cookie)).status).toBe(404);
   const request = new Request(origin + "/drive", {
     headers: { Origin: origin, Cookie: cookie, Upgrade: "websocket", "X-Player-Id": crypto.randomUUID() },
   });
   expect((await worker.fetch(request, env)).status).toBe(401);
   expect((await visit("/drive", cookie)).status).toBe(403);
+});
+
+test("a phone claim grants only the controller, never the game or host socket", async () => {
+  const auth = await session(new Request(origin), env);
+  const qr = (await auth.issue("qr", "q".repeat(32), 120)).split(";")[0];
+  expect(await (await visit("/controller/?claimed=1", qr)).text()).toBe("/controller/index.html");
+  expect((await visit("/controller/controller.js", qr)).status).toBe(200);
+  expect((await entry(await visit("/play/?online=0", qr))).player).toBeNull();
+  expect((await visit("/app.wasm", qr)).status).toBe(403);
+  const host = new Request(origin + "/host", { headers: { Origin: origin, Cookie: qr, Upgrade: "websocket" } });
+  expect((await worker.fetch(host, env)).status).toBe(403);
 });
 
 test("provider switches, canonical origin and account paths do not expose private config", async () => {
@@ -84,14 +87,11 @@ test("provider switches, canonical origin and account paths do not expose privat
   };
   const path = "/account/?online=1&next=" + encodeURIComponent("/play/?start=union");
   const page = () => worker.fetch(new Request(origin + path), prod);
-  expect(await entry(await page())).toEqual({ online: true, guest: false, player: null, email: false, google: true });
-  expect(await (await page()).text()).toContain('name="next" value="/play/?start=union"');
+  expect(await entry(await page())).toEqual({ next: "/play/?start=union", player: null, email: false, google: true });
   prod.LOGIN_MAIL = "cloudflare";
   expect((await entry(await page())).email).toBe(true);
   const alias = await worker.fetch(new Request("https://beta.example.test" + path), prod);
   expect(alias.headers.get("location")).toBe(origin + path);
-  const hostile = await visit("/account/?next=" + encodeURIComponent("https://example.invalid/"));
-  expect(await hostile.text()).toContain('name="next" value="/play/"');
 });
 
 test("account handlers reject foreign origins and omit internal auth endpoints", async () => {

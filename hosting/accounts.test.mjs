@@ -43,8 +43,8 @@ test("google callback establishes an https session and returns to the selected s
     ACCOUNT_ORIGIN: origin, PLAYERS: db, DRIVES: {}, BETTER_AUTH_SECRET: crypto.randomUUID(),
     GOOGLE_CLIENT_ID: "test.apps.googleusercontent.com", GOOGLE_CLIENT_SECRET: "fixture",
   };
-  const callbackURL = "/account/?next=" + encodeURIComponent("/play/?start=union") + "&online=1";
-  const body = JSON.stringify({ provider: "google", callbackURL });
+  const callbackURL = "/account/?next=" + encodeURIComponent("/play/?start=union");
+  const body = JSON.stringify({ provider: "google", callbackURL: callbackURL + "&online=1" });
   const response = await authenticate(new Request(origin + "/api/auth/sign-in/social", {
     method: "POST", body,
     headers: { Origin: origin, "Content-Type": "application/json", "Content-Length": String(body.length) },

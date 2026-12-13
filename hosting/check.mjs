@@ -1,10 +1,11 @@
 // bun hosting/check.mjs <site-origin> [screenshot-directory]
-// use the same reserved address so repeated checks do not inflate signup counts.
+// public sites stop at sign-in. local wrangler checks continue with simulated email.
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import jsQR from "jsqr";
 import { PNG } from "pngjs";
 import { chromium, webkit } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
+import { expectChoices, expectSignIn, isLocal, signInLocally } from "./check-login.mjs";
 
 const [address, shots] = process.argv.slice(2);
 const webkitRoot = process.env.WEBKIT_ROOT;
@@ -19,26 +20,27 @@ async function shot(target, name, mask = []) {
 }
 
 async function check() {
-  const { origin, protocol, hostname } = new URL(address);
-  const local = protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(hostname);
+  const { origin, protocol } = new URL(address);
+  const local = isLocal(address);
   if ((protocol !== "https:" && !local) || ![origin, origin + "/"].includes(address)) throw Error();
   if (shots) await mkdir(shots, { recursive: true });
 
-  stage = "launch Chromium and WebKit (set WEBKIT_ROOT for a custom WebKit installation)";
+  stage = "launch Chromium";
   desktop = await chromium.launch({ channel: "chromium" });
-  mobile = await webkit.launch(webkitRoot ? { executablePath: join(webkitRoot, "pw_run.sh") } : {});
-  const game = await desktop.newPage({ viewport: { width: 1440, height: 900 } });
+  const context = await desktop.newContext({ viewport: { width: 1440, height: 900 } });
+  const game = await context.newPage();
   const failures = new Set();
+  let joined = false;
+  game.on("websocket", socket => {
+    if (new URL(socket.url()).pathname === "/drive") joined = true;
+  });
   game.on("response", response => {
     const url = new URL(response.url());
     if (url.origin === origin && response.status() >= 400) {
       failures.add(response.status() + " " + url.pathname);
     }
   });
-  const phoneOptions = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
-  const phone = await mobile.newPage(phoneOptions);
   game.setDefaultTimeout(15000);
-  phone.setDefaultTimeout(15000);
 
   stage = "load the public landing page";
   await game.goto(origin + "/", { waitUntil: "domcontentloaded" });
@@ -68,23 +70,20 @@ async function check() {
   await shot(game.locator("#multiplayer"), "multiplayer");
   if ((await game.request.head(origin + "/app.wasm")).status() !== 403) throw Error();
   const privacy = await game.request.get(origin + "/privacy");
-  if (!privacy.ok() || !(await privacy.text()).includes("365 days")) throw Error();
-  const invalid = await game.request.post(origin + "/signup", {
-    form: { email: "missing-domain", next: "/play/" }, headers: { Origin: origin },
-  });
-  if (invalid.status() !== 400 || invalid.headers()["set-cookie"]) throw Error();
-  const foreign = await game.request.post(origin + "/signup", {
-    form: { email: "six-smoke-test@example.invalid" }, headers: { Origin: "https://example.invalid" },
-  });
-  if (foreign.status() !== 403 || foreign.headers()["set-cookie"]) throw Error();
+  if (!privacy.ok() || !(await privacy.text()).includes("sign in with Google or an email code")) throw Error();
+  if (local) {
+    const legacy = await game.request.post(origin + "/signup", {
+      form: { email: "six-smoke-test@example.invalid", next: "/play/" },
+      headers: { Origin: origin }, maxRedirects: 0,
+    });
+    if (![403, 404].includes(legacy.status()) || legacy.headers()["set-cookie"]) throw Error();
+  }
 
   stage = "follow Play now";
   await game.goto(origin + "/#home");
   await game.waitForFunction(() => scrollY === 0);
   await play.click();
-  await game.waitForURL(origin + "/play/", { waitUntil: "domcontentloaded" });
-  const form = game.locator('form[action="/signup"][method="post"]');
-  if (await form.locator("[name=next]").inputValue() !== "/play/") throw Error();
+  await expectSignIn(game);
 
   stage = "choose Yonge and Dundas on the public map";
   const start = "/play/?start=yonge";
@@ -94,22 +93,15 @@ async function check() {
   const stop = game.locator("#play-stop");
   if (await stop.evaluate(el => el.href) !== origin + start) throw Error();
   await stop.click();
-  await game.waitForURL(origin + start, { waitUntil: "domcontentloaded" });
+  await expectSignIn(game, start);
+  await shot(game, "signin");
+  console.log("Public map, multiplayer preview, trailer playback, media ranges, privacy and unified sign-in passed.");
+  if (!local) return;
 
-  stage = "join early access without opting in to updates";
-  await form.waitFor();
-  if (await form.locator("[name=next]").inputValue() !== start) throw Error();
-  if (await form.locator("#updates").isChecked() || await form.evaluate(el => el.action) !== origin + "/signup") throw Error();
-  await shot(game, "signup");
-  await form.locator("#email").fill("six-smoke-test@example.invalid");
-  const [signup] = await Promise.all([
-    game.waitForResponse(r => r.url() === origin + "/signup"),
-    form.getByRole("button").click(),
-  ]);
-  if (signup.status() !== 303 || new URL(signup.headers().location, origin).href !== origin + start) throw Error();
-  const access = (await game.context().cookies(origin)).find(c => c.name.endsWith("6ix-play"));
-  if (!access?.httpOnly || (!local && !access.secure) || access.value.includes("@")) throw Error();
-  console.log("Public map, multiplayer preview, trailer playback, media ranges, privacy, signup and game cookie passed.");
+  stage = "sign in and choose solo at Yonge and Dundas";
+  await signInLocally(game, { next: start });
+  await shot(game, "choices");
+  await game.locator("#drive").click();
   try {
     stage = "initialize the game interface";
     await game.locator(".connect-pad").waitFor({ timeout: 60000 });
@@ -117,7 +109,7 @@ async function check() {
     await game.locator(".loading").waitFor({ state: "hidden", timeout: 90000 });
   } catch {
     if (failures.size) console.error("Asset errors", [...failures].slice(0, 5));
-    await shot(game, "loading-error", [game.locator("#email")]);
+    await shot(game, "loading-error", [game.locator("#address"), game.locator("#otp"), game.locator("#recipient")]);
     throw Error();
   }
   stage = "start near Yonge and Dundas";
@@ -125,12 +117,18 @@ async function check() {
     const [x, z] = document.querySelector('[data-testid="city-pose"]').textContent.split(",").map(Number);
     return Math.hypot(x + 1696, z + 870) < 100;
   });
+  const access = (await game.context().cookies(origin)).find(c => c.name.endsWith("6ix-play"));
+  if (!access?.httpOnly || access.value.includes("@")) throw Error();
+  if (!(await game.request.head(origin + "/app.wasm")).ok()) throw Error();
+  stage = "return to the mode chooser with the existing session";
+  const returning = await context.newPage();
+  await returning.goto(origin + "/play/");
+  await expectChoices(returning);
+  await returning.close();
   stage = "focus the game";
+  await game.bringToFront();
   await game.getByTestId("world").focus();
   await shot(game, "game");
-  if (!(await game.request.head(origin + "/app.wasm")).ok()) throw Error();
-  const returning = await game.request.get(origin + "/play/");
-  if (!returning.ok() || (await returning.text()).includes('action="/signup"')) throw Error();
 
   stage = "open the phone pairing dialog";
   await game.keyboard.press("k");
@@ -147,7 +145,11 @@ async function check() {
       await modal.locator(".pair-address").textContent() !== controller) throw Error();
   await shot(modal, "modal", [qr, modal.locator(".pair-code")]);
 
-  stage = "pair a guest WebKit phone without signup";
+  stage = "pair a guest WebKit phone without signing in";
+  mobile = await webkit.launch(webkitRoot ? { executablePath: join(webkitRoot, "pw_run.sh") } : {});
+  const phoneOptions = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
+  const phone = await mobile.newPage(phoneOptions);
+  phone.setDefaultTimeout(15000);
   await phone.goto(invite, { waitUntil: "commit" });
   await phone.locator("body[data-mode=drive] #panel").waitFor();
   if (phone.url() !== controller) throw Error();
@@ -171,9 +173,7 @@ async function check() {
 
   stage = "verify the phone cannot download the game";
   const wasm = await phone.request.get(origin + "/app.wasm", { maxRedirects: 0 });
-  const gated = wasm.headers()["content-type"]?.includes("text/html") &&
-    (await wasm.text()).includes('action="/signup"');
-  if (![401, 403, 404].includes(wasm.status()) && !gated) throw Error();
+  if (![401, 403, 404].includes(wasm.status())) throw Error();
 
   stage = "reject a second scan of the consumed invitation";
   const replay = await mobile.newPage(phoneOptions);
@@ -185,6 +185,8 @@ async function check() {
   if (![401, 403, 410].includes(claim.status())) throw Error();
   await replay.locator("#claim").filter({ hasText: /invalid or expired/ }).waitFor();
   if (replay.url() !== controller) throw Error();
+  stage = "check solo sessions stay out of public drives";
+  if (joined) throw Error();
   console.log("Guest game access and reuse of the invitation were both denied.");
 }
 

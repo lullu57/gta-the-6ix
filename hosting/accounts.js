@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
-import { accountOptions, providers } from "./auth-config.js";
+import { getSessionCookie } from "better-auth/cookies";
+import { accountOptions, cookiePrefix, providers } from "./auth-config.js";
 
 const prefix = "/api/auth/";
 const error = status => new Response(null, { status, headers: { "Cache-Control": "no-store" } });
@@ -13,7 +14,7 @@ export function accountOrigin(env, url) {
 export async function currentPlayer(request, env) {
   const url = new URL(request.url);
   if (!env.PLAYERS || url.origin !== accountOrigin(env, url) ||
-      !request.headers.get("Cookie")?.includes("six-player.session_token=")) return null;
+      !getSessionCookie(request, { cookiePrefix })) return null;
   const auth = betterAuth(accountOptions(env, url.origin));
   const result = await auth.api.getSession({ headers: request.headers });
   const user = result?.user;
@@ -65,7 +66,7 @@ export async function authenticate(request, env, destination) {
   } else if (path === "sign-in/social" && available.google && input.provider === "google") {
     if (typeof input.callbackURL !== "string" || !input.callbackURL.startsWith("/account/?")) return error(400);
     const next = new URL(input.callbackURL, url.origin).searchParams.get("next");
-    const callbackURL = "/account/?next=" + encodeURIComponent(destination(next)) + "&online=1";
+    const callbackURL = "/account/?next=" + encodeURIComponent(destination(next));
     body = { provider: "google", callbackURL, errorCallbackURL: callbackURL };
   } else if (available.email && (path === "email-otp/send-verification-otp" || path === "sign-in/email-otp")) {
     const email = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
