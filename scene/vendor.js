@@ -32,6 +32,8 @@ export {
   TorusGeometry,
   SphereGeometry,
   FrontSide,
+  Group,
+  LinearFilter,
   RepeatWrapping,
   SRGBColorSpace,
   EquirectangularReflectionMapping,
