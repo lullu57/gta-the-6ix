@@ -54,8 +54,42 @@ try {
     await page.locator(".loading").waitFor({ state: "hidden", timeout: 90000 });
     await page.waitForFunction(() => document.querySelectorAll("#drive-players li").length === 2);
   }));
-  step = "exchange driving positions";
   const [car, mobile] = pages;
+  step = "check starting colours and repaint both cars while stationary";
+  const greetings = frames.map(batch => batch.find(m => m.type === "welcome"));
+  const received = async (index, vehicle, paint) => {
+    const id = greetings[1 - index].me;
+    const initial = greetings[index].poses.find(m => m.id === id);
+    for (let i = 0; i < 100; i++) {
+      const pose = (frames[index].findLast(m => m.type === "pose" && m.id === id) ?? initial)?.pose;
+      if (pose?.vehicle === vehicle && pose.paint === paint && pose.track === false) return;
+      await Bun.sleep(50);
+    }
+    assert.fail("the other player did not receive the selected car and paint");
+  };
+  const defaults = greetings.map(hello => hello.players.find(p => p.id === hello.me).color);
+  assert.deepEqual(defaults.toSorted(), ["#2852db", "#dc283a"]);
+  await Promise.all(defaults.map((color, i) => received(1 - i, "gt", color)));
+  for (const [i, paint] of ["#ffca28", "#158577"].entries()) {
+    const page = pages[i];
+    await page.locator(".vehicle-choice").click();
+    await page.locator(`[data-paint="${paint}"]`).click();
+    await received(1 - i, "gt", paint);
+    await capture(page, "garage-" + i);
+    if (i === 0) {
+      await page.locator('[data-car="trail"]').click();
+      await received(1, "trail", "#f6fbfc");
+      await page.locator('[data-car="gt"]').click();
+      await received(1, "gt", paint);
+    }
+    await page.locator(".garage .drive").click();
+  }
+  for (const page of pages) {
+    const colors = await page.locator("#drive-players li").evaluateAll(rows =>
+      rows.map(row => row.style.getPropertyValue("--paint")).sort());
+    assert.deepEqual(colors, ["#158577", "#ffca28"]);
+  }
+  step = "exchange driving positions";
   await car.getByTestId("world").focus();
   await car.keyboard.down("w");
   await car.waitForFunction(() => Number(document.querySelector("[data-testid=city-pose]").textContent.split(",")[7]) > 5);

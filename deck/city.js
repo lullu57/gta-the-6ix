@@ -708,15 +708,6 @@ function mount(world) {
     trees = plantTrees(scene, JSON.parse(scenery.trees), maps);
     const positions = JSON.parse(scenery.parking);
     parking = parkCars(scene, cars, positions);
-    if (hosted && place.key === "toronto-drive" && new URLSearchParams(location.search).get("online") === "1") {
-      const style = document.createElement("link");
-      style.rel = "stylesheet";
-      style.href = "/online.css";
-      view.append(style);
-      const { sixOnline } = await import("/online.js");
-      if (signal.aborted) return;
-      online = sixOnline({ scene, camera, renderer, cars, view, signal, schedule });
-    }
     bounds = district.bounds;
     props = createProps(scene, district);
     races = createRaces(view, scene, cars[0], district, {
@@ -888,6 +879,15 @@ function mount(world) {
     });
     // the contract can publish its first pose while the vehicle assets are still loading.
     if (pose) Object.assign(pose, garage.selection);
+    if (hosted && place.key === "toronto-drive" && new URLSearchParams(location.search).get("online") === "1") {
+      const style = document.createElement("link");
+      style.rel = "stylesheet";
+      style.href = "/online.css";
+      view.append(style);
+      const { sixOnline } = await import("/online.js");
+      if (signal.aborted) return;
+      online = sixOnline({ scene, camera, renderer, cars, gt: gt.scene, suggestPaint: garage.suggestPaint, view, signal, schedule });
+    }
     resize();
     readPose();
     ready = true;

@@ -5,9 +5,13 @@ import { canvasMap, randomStream } from "./surfaces.js";
 import { vectorGT } from "./vector.js";
 import { splitWheels } from "./wheels.js";
 
-function touringCar(car, suv) {
+const splits = new WeakMap();
+const fleet = new WeakMap();
+
+function touringCar(car, suv, tag) {
   const { geometry, material } = car;
-  const { parts, floor, scale, radius, axles, halfTrack, depth } = splitWheels(geometry, suv);
+  if (!splits.has(geometry)) splits.set(geometry, splitWheels(geometry, suv));
+  const { parts, floor, scale, radius, axles, halfTrack, depth } = splits.get(geometry);
   function part(index, paint) {
     const mesh = new T.Mesh(parts[index], paint);
     mesh.scale.setScalar(scale);
@@ -40,9 +44,7 @@ function touringCar(car, suv) {
   paint.roughness = 0.38;
   paint.envMapIntensity = 1.85;
   const body = new T.Object3D();
-  const shell = part(0, paint);
-  shell.geometry.setAttribute("position", geometry.attributes.position.clone());
-  body.add(shell);
+  body.add(part(0, paint));
   const wheels = [];
   for (const z of axles) {
     for (const side of [-1, 1]) {
@@ -56,7 +58,6 @@ function touringCar(car, suv) {
       wheels.push(pivot);
     }
   }
-  const tag = plate();
   if (suv) tag.position.set(0, 0.99, -1.99);
   body.add(tag);
   return { body, wheels, paint: { color: enamel }, lights: tailLights(body, suv), radius };
@@ -279,8 +280,8 @@ function skidEffects(scene, camera) {
   return { reset, update };
 }
 
-// only the player shell owns these vertices. recompute from the original
-// positions on each damage change, including when scrubbing backwards.
+// take a private copy of positions only on first impact. the shared model
+// stays pristine, including when a driver joins after the player crashes.
 function crumple(body) {
   const sections = [];
   let last = 0;
@@ -289,8 +290,13 @@ function crumple(body) {
     last = level;
     if (!sections.length) {
       for (const mesh of body.children) {
-        const p = mesh.geometry.attributes.position;
-        if (p.count > 120) sections.push([p, p.clone(), mesh.scale.z]);
+        const source = mesh.geometry;
+        const base = source.attributes.position;
+        if (base.count <= 120) continue;
+        const bent = new T.Float32BufferAttribute(base.count * 3, 3);
+        mesh.geometry = new T.BufferGeometry().setIndex(source.index);
+        Object.assign(mesh.geometry.attributes, source.attributes, { position: bent });
+        sections.push([bent, base, mesh.scale.z]);
       }
     }
     for (const [p, base, scale] of sections) {
@@ -312,23 +318,32 @@ function crumple(body) {
   };
 }
 
-export function createVehicle(scene, cars, camera, gt) {
-  const models = { sedan: touringCar(cars[0], false) };
-  if (cars[1]) models.trail = touringCar(cars[1], true);
-  if (gt) models.gt = vectorGT(gt, plate());
-  let current = models.gt || models.sedan;
+export function createVehicle(scene, cars, camera, gt, { remote = false } = {}) {
+  const models = {};
   const ground = curbHeight(scene);
-
   const car = new T.Object3D();
   car.name = "player-car";
-  for (const model of Object.values(models)) {
+  if (!fleet.has(scene)) fleet.set(scene, { shadow: contactShadow() });
+  const shared = fleet.get(scene);
+  // build a model only on first use in this slot. online drivers share
+  // plate artwork, while race rivals write their own names on the canvas.
+  function select(name) {
+    const key = name === "gt" && gt ? "gt" : name === "trail" && cars[1] ? "trail" : "sedan";
+    if (models[key]) return models[key];
+    const tag = remote ? (shared.plate ??= plate()).clone() : plate();
+    const suv = key === "trail";
+    const model = key === "gt" ? vectorGT(gt, tag) : touringCar(cars[suv ? 1 : 0], suv, tag);
     model.root = new T.Object3D();
     model.root.add(model.body, ...model.wheels);
+    if (remote && model.tyres) model.root.add(model.tyres);
     model.root.visible = false;
     model.crumple = crumple(model.body);
     car.add(model.root);
+    models[key] = model;
+    return model;
   }
-  car.add(contactShadow());
+  let current = remote ? null : select(gt ? "gt" : "sedan");
+  car.add(shared.shadow.clone());
   scene.add(car);
   let effects;
   let velocity = 0,
@@ -336,12 +351,12 @@ export function createVehicle(scene, cars, camera, gt) {
     spin = 0,
     elevation = 0;
 
-  function updateVehicle(pose, dt, visible) {
+  function updateVehicle(pose, dt, visible, distance = 0) {
     const { carX, carZ, carHeading, steering, walking, impact, slip, brake = 0 } = pose;
-    const next = models[pose.vehicle] || models.sedan;
-    current.root.visible = false;
-    current = next;
+    if (current) current.root.visible = false;
+    current = select(pose.vehicle);
     current.root.visible = true;
+    if (remote) current.distance?.(distance);
     const { body, wheels, paint, lights, radius } = current;
     paint.color.set(pose.paint || "#8eacc5");
     if (current.wing) current.wing.visible = !!pose.track;
@@ -354,7 +369,7 @@ export function createVehicle(scene, cars, camera, gt) {
     car.visible = visible;
     const surface = pose.carY ?? pose.roadY ?? ground(carX, carZ);
     elevation = pose.carY ?? pose.roadY ?? elevation + (surface - elevation) * (1 - Math.exp(-22 * dt));
-    const sliding = !walking && slip > 0.35 && Math.abs(speed) > 4;
+    const sliding = !remote && !walking && slip > 0.35 && Math.abs(speed) > 4;
     if (sliding && !effects) effects = skidEffects(scene, camera);
     const smoking = effects?.update(pose, dt, surface, sliding);
     car.position.set(carX, 0.016 + elevation, carZ);

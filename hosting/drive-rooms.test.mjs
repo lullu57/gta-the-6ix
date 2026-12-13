@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
-import { copyFile, mkdtemp, rm } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -17,10 +17,14 @@ beforeAll(async () => {
   const port = String(reservation.port);
   base = "http://127.0.0.1:" + port;
   await reservation.stop(true);
-  await copyFile(join(import.meta.dir, "drive-rooms.js"), join(dir, "drive-rooms.js"));
+  await mkdir(join(dir, "hosting"));
+  await mkdir(join(dir, "deck"));
+  for (const path of ["hosting/drive-rooms.js", "deck/vehicle-options.js"]) {
+    await copyFile(join(import.meta.dir, "..", path), join(dir, path));
+  }
   // only this loopback fixture accepts identity headers directly and can advance deadlines.
   await Bun.write(join(dir, "fixture.mjs"), `
-    import { DriveRooms as Relay } from "./drive-rooms.js";
+    import { DriveRooms as Relay } from "./hosting/drive-rooms.js";
     export class DriveRooms extends Relay {
       async fetch(req) {
         const path = new URL(req.url).pathname;
@@ -142,6 +146,44 @@ test("only a trusted identity can upgrade, with no room selection or private fie
   expect((await d.next()).pose.walking).toBe(true);
 });
 
+test("garage changes reach both rosters and persist through late joins, restore and refresh", async () => {
+  const open = shard();
+  const a = await open("Harbour");
+  const b = await open("York");
+  const car = { ...pose, vehicle: "gt", track: false, paint: "#dc283a" };
+  expect(b.welcome.players.map(p => p.color)).toEqual([car.paint, "#2852db"]);
+  await a.next();
+  a.send("pose", { pose: { ...car, owned: true, credits: 5000 } });
+  expect((await b.next()).pose).toEqual(car);
+
+  // an explicit choice can match another driver's paint.
+  const track = { ...car, track: true, paint: "#2852db" };
+  a.send("pose", { pose: track });
+  const roster = await a.next();
+  expect(roster.type).toBe("state");
+  expect(roster.players.map(p => p.color)).toEqual([track.paint, track.paint]);
+  expect(await b.next()).toEqual(roster);
+  const changed = await b.next();
+  expect(changed).toEqual({ type: "pose", id: a.welcome.me, pose: track, timestamp: expect.any(Number) });
+
+  expect(await a.post("/restore")).toBe(204);
+  const c = await open("King");
+  expect(c.welcome.players.find(p => p.id === a.welcome.me).color).toBe(track.paint);
+  expect(c.welcome.players.find(p => p.id === c.welcome.me).color).toBe(car.paint);
+  const snapshot = [{ id: a.welcome.me, pose: track, timestamp: changed.timestamp }];
+  expect(c.welcome.poses).toEqual(snapshot);
+  const fresh = await open("Harbour", a.account);
+  expect(fresh.welcome.poses).toEqual(snapshot);
+  expect(fresh.welcome.players.find(p => p.id === fresh.welcome.me).color).toBe(track.paint);
+
+  // a model change alone needs no duplicate roster update.
+  for (const vehicle of ["sedan", "trail"]) {
+    const next = { ...track, vehicle, track: false };
+    fresh.send("pose", { pose: next });
+    expect((await c.next()).pose).toEqual(next);
+  }
+});
+
 test("groups of eight stay isolated and refresh in place even when full", async () => {
   const open = shard();
   const a = await open("Driver0");
@@ -203,9 +245,14 @@ test("rapid reconnections are bounded without evicting the active seat", async (
 test("invalid, excessive or non-driving data cannot be broadcast", async () => {
   const open = shard();
   const a = await open("Observer");
+  const car = { vehicle: "gt", track: false, paint: "#dc283a" };
   for (const data of [
     "invalid", "x".repeat(769), new Uint8Array([0]), JSON.stringify({ type: "chat", text: "hello" }),
-    ...[{ x: -8000 }, { x: 24 }, { heading: null }, { rpm: 1e9 }, { roadPitch: 23 }, { gear: "1" }]
+    ...[
+      { x: -8000 }, { x: 24 }, { heading: null }, { rpm: 1e9 }, { roadPitch: 23 }, { gear: "1" },
+      { vehicle: "gt" }, { paint: car.paint }, { ...car, track: 1 }, { ...car, paint: "#123456" },
+      { ...car, vehicle: "track" }, { ...car, vehicle: "sedan", track: true }, { ...car, vehicle: "unknown" },
+    ]
       .map(fields => JSON.stringify({ type: "pose", pose: { ...pose, ...fields } })),
   ]) {
     const b = await open("Driver");

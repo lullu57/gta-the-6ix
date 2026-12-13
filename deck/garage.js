@@ -1,21 +1,7 @@
 import { selectVehicle } from "./drive-controls.js";
 import { place } from "./location.js";
+import { vehicles, finishes, isPaint } from "./vehicle-options.js";
 
-const vehicles = [
-  ["gt", "Vector GT", "Sport coupe", "Quick shifts, sharp turn-in", "#dc283a"],
-  ["sedan", "Avenue S", "Sedan", "Balanced grip and power", "#6899c7"],
-  ["trail", "Highland", "Crossover", "Softer ride, heavier steering", "#f6fbfc"],
-  ["track", "Vector R", "Track edition", "Rear wing, race brakes and shorter shifts", "#ff751e"],
-];
-const finishes = [
-  ["Carmine", "#dc283a"],
-  ["Glacier", "#f6fbfc"],
-  ["Storm", "#6899c7"],
-  ["Cobalt", "#2852db"],
-  ["Papaya", "#ff751e"],
-  ["Juniper", "#158577"],
-  ["Graphite", "#343b48"],
-];
 export function createGarage(view, { signal, focus, schedule, clock, races, setMode, read, rig, closeMap }) {
   const storage = place.key + ":garage:1";
   let vehicle = "gt",
@@ -25,14 +11,16 @@ export function createGarage(view, { signal, focus, schedule, clock, races, setM
   const price = 3000;
   const credits = () => Math.max(0, races.state.profile.stars() * 1000 - (owned ? price : 0));
   const paint = Object.fromEntries(vehicles.map(([id, , , , color]) => [id, color]));
+  let useRoomPaint = true;
   try {
     const saved = JSON.parse(localStorage.getItem(storage));
     owned = saved?.owned === true;
     if ((owned || saved?.vehicle !== "track") && vehicles.some(([id]) => id === saved?.vehicle))
       vehicle = saved.vehicle;
     for (const id of Object.keys(paint)) {
-      if (finishes.some(([, color]) => color === saved?.paint?.[id])) paint[id] = saved.paint[id];
+      if (isPaint(saved?.paint?.[id])) paint[id] = saved.paint[id];
     }
+    useRoomPaint = !isPaint(saved?.paint?.gt);
   } catch {}
   const selection = () => ({
     vehicle: vehicle === "track" ? "gt" : vehicle,
@@ -92,6 +80,7 @@ export function createGarage(view, { signal, focus, schedule, clock, races, setM
     if (loss) repair.textContent = "Repair vehicle · " + loss + "% damage";
   }
   function apply(mechanical) {
+    useRoomPaint = false;
     const pose = read();
     if (mechanical) selectVehicle(vehicle + "," + ++serial);
     if (pose) Object.assign(pose, selection(), mechanical ? { damage: 0 } : {});
@@ -185,6 +174,16 @@ export function createGarage(view, { signal, focus, schedule, clock, races, setM
     toggle,
     close,
     update,
+    // a room suggests a colour only once. explicit garage choices always win.
+    suggestPaint(color) {
+      if (!useRoomPaint || !isPaint(color)) return;
+      useRoomPaint = false;
+      paint.gt = color;
+      const pose = read();
+      if (pose) Object.assign(pose, selection());
+      if (!panel.hidden) display();
+      schedule();
+    },
     get open() {
       return !panel.hidden;
     },

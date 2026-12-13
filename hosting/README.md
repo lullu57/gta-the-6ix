@@ -12,6 +12,8 @@ The landing page, trailer, multiplayer preview and privacy notice are public. [P
 
 Solo play runs without a public drive connection. The hosted game still needs internet access to sign in and fetch assets. Online play pairs up to eight drivers for shared driving and walking. Traffic, races and flight stay local. The multiplayer stills show the earlier prototype.
 
+When stopped, open **Garage** or press **V** to pick a car and paint. Other drivers see the model, finish and track wing immediately, including when the car is parked. The first new driver starts with a red Vector GT. The room suggests an unused finish for each newcomer without a saved colour. Friends can choose matching colours. The garage remembers choices on this browser.
+
 Map links use `/play/?start=` with one of `flight`, `yonge`, `union` or `drift`. Both sign-in methods preserve the selected start. The mode links append `online=0` or `online=1`. The Worker checks the verified session before serving either game page. A ten-minute signed cookie tied to that session speeds up asset requests. The Worker rechecks the session when the cookie expires.
 
 ## Historical signup records

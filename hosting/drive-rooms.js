@@ -1,7 +1,10 @@
 import { DurableObject } from "cloudflare:workers";
+import { finishes, isPaint, vehicles } from "../deck/vehicle-options.js";
 
-const colors = ["#68eec9", "#f9b658", "#75b5ff", "#fc819d", "#b89bff", "#c5ee73", "#ff9466", "#70e5fa"];
-const shardLimit = 6 * colors.length;
+const colors = finishes.map(([, color]) => color);
+const models = new Set(vehicles.map(([id]) => id).filter(id => id !== "track"));
+const roomLimit = 8;
+const shardLimit = 6 * roomLimit;
 const idleMs = 25_000;
 const refreshMs = 600_000;
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -11,7 +14,7 @@ function cleanPose(value) {
   if (!value || typeof value !== "object") return;
   const {
     x, z, heading, carX, carZ, carHeading, walking, speed, steering, slip,
-    impact, rpm, gear, throttle, brake, roadY = 0, roadPitch = 0,
+    impact, rpm, gear, throttle, brake, roadY = 0, roadPitch = 0, vehicle, track, paint,
   } = value;
   if (![x, z, heading, carX, carZ, carHeading, speed, steering, slip, impact,
     rpm, gear, throttle, brake, roadY, roadPitch].every(Number.isFinite)) return;
@@ -22,9 +25,14 @@ function cleanPose(value) {
       Math.abs(steering) > 1.01 || [slip, impact, throttle, brake].some(v => v < 0 || v > 1.01) ||
       rpm < 0 || rpm > 12_000 || !Number.isInteger(gear) || gear < -1 || gear > 10 ||
       Math.abs(roadY) > 30 || Math.abs(roadPitch) > 0.5) return;
+  // older clients omit all three fields. the track edition uses the gt model.
+  const appearance = vehicle !== undefined || track !== undefined || paint !== undefined;
+  if (appearance && (!models.has(vehicle) || typeof track !== "boolean" ||
+      (track && vehicle !== "gt") || !isPaint(paint))) return;
   return {
     x, z, heading, carX, carZ, carHeading, walking, speed, steering, slip,
     impact, rpm, gear, throttle, brake, roadY, roadPitch,
+    ...(appearance ? { vehicle, track, paint } : {}),
   };
 }
 
@@ -65,7 +73,7 @@ export class DriveRooms extends DurableObject {
     let best;
     let occupied = 0;
     for (const [id, room] of this.rooms) {
-      if (room.size >= colors.length || room.size <= occupied) continue;
+      if (room.size >= roomLimit || room.size <= occupied) continue;
       best = id;
       occupied = room.size;
     }
@@ -108,7 +116,7 @@ export class DriveRooms extends DurableObject {
     const player = {
       account, name, room: roomId,
       id: previous?.id ?? crypto.randomUUID(),
-      color: previous?.color ?? colors.find(color => !seated.some(p => p.color === color)),
+      color: previous?.color ?? colors.find(color => !seated.some(p => p.color === color)) ?? colors[0],
       pose: previous?.pose ?? null, timestamp: previous?.timestamp ?? 0,
       idle: now + idleMs, refresh: now + refreshMs, credits: 12, updated: now,
     };
@@ -156,6 +164,10 @@ export class DriveRooms extends DurableObject {
       if (!pose) return invalid();
       player.pose = pose;
       player.timestamp = now;
+      if (pose.paint && pose.paint !== player.color) {
+        player.color = pose.paint;
+        share(room, { type: "state", players: directory(room) });
+      }
       share(room, { type: "pose", id, pose, timestamp: now }, socket);
     } else return invalid();
     player.idle = now + idleMs;

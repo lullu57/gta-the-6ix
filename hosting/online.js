@@ -204,6 +204,9 @@ function nameplate(scene) {
     ctx.beginPath();
     ctx.arc(43, 45, 14, 0, 2 * Math.PI);
     ctx.fill();
+    ctx.strokeStyle = "#ffffff88";
+    ctx.lineWidth = 2;
+    ctx.stroke();
     ctx.fillStyle = "white";
     ctx.font = "bold 47px system-ui";
     ctx.textAlign = "center";
@@ -214,9 +217,8 @@ function nameplate(scene) {
   return { tag, paint };
 }
 
-// the same seven model slots can serve arbitrarily many joins. share the
-// loaded sedan textures and reuse the city's articulated pedestrians on foot.
-export function sixOnline({ scene, camera, renderer, cars, view, signal, schedule }) {
+// reuse the loaded garage models and recycle the seven remote slots across joins.
+export function sixOnline({ scene, camera, renderer, cars, gt, suggestPaint, view, signal, schedule }) {
   const display = panel(view, signal);
   const peers = new Map(), free = [], walkers = [], occupied = [];
   const point = new T.Vector3();
@@ -244,14 +246,17 @@ export function sixOnline({ scene, camera, renderer, cars, view, signal, schedul
         for (const id of peers.keys()) remove(id);
         me = m.me;
         sent = undefined;
+        suggestPaint(m.players.find(player => player.id === me)?.color);
       }
       for (const id of peers.keys()) if (!m.players.some(p => p.id === id)) remove(id);
       for (const player of m.players) {
         if (player.id === me) continue;
         const current = peers.get(player.id);
         if (current) {
-          if (current.name !== player.name) current.model?.paint(player);
+          if (current.name !== player.name || current.color !== player.color) current.model?.paint(player);
           current.name = player.name;
+          current.color = player.color;
+          current.actor.paint.set(player.color);
           continue;
         }
         peers.set(player.id, { ...player, motion: new Motion(), actor: {
@@ -277,17 +282,17 @@ export function sixOnline({ scene, camera, renderer, cars, view, signal, schedul
       return;
     }
     if (now - lastSent < 70) return;
-    // allowlist positional fields. no account or garage data goes on the wire.
+    // share the visible car only. credits, unlocks and other saved paints stay local.
     const { x, z, heading, carX, carZ, carHeading, walking, speed, steering, slip,
-      impact, rpm, gear, throttle, brake, roadY, roadPitch } = local;
-    const pose = { x, z, heading, carX, carZ, carHeading, walking, speed, steering,
+      impact, rpm, gear, throttle, brake, roadY, roadPitch, vehicle, track, paint } = local;
+    const pose = { vehicle, track, paint, x, z, heading, carX, carZ, carHeading, walking, speed, steering,
       slip, impact, rpm, gear, throttle, brake, roadY: roadY || 0, roadPitch: roadPitch || 0 };
     lastSent = now;
     const next = JSON.stringify(pose);
     if (next !== sent && send({ type: "pose", pose })) sent = next;
   }
   function model(peer) {
-    const item = free.pop() || { vehicle: createVehicle(scene, [cars[0]]), ...nameplate(scene) };
+    const item = free.pop() || { vehicle: createVehicle(scene, cars, undefined, gt, { remote: true }), ...nameplate(scene) };
     item.vehicle.root.name = "online-car";
     item.paint(peer);
     return item;
@@ -322,7 +327,11 @@ export function sixOnline({ scene, camera, renderer, cars, view, signal, schedul
       if (!duplicate) occupied.push(pose);
       vehicle.root.visible = !overlap && !duplicate && !behind && carDist < 240;
       if (vehicle.root.visible) {
-        vehicle.update({ ...pose, paint: peer.color, slip: 0, roadY: pose.roadY || undefined }, dt, true);
+        // clients connected before the rollout send only motion.
+        vehicle.update({
+          ...pose, vehicle: pose.vehicle ?? "gt", paint: pose.paint ?? peer.color,
+          slip: 0, roadY: pose.roadY || undefined,
+        }, dt, true, carDist);
       }
       const y = pose.roadY || ground(pose.x, pose.z);
       if (pose.walking && dist < 100 && dist > 0.55) {

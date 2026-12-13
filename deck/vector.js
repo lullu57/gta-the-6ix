@@ -1,11 +1,13 @@
 import * as T from "./three.js";
 
+const templates = new WeakMap();
+
 // the glb is authored with -y forward and +z up in the underside frame.
 // bake the fixed panels together once, keeping only the four axles independent.
-export function vectorGT(source, tag) {
+function bake(source) {
   const body = new T.Object3D();
   const wheels = [];
-  const car = source.getObjectByName("BodyUnderside");
+  const car = source.getObjectByName("BodyUnderside").clone();
   const panels = new Map();
   const finish = new Map();
   const centre = -0.214;
@@ -26,7 +28,6 @@ export function vectorGT(source, tag) {
     hub.add(wheel);
     swivel.add(hub);
     swivel.attach(brake);
-    swivel.userData.hub = hub;
     wheels.push(swivel);
   }
   car.updateMatrixWorld(true);
@@ -71,9 +72,6 @@ export function vectorGT(source, tag) {
   const head = finish.get("Headlight");
   head.emissive.setHex(0xd6faff);
   head.emissiveIntensity = 2.1;
-  tag.position.set(0, 0.322, -2.081);
-  tag.scale.setScalar(0.88);
-  body.add(tag);
   // an aero package uses the same fitted body and wheel rig.
   const carbon = new T.MeshStandardMaterial({ color: 0x171921, roughness: 0.34, metalness: 0.46 });
   const fin = (w, h, d, x, y, z, tilt = 0) => new T.BoxGeometry(w, h, d).rotateX(tilt).translate(x, y, z);
@@ -87,6 +85,7 @@ export function vectorGT(source, tag) {
     ]),
     carbon,
   );
+  wing.name = "gt-wing";
   body.add(wing);
   const vanes = new T.Mesh(
     T.mergeGeometries(
@@ -95,5 +94,44 @@ export function vectorGT(source, tag) {
     carbon,
   );
   body.add(vanes);
-  return { body, wheels, lights: brake, paint, wing, radius: 0.354 };
+  // at street-block distances the four detailed wheel assemblies account
+  // for 65k triangles. preserve the tyre silhouette with a single draw.
+  const tyres = new T.Mesh(
+    T.mergeGeometries(wheels.map(({ position: p }) =>
+      new T.CylinderGeometry(0.36, 0.36, 0.265, 20).rotateZ(Math.PI / 2).translate(p.x, p.y, p.z),
+    )),
+    new T.MeshStandardMaterial({ color: 0x202126, roughness: 0.8 }),
+  );
+  return { body, wheels, paint, brake, tyres };
+}
+
+// keep the glass, trim, textures and geometry shared. each instance owns
+// its finish, brake intensity, suspension, steering and wheel spin.
+export function vectorGT(source, tag) {
+  if (!templates.has(source)) templates.set(source, bake(source));
+  const model = templates.get(source);
+  const body = model.body.clone();
+  const wheels = model.wheels.map((wheel) => wheel.clone());
+  const paint = model.paint.clone();
+  const lights = model.brake.clone();
+  const detail = [...wheels];
+  for (const mesh of body.children) {
+    if (mesh.material === model.paint) mesh.material = paint;
+    if (mesh.material === model.brake) mesh.material = lights;
+    if (/^(Interior|Floormat|Panel Sides|Hardware|Dashboard)/.test(mesh.material.name)) detail.push(mesh);
+  }
+  for (const pivot of wheels) pivot.userData.hub = pivot.children[0];
+  const wing = body.getObjectByName("gt-wing");
+  tag.position.set(0, 0.322, -2.081);
+  tag.scale.setScalar(0.88);
+  body.add(tag);
+  const tyres = model.tyres.clone();
+  tyres.visible = false;
+  function distance(metres) {
+    const far = metres > (tyres.visible ? 48 : 55);
+    if (tyres.visible === far) return;
+    tyres.visible = far;
+    for (const part of detail) part.visible = !far;
+  }
+  return { body, wheels, lights, paint, wing, radius: 0.354, tyres, distance };
 }

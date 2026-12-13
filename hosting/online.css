@@ -25,6 +25,9 @@
   background: #78f6d5;
   box-shadow: 0 0 7px #78f6d561;
 }
+.online-drive li::before {
+  box-shadow: 0 0 0 1px #ffffff80;
+}
 .online-drive button[aria-expanded="true"] svg {
   transform: rotate(180deg);
 }
