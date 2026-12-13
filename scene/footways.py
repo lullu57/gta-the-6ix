@@ -55,6 +55,18 @@ def bake():
             simple = lane.simplify(0.11)
             if city.walk.covers(simple) and simple.is_simple:
                 walks.append([city.local(p) for p in simple.coords])
+    if not city.midtown:
+        # pedestrianized trinity and the old distillery alleys have no road centreline.
+        from distillery import promenades
+
+        for path in promenades():
+            for lane in city.parts(path.difference(forbidden), LineString):
+                cuts = objects.geometries.take(
+                    objects.query(lane, predicate="intersects")
+                )
+                for piece in city.parts(lane.difference(union_all(cuts)), LineString):
+                    if piece.length >= 14:
+                        walks.append([city.local(p) for p in piece.coords])
     crossings = []
     for ((x, y), angle), width in stripes():
         dx, dy = math.cos(angle), math.sin(angle)

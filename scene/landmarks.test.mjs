@@ -97,3 +97,36 @@ test("the five ferry booths leave open boarding lanes and both harbours have boa
   expect(boats.triangles).toBeGreaterThan(30);
   expect(batch("harbourPanels").max[1]).toBeGreaterThan(11);
 });
+
+test("the distillery gate admits pedestrians, and the elevated conveyor leaves trinity open", async () => {
+  const { obstacles } = await Bun.file(new URL("../deck/district.json", import.meta.url)).json();
+  const { walks } = await Bun.file(new URL("../deck/footways.json", import.meta.url)).json();
+  // east along tank house lane, south along trinity street, from their intersection.
+  const metres = ([x, z, r]) => [
+    -0.306 * (x + 1065.26) - 0.952 * (z + 2574.66),
+    0.952 * (x + 1065.26) - 0.306 * (z + 2574.66),
+    r,
+  ];
+  const bollards = obstacles
+    .map(metres)
+    .filter(([x, y]) => Math.abs(y + 44.11) < 0.15 && Math.abs(x) < 7)
+    .sort(([a], [b]) => a - b);
+  expect(bollards).toHaveLength(6);
+  for (const i of [0, 1, 3, 4]) {
+    const [x, , r] = bollards[i];
+    const [u, , radius] = bollards[i + 1];
+    const gap = u - x - r - radius;
+    expect(gap).toBeGreaterThan(0.7);
+    expect(gap).toBeLessThan(1.96);
+  }
+  const lanes = walks.map((line) => line.map(metres));
+  expect(
+    lanes.some((path) => path.every(([x]) => Math.abs(x) < 6) && path[0][1] < -30 && path.at(-1)[1] > 40),
+  ).toBe(true);
+  expect(
+    lanes.some((path) => path.every(([, y]) => Math.abs(y) < 3) && path[0][0] < 5 && path.at(-1)[0] > 60),
+  ).toBe(true);
+  expect(batch("millBrick").max[1]).toBeCloseTo(35, 1);
+  expect(batch("millClock").triangles).toBe(8);
+  expect(batch("millLocks").max[1]).toBeLessThan(batch("millBulb").min[1]);
+});

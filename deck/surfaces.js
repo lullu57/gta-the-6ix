@@ -3,6 +3,7 @@ import { shopfronts } from "./shopfronts.js";
 import { unionStation } from "./union-station.js";
 import { nathanPhillipsMaterials } from "./nathan-phillips.js";
 import { waterfrontMaterials } from "./waterfront.js";
+import { distilleryMaterials } from "./distillery.js";
 import { squareScreens } from "./square-screens.js";
 
 export function randomStream(seed) {
@@ -488,6 +489,7 @@ export function applyMaterials(model, maps, citySigns) {
   else {
     Object.assign(settings, nathanPhillipsMaterials(model));
     Object.assign(settings, waterfrontMaterials(canvasMap, randomStream));
+    Object.assign(settings, distilleryMaterials(canvasMap, randomStream, surface));
     settings.granite = surface("paving", 0x858489, 0.28);
     settings.sankofalight = { color: 0xfff8d9, emissive: 0xffecb2, emissiveIntensity: 1.8 };
     settings.sankofawater = {

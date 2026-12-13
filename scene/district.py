@@ -41,7 +41,18 @@ else:
     area = box(*BOUNDS)
     core = box(-1950, -275, 380, 1670)
     extent = area.buffer(75, join_style="mitre")
-    landmarks = {7969701, 24008403, 33296458, 32742038, 34320520, 197447638, 1086987729}
+    from distillery import OVERHEAD
+
+    landmarks = {
+        7969701,
+        24008403,
+        33296458,
+        32742038,
+        34320520,
+        197447638,
+        1086987729,
+        *OVERHEAD,
+    }
     parking = (177, 230, 239, 293, 300, 307, 395, 405, 490, 499, 545, 552)
     bays = ((166, 191), (223, 247), (286, 314), (387, 413), (482, 506), (536, 559))
     roads_by_id = {r["id"]: r for r in data["roads"]}

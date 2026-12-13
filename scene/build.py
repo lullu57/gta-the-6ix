@@ -1889,6 +1889,7 @@ def tree_positions():
     if city.midtown:
         city.layout.trees(city, plant)
         return trees
+    distillery.trees(plant)
     for s in range(156, 567, 9):
         plant(at(s, 9.1), 5)
     return trees
@@ -1903,6 +1904,7 @@ if city.midtown:
     landmarks.build(builder, city)
     streets()
 else:
+    import distillery
     import nathan_phillips
     import sankofa
     import storefronts
@@ -1912,9 +1914,24 @@ else:
     builder = sys.modules[__name__]
     tower()
     stadium()
-    district({union_station.STATION, 1105572885, 1105572886, 366547307, 25822671, *harbour.CUSTOM})
+    district(
+        {
+            union_station.STATION,
+            1105572885,
+            1105572886,
+            366547307,
+            25822671,
+            *harbour.CUSTOM,
+            *distillery.CUSTOM,
+        }
+    )
+    distillery.build(builder, city)
     union_station.build(builder, city)
-    storefronts.build(builder, city)
+    storefronts.build(
+        builder,
+        city,
+        exclude=set(landmark_bases) | {4321312, 14744491, *distillery.CUSTOM},
+    )
     landmark_roofs()
     nathan_phillips.build(builder, city)
     eaton_centre()
