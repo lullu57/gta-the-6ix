@@ -1,0 +1,27 @@
+# Dubai Drive
+
+Start on Sheikh Mohammed bin Rashid Boulevard facing the Burj Khalifa. The playable area covers about 11.6 square kilometres of Downtown Dubai and parts of Business Bay, Sheikh Zayed Road and Al Wasl. Six races, six driving missions and three solo trials use the connected street graph. This build supports driving and walking. Flight and transit are disabled.
+
+## Map and attribution
+
+The map database in [dubai.json](./dubai.json) is derived from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and released under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The source snapshot came from four OpenStreetMap API map extracts on December 12, 2026. Retain attribution and supply the derived map database under the same license when distributing the map.
+
+The four source boxes are [southwest](https://api.openstreetmap.org/api/0.6/map?bbox=55.2514,25.1763,55.2713,25.1951), [northwest](https://api.openstreetmap.org/api/0.6/map?bbox=55.2514,25.1951,55.2713,25.2134), [southeast](https://api.openstreetmap.org/api/0.6/map?bbox=55.2713,25.1763,55.2931,25.1951) and [northeast](https://api.openstreetmap.org/api/0.6/map?bbox=55.2713,25.1951,55.2931,25.2134). The live API changes over time. Use the checked-in snapshot for a repeatable game build.
+
+## Accuracy and scope
+
+The extraction includes 1,433 road segments, 5,504 building outlines, 605 building parts and 15 water outlines. These counts include the scenery margin. Only connected streets within the play area are driveable. Roads use mapped widths where available and lane-based estimates elsewhere. Overpasses share a flat road surface. Tunnels, private roads and many access drives are omitted.
+
+The 828-metre Burj Khalifa follows 35 mapped building parts. Other tower podiums, roofs, the sky bridge, mall signs, date palms and fountain choreography are visual approximations. Of the building heights, 4,254 are footprint-based estimates. The remaining heights come from tags, building parts or floor counts. The 3D scene uses original procedural geometry and shared game materials. It has no photographic facade capture, live traffic or synchronized fountain timetable.
+
+## Regeneration and checks
+
+For a fresh map, save the four XML extracts to a local directory as the corresponding comma-separated coordinates followed by `.osm`. Run the collector from the repository root. It also accepts a local merged OSM file.
+
+```sh
+uv run scene/dubai/collect.py /path/to/tiles
+bun test scene/dubai/courses.test.mjs
+DUBAI_OUTPUT=/path/to/dubai-drive bun test scene/dubai/courses.test.mjs
+```
+
+The second test run uses the built collision map. Recheck landmark IDs, plate outlines and event grids whenever the data changes. The origin is 25.1972 N, 55.2744 E. Blender uses metres south, east and up. Course positions use south and west.

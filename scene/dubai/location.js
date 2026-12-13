@@ -1,0 +1,27 @@
+import * as courses from "./courses.js";
+import { citySigns } from "./signs.js";
+
+export const place = {
+  ...courses,
+  title: "Dubai Drive",
+  city: "Dubai",
+  plate: "DUBAI",
+  prefixes: ["DXB", "UAE", "D", "R", "V", "F", "S", "X"],
+  slogan: "Dubai",
+  district: "Downtown Dubai",
+  key: "dubai-drive",
+  latitude: 25.1972,
+  longitude: 55.2744,
+  timeZone: "Asia/Dubai",
+  startHour: 17.5,
+  routeLabel: "Burj Khalifa",
+  intro: [0.018, 0.413],
+  tower: [-2.27, 24.65, 828],
+  towerName: "Burj Khalifa",
+  taxis: false,
+  flight: false,
+  rail: false,
+  surveys: false,
+  ghosts: false,
+  citySigns,
+};
