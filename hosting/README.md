@@ -1,12 +1,32 @@
-# The 6ix private beta
+# The 6ix early access
 
-Open the beta in a desktop browser, enter the invitation key, then choose **Play now**. Press **K** and scan the QR code with the phone camera. The invitation lasts two minutes. The phone can use cellular data. Keep the game in the foreground and rotate the phone to landscape.
+The landing page, trailer, multiplayer preview and privacy notice are public. **Play now** opens a one-field signup the first time someone plays in a browser. A successful signup sets a signed, HTTP-only cookie for 30 days. The cookie only grants access to the game. It contains no email or player ID.
 
-For manual pairing, open `/controller/` on the same site, enter the beta key there, then type the six digits shown in the game. The QR route grants access to the controller for one invitation without sharing the beta key. The game and controller use same-origin HTTPS and secure WebSockets. The local city launchers still use the LAN relay.
+The game is solo. The multiplayer images show two connected browsers in a separate prototype. The live phone controller is a remote input device for one player.
+
+## Signup records
+
+The Worker stores registrations in a separate SQLite-backed Durable Object. Open [Cloudflare Data Studio](https://developers.cloudflare.com/durable-objects/observability/data-studio/) for the **Signups** class on the **the-6ix-beta** Worker. Select the object named `early-access`. The dashboard requires Editor access to the Worker. The app has no public signup list or address lookup.
+
+To see the number of unique submitted addresses and how many expressed interest in updates, exclude the reserved browser test address.
+
+```sql
+SELECT COUNT(*) AS signups, COALESCE(SUM(updates_requested), 0) AS interested
+FROM signups
+WHERE email <> 'six-smoke-test@example.invalid';
+```
+
+The first signup stores a normalized email address, a UTC timestamp and the optional interest flag. Entries expire after 365 days. A repeated address gets identical play access without changing the original record. No marketing email is sent. Treat all entries as unverified. Verify ownership and obtain appropriate consent before adding an address to a mailing list. There is no password or account recovery flow.
+
+Do not use this cookie or an email typed into the form to authorize access to a particular person's saves, paid items, or public identity. A future account should use a separate stable ID after a verified sign-in. Multiplayer invitations should authorize room entry separately.
+
+## Phone pairing
+
+Press **K** and scan the QR code. The phone can use cellular data and skips signup. The QR grant is valid for two minutes and can be paired only once. Manual pairing uses `/controller/` on the same site. Enter an email there if prompted, then the six digits from the game. Keep the game in the foreground. The local launchers still use the LAN relay.
 
 ## Build and deploy
 
-From the Toronto checkout, select the Exact engine as described in the root README. Run the following with the SSD mounted.
+Select the Exact checkout as described in the root README. From the Toronto checkout, run the following with the SSD mounted.
 
 ```sh
 bun exact.mjs web-build
@@ -16,34 +36,21 @@ bun run keys
 bun run dev
 ```
 
-The development Worker binds to loopback on port 9180. Use the development invitation from the ignored `.dev.vars` file. Production keys live outside the web assets in `../.exact/hosting/secret.json`. Running the key setup again preserves existing keys. For an existing deployment, use its existing secrets. Creating new ones on a fresh checkout and deploying them will invalidate existing invitations and sessions.
+The local Worker binds to loopback on port 9180. Local development uses an independent signing secret in the ignored `.dev.vars`. The deployment file `../.exact/hosting/session.json` contains only the session signing secret. Initial setup reuses the previous signing key if available. Never publish this file. Deploying with a new signing key invalidates existing browser sessions.
 
-Run the following from this directory to update the Worker on the signed-in Cloudflare account.
+From this directory, deploy to the intended Cloudflare account with the following commands.
 
 ```sh
 bun run wrangler whoami
+bun run stage
 bun run wrangler deploy --dry-run
 bun run deploy
 ```
 
-Share only `../.exact/hosting/access-key.txt` with invited players. Keep the whole secret file private. The invitation key unlocks the site. A separate signing key authenticates seven-day browser sessions and two-minute QR grants. Rotate both keys to revoke all existing sessions.
-
-## How it runs
-
-The staging script combines the launch page at `/`, the Exact build at `/play/`, and the phone UI at `/controller/`. It excludes development metadata, splits large assets, and writes the chunk manifest outside the static directory. The Worker checks authorization before any asset lookup and streams the original model and trailer at their usual URLs. Byte ranges support video seeks. There is no separate storage bucket.
-
-One Durable Object handles the small private beta. It pairs games and phones, consumes invitations once, and releases stale connections. The hosted flight feed requests only the Toronto area and shares the local filtering logic. If the upstream service is unavailable the game uses simulated aircraft.
+Staging builds the public allowlist only from `launch/public/`. Keep private files out of that folder. The game and controller remain behind the Worker. Large models and the trailer stream from smaller static files and support byte ranges. The phone relay and signup list have separate Durable Object bindings and migrations.
 
 ## Verification
 
-From the repository root, run `bun test hosting/ scene/live-air.test.mjs scene/phone-relay.test.mjs`. For the end-to-end check, install the Chromium and WebKit browsers used by the Exact checkout. Set `WEBKIT_ROOT` to the directory containing `pw_run.sh` only if using a separate WebKit installation.
+From the repository root, run `bun test hosting/ scene/live-air.test.mjs scene/phone-relay.test.mjs`. With Chromium and WebKit installed for the Exact checkout, run `bun hosting/check.mjs http://127.0.0.1:9180` or supply the deployed HTTPS origin. Set `WEBKIT_ROOT` to the directory containing `pw_run.sh` only for a custom WebKit installation.
 
-```sh
-set -a
-source hosting/.dev.vars
-set +a
-bun hosting/check.mjs http://127.0.0.1:9180
-unset BETA_KEY SESSION_KEY
-```
-
-For the deployed check, supply only the production `BETA_KEY` in the environment and pass the HTTPS origin. The check reads the actual QR image, accelerates the desktop car from mobile WebKit, verifies the phone cannot download the game, and checks that a second scan is refused. An optional second argument saves screenshots with the QR code and pairing digits obscured.
+The browser test registers the reserved address above. It checks the public preview, trailer, registration, returning access, guest QR pairing, acceleration and invitation replay. An optional second argument saves screenshots with the QR and pairing digits obscured.

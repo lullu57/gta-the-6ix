@@ -2,7 +2,7 @@ const encoder = new TextEncoder();
 const algorithm = { name: "HMAC", hash: "SHA-256" };
 
 // the browser gets an expiring signature, never the signing key.
-export async function session(request, { SESSION_KEY, BETA_KEY }) {
+export async function session(request, { SESSION_KEY }) {
   const key = await crypto.subtle.importKey("raw", encoder.encode(SESSION_KEY), algorithm, false, ["sign", "verify"]);
   const secure = request.url.startsWith("https:");
   const prefix = secure ? "__Host-6ix-" : "6ix-";
@@ -11,8 +11,11 @@ export async function session(request, { SESSION_KEY, BETA_KEY }) {
   const sign = (name, payload) => crypto.subtle.sign("HMAC", key, encode(name, payload));
 
   return {
-    async matches(input) {
-      return crypto.subtle.verify("HMAC", key, await sign("login", BETA_KEY), encode("login", input));
+    async signupBucket() {
+      const ip = request.headers.get("CF-Connecting-IP") || "local";
+      const window = Math.floor(Date.now() / 600000);
+      const digest = await sign("signup", window + ":" + ip);
+      return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
     },
     async issue(name, value, seconds) {
       const payload = value + "." + (Date.now() + seconds * 1000);

@@ -1,5 +1,5 @@
-// bun hosting/check.mjs <beta-origin> [screenshot-directory]
-// provide beta_key in the environment. keep browser diagnostics and invite data out of test logs.
+// bun hosting/check.mjs <site-origin> [screenshot-directory]
+// use the same reserved address so repeated checks do not inflate signup counts.
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import jsQR from "jsqr";
@@ -7,10 +7,9 @@ import { PNG } from "pngjs";
 import { chromium, webkit } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
 
 const [address, shots] = process.argv.slice(2);
-const { BETA_KEY: key, WEBKIT_ROOT: webkitRoot } = process.env;
-delete process.env.BETA_KEY;
+const webkitRoot = process.env.WEBKIT_ROOT;
 
-let stage = "supply a beta origin and BETA_KEY";
+let stage = "supply a site origin";
 let desktop, mobile;
 
 async function shot(target, name, mask = []) {
@@ -22,7 +21,7 @@ async function shot(target, name, mask = []) {
 async function check() {
   const { origin, protocol, hostname } = new URL(address);
   const local = protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(hostname);
-  if (!key || (protocol !== "https:" && !local) || ![origin, origin + "/"].includes(address)) throw Error();
+  if ((protocol !== "https:" && !local) || ![origin, origin + "/"].includes(address)) throw Error();
   if (shots) await mkdir(shots, { recursive: true });
 
   stage = "launch Chromium and WebKit (set WEBKIT_ROOT for a custom WebKit installation)";
@@ -41,24 +40,50 @@ async function check() {
   game.setDefaultTimeout(15000);
   phone.setDefaultTimeout(15000);
 
-  stage = "load the private beta gate";
+  stage = "load the public landing page";
   await game.goto(origin + "/", { waitUntil: "domcontentloaded" });
-  const form = game.locator('form[action="/unlock"][method="post"]');
-  await form.waitFor();
-  if (game.url() !== origin + "/" || await form.evaluate(el => el.action) !== origin + "/unlock") throw Error();
-  await shot(game, "gate");
-
-  stage = "unlock the landing page";
-  await form.locator('input[name="key"]').fill(key);
-  await form.getByRole("button").click();
   const play = game.locator("header").getByRole("link", { name: "Play now" });
   await play.waitFor();
   await game.waitForLoadState("load");
   await shot(game, "landing");
 
+  stage = "switch multiplayer views without game access";
+  await game.locator(".preview-link").click();
+  await game.getByRole("radio", { name: "River" }).check();
+  await game.locator(".race-stills img:visible").evaluate(img => img.decode());
+  if (await game.locator(".race-stills img:visible").getAttribute("src") !== "media/driver-river.webp") throw Error();
+  await shot(game.locator("#multiplayer"), "multiplayer");
+  if ((await game.request.head(origin + "/app.wasm")).status() !== 403) throw Error();
+  const trailer = await game.request.get(origin + "/media/trailer.mp4", { headers: { Range: "bytes=0-1" } });
+  if (trailer.status() !== 206 || (await trailer.body()).length !== 2) throw Error();
+  const privacy = await game.request.get(origin + "/privacy");
+  if (!privacy.ok() || !(await privacy.text()).includes("365 days")) throw Error();
+  const invalid = await game.request.post(origin + "/signup", {
+    form: { email: "missing-domain", next: "/play/" }, headers: { Origin: origin },
+  });
+  if (invalid.status() !== 400 || invalid.headers()["set-cookie"]) throw Error();
+  const foreign = await game.request.post(origin + "/signup", {
+    form: { email: "six-smoke-test@example.invalid" }, headers: { Origin: "https://example.invalid" },
+  });
+  if (foreign.status() !== 403 || foreign.headers()["set-cookie"]) throw Error();
+
   stage = "follow Play now";
   await play.click();
   await game.waitForURL(origin + "/play/", { waitUntil: "domcontentloaded" });
+  stage = "join early access without opting in to updates";
+  const form = game.locator('form[action="/signup"][method="post"]');
+  await form.waitFor();
+  if (await form.locator("#updates").isChecked() || await form.evaluate(el => el.action) !== origin + "/signup") throw Error();
+  await shot(game, "signup");
+  await form.locator("#email").fill("six-smoke-test@example.invalid");
+  const [signup] = await Promise.all([
+    game.waitForResponse(r => r.url() === origin + "/signup"),
+    form.getByRole("button").click(),
+  ]);
+  if (signup.status() !== 303) throw Error();
+  const access = (await game.context().cookies(origin)).find(c => c.name.endsWith("6ix-play"));
+  if (!access?.httpOnly || (!local && !access.secure) || access.value.includes("@")) throw Error();
+  console.log("Public preview, trailer seek, privacy, signup validation and game cookie passed.");
   try {
     stage = "initialize the game interface";
     await game.locator(".connect-pad").waitFor({ timeout: 60000 });
@@ -66,12 +91,15 @@ async function check() {
     await game.locator(".loading").waitFor({ state: "hidden", timeout: 90000 });
   } catch {
     if (failures.size) console.error("Asset errors", [...failures].slice(0, 5));
-    await shot(game, "loading-error", [game.locator("#key")]);
+    await shot(game, "loading-error", [game.locator("#email")]);
     throw Error();
   }
   stage = "focus the game";
   await game.getByTestId("world").focus();
   await shot(game, "game");
+  if (!(await game.request.head(origin + "/app.wasm")).ok()) throw Error();
+  const returning = await game.request.get(origin + "/play/");
+  if (!returning.ok() || (await returning.text()).includes('action="/signup"')) throw Error();
 
   stage = "open the phone pairing dialog";
   await game.keyboard.press("k");
@@ -88,7 +116,7 @@ async function check() {
       await modal.locator(".pair-address").textContent() !== controller) throw Error();
   await shot(modal, "modal", [qr, modal.locator(".pair-code")]);
 
-  stage = "pair a guest WebKit phone without a beta key";
+  stage = "pair a guest WebKit phone without signup";
   await phone.goto(invite, { waitUntil: "commit" });
   await phone.locator("body[data-mode=drive] #panel").waitFor();
   if (phone.url() !== controller) throw Error();
@@ -113,7 +141,7 @@ async function check() {
   stage = "verify the phone cannot download the game";
   const wasm = await phone.request.get(origin + "/app.wasm", { maxRedirects: 0 });
   const gated = wasm.headers()["content-type"]?.includes("text/html") &&
-    (await wasm.text()).includes('action="/unlock"');
+    (await wasm.text()).includes('action="/signup"');
   if (![401, 403, 404].includes(wasm.status()) && !gated) throw Error();
 
   stage = "reject a second scan of the consumed invitation";

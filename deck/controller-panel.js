@@ -45,8 +45,8 @@ export function controllerPanel(view, { signal, focus, onFrame, release }) {
       <div class="pair-info" hidden>
         <img alt="Scan to pair this phone" width="192" height="192">
         <div><h3>Scan with your camera</h3>
-          <p>${hosted ? "Open the link on your phone. No beta key or shared Wi-Fi needed." : "Join this Mac’s Wi-Fi. Keep this window open until your phone connects."}</p>
-          <p>${hosted ? "Or sign in with your beta key at" : "Or open"} <b class="pair-address"></b> ${hosted ? "and enter this code" : "on your phone and enter"}</p>
+          <p>${hosted ? "Open the link on your phone. No signup or shared Wi-Fi needed." : "Join this Mac’s Wi-Fi. Keep this window open until your phone connects."}</p>
+          <p>${hosted ? "Or enter your email at" : "Or open"} <b class="pair-address"></b> ${hosted ? "and enter this code" : "on your phone and enter"}</p>
           <strong class="pair-code"></strong>
         </div>
       </div>

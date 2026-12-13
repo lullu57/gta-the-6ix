@@ -1,12 +1,15 @@
 import gate from "./gate.html";
+import landing from "./.build/landing.json";
 import media from "./.build/media.json";
 import { serveMedia } from "./media.js";
 import { session } from "./session.js";
 import { flightFeed } from "../scene/air-feed.mjs";
 export { PhoneRooms } from "./rooms.js";
+export { Signups } from "./signups.js";
 
 const flights = flightFeed();
-const pages = new Set(["/", "/play/", "/controller/"]);
+const pages = new Set(["/play/", "/controller/"]);
+const publicAssets = new Set(landing);
 const controller = new Set(["/controller/controller.css", "/controller/controller.js", "/controller/link.js"]);
 const privateHeaders = {
   "Cache-Control": "private, no-store",
@@ -18,11 +21,10 @@ const privateHeaders = {
 const deny = (status = 403) => new Response(null, { status, headers: privateHeaders });
 const rooms = env => env.ROOMS.get(env.ROOMS.idFromName("beta"));
 
-function locked(path, failed = false) {
-  const html = gate.replace("__NEXT_PATH__", path)
-    .replace("__ERROR__", failed ? "That key didn’t work. Check your invitation and try again." : "");
+function signup(path, status = 200, message = "") {
+  const html = gate.replace("__NEXT_PATH__", path).replace("__ERROR__", message);
   return new Response(html, {
-    status: failed ? 403 : 200,
+    status,
     headers: {
       ...privateHeaders,
       "Content-Type": "text/html; charset=utf-8",
@@ -36,13 +38,20 @@ async function authorize(request, env, auth, path) {
   const type = request.headers.get("Content-Type")?.split(";")[0];
   const length = Number(request.headers.get("Content-Length"));
   if (!length || length > 1024) return deny(413);
-  if (path === "/unlock" && type === "application/x-www-form-urlencoded") {
+  if (path === "/signup" && type === "application/x-www-form-urlencoded") {
     const form = new URLSearchParams(await request.text());
-    const next = pages.has(form.get("next")) ? form.get("next") : "/";
-    if (!await auth.matches(form.get("key") || "")) return locked(next, true);
+    const next = pages.has(form.get("next")) ? form.get("next") : "/play/";
+    const registry = env.SIGNUPS.getByName("early-access");
+    const result = await registry.register(
+      form.get("email"), form.get("updates") === "yes", await auth.signupBucket(),
+    ).catch(() => "unavailable");
+    if (result === "invalid") return signup(next, 400, "Enter a valid email address to continue.");
+    if (result === "limited") return signup(next, 429, "Too many attempts. Try again in ten minutes.");
+    if (result !== "ok") return signup(next, 503, "We couldn’t save your signup. Please try again.");
+    // this grants the same access to every browser. it conveys no identity or ownership.
     return new Response(null, {
       status: 303,
-      headers: { ...privateHeaders, Location: next, "Set-Cookie": await auth.issue("beta", "member", 604800) },
+      headers: { ...privateHeaders, Location: next, "Set-Cookie": await auth.issue("play", "guest", 30 * 86400) },
     });
   }
   if (path === "/claim" && type === "application/json") {
@@ -58,7 +67,7 @@ async function authorize(request, env, auth, path) {
   return deny();
 }
 
-async function assets(request, env, url) {
+async function assets(request, env, url, isPublic = false) {
   if (Object.hasOwn(media, url.pathname)) return serveMedia(request, env.ASSETS, media[url.pathname]);
   if (url.pathname.startsWith("/_parts/") || /%2f|%5c|%25/i.test(url.pathname)) return deny(404);
   if (pages.has(url.pathname)) url.pathname += "index.html";
@@ -70,6 +79,7 @@ async function assets(request, env, url) {
   const asset = await env.ASSETS.fetch(url, { method: request.method, headers });
   const response = new Response(asset.body, asset);
   for (const [name, value] of Object.entries(privateHeaders)) response.headers.set(name, value);
+  if (isPublic) response.headers.delete("X-Robots-Tag");
   if (!url.pathname.endsWith(".html")) response.headers.set("Cache-Control", "private, no-cache");
   return response;
 }
@@ -82,18 +92,20 @@ export default {
       url.protocol = "https:";
       return request.method === "GET" ? Response.redirect(url, 308) : deny();
     }
-    if (!(env.BETA_KEY?.length >= 32 && env.SESSION_KEY?.length >= 32) || env.BETA_KEY === env.SESSION_KEY) {
-      return deny(503);
+    if (request.method === "GET" || request.method === "HEAD") {
+      if (path === "/enter") return Response.redirect(url.origin + "/#home", 302);
+      if (path === "/") url.pathname = "/index.html";
+      if (path === "/privacy") url.pathname = "/privacy.html";
+      if (publicAssets.has(url.pathname)) return assets(request, env, url, true);
     }
+    if (!env.SESSION_KEY || env.SESSION_KEY.length < 32) return deny(503);
     const local = request.headers.get("Origin") === url.origin;
     const auth = await session(request, env);
     if (request.method === "POST") return local ? authorize(request, env, auth, path) : deny();
     if (request.method !== "GET" && request.method !== "HEAD") return deny(405);
-    // even returning members open the gate here so it erases the invitation fragment.
-    if (path === "/enter") return locked("/");
     if (path === "/play" || path === "/controller") return Response.redirect(url.origin + path + "/", 308);
 
-    const member = await auth.read("beta") === "member";
+    const member = await auth.read("play") === "guest";
     const grant = member ? null : await auth.read("qr");
     if (path === "/host" || path === "/phone") {
       if (!local || url.search || request.method !== "GET" ||
@@ -108,7 +120,7 @@ export default {
     }
     if (!member) {
       const phonePage = path === "/controller/" && url.searchParams.get("claimed") === "1";
-      if (!grant || !(phonePage || controller.has(path))) return pages.has(path) ? locked(path) : deny();
+      if (!grant || !(phonePage || controller.has(path))) return pages.has(path) ? signup(path) : deny();
     }
     if (path === "/flights") return request.method === "GET" && !url.search ? flights("toronto") : deny(404);
     return assets(request, env, url);

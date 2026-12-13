@@ -6,7 +6,7 @@
     "keys": "bun keys.mjs",
     "stage": "bun stage.mjs",
     "dev": "bun stage.mjs && wrangler dev --local --ip 127.0.0.1 --port 9180",
-    "deploy": "bun stage.mjs && wrangler deploy --secrets-file ../.exact/hosting/secret.json"
+    "deploy": "bun stage.mjs && wrangler deploy --secrets-file ../.exact/hosting/session.json"
   },
   "dependencies": {
     "qrcode": "1.5.4"

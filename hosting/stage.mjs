@@ -38,8 +38,10 @@ for (const name of ["hosted.js", "live-air.js", "controller-panel.js", "controll
   }
 }
 await rm(assets, { recursive: true, force: true });
-await tree(game);
 await tree(join(root, "launch/public"));
+// only the files copied from the launch site may bypass registration.
+const landing = [...files].map(name => "/" + name);
+await tree(game);
 for (const file of ["index.html", "controller.css", "controller.js", "link.js"]) {
   await stage(join(root, "controller", file), "controller/" + file);
 }
@@ -51,4 +53,5 @@ const media = await packMedia(assets);
 await rm(published, { recursive: true, force: true });
 await rename(assets, published);
 await Bun.write(join(build, "media.json"), JSON.stringify(media));
+await Bun.write(join(build, "landing.json"), JSON.stringify(landing));
 console.log("staged", files.size, "files including", Object.keys(media));

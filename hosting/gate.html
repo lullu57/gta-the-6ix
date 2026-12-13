@@ -7,70 +7,105 @@
   <meta name="referrer" content="same-origin">
   <meta name="theme-color" content="#081425">
   <link rel="icon" href="data:,">
-  <title>The 6ix | Private beta</title>
+  <title>The 6ix | Early access</title>
+  <script>
+    function scanning() {
+      return location.pathname === "/controller/" && new URLSearchParams(location.hash.slice(1)).has("token");
+    }
+    if (scanning()) document.documentElement.classList.add("pairing");
+  </script>
   <style>
     :root {color-scheme:dark; background:#081425; color:#fffaf0; font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;}
     * {box-sizing:border-box}
     body {margin:0}
     main {
       isolation:isolate; position:relative; min-height:100vh; min-height:100svh;
-      display:flex; align-items:center; overflow:hidden; padding:clamp(32px,8vw,160px);
+      --edge:clamp(32px,8vw,160px);
+      display:flex; align-items:center; overflow:hidden; padding:86px var(--edge) 52px;
     }
     .harbour {
       position:absolute; inset:0 0 0 auto; z-index:-2; width:min(100%,168svh); height:100%;
     }
     main::before {
       content:""; position:absolute; inset:0; z-index:-1;
-      background:linear-gradient(90deg,#081425 0%,#081425f5 max(18%,100% - 152svh),#081425ab max(33%,100% - 125svh),transparent max(60%,100% - 91svh));
+      background:linear-gradient(90deg,#081425 0%,#081425f5 max(18%,100% - 152svh),#081425bf max(40%,100% - 125svh),transparent max(60%,100% - 91svh));
     }
-    form {width:min(365px,40vw)}
-    h1 {margin:0 0 14px -3%; width:102%}
+    a {color:inherit; text-underline-offset:3px}
+    a:hover {color:#fff}
+    .back {
+      position:absolute; top:max(22px,env(safe-area-inset-top)); left:var(--edge);
+      display:flex; gap:9px; align-items:center; min-height:44px;
+      font-size:15px; font-weight:600; text-decoration:none; color:#cedbeb;
+    }
+    form {width:min(390px,40vw)}
+    h1 {margin:0 0 16px -3%; width:90%}
     h1 svg {display:block; width:100%}
     .tag {
       display:flex; gap:10px; align-items:center; margin:0;
       font-size:12px; font-weight:740; text-transform:uppercase; letter-spacing:.17em;
     }
     .tag::before {content:""; width:26px; height:3px; background:#ff533d; transform:skewX(-24deg)}
-    label,#claim {display:block; margin:0 0 16px; font-size:17px; color:#e0e7f1}
-    #claim:empty {display:none}
-    input,button {
+    .email,#claim {display:block; margin:0 0 12px; font-size:18px; font-weight:550; color:#fffaf0}
+    #claim:empty,.pairing #signup {display:none}
+    #email,button {
       width:100%; min-height:54px; border:1px solid #71829b; border-radius:8px;
       color:inherit; font:inherit; padding:12px 16px;
     }
-    input {background:#081526c9; letter-spacing:.12em}
-    input::placeholder {color:#b4bfd2; letter-spacing:0}
-    input:focus-visible,button:focus-visible {outline:3px solid #fffaf0; outline-offset:4px}
+    #email {background:#081526df}
+    input::placeholder {color:#b4bfd2}
+    :focus-visible {outline:3px solid #fffaf0; outline-offset:4px}
+    .updates {
+      display:flex; gap:12px; align-items:flex-start; color:#d9e3f1;
+      font-size:15px; cursor:pointer; margin:8px 0; padding:9px 0;
+    }
+    #updates {flex:none; width:19px; height:19px; accent-color:#d62f26; margin:1px 0; cursor:pointer}
     button {
-      display:flex; justify-content:center; align-items:center; gap:14px; margin-top:14px;
+      display:flex; justify-content:center; align-items:center; gap:14px;
       cursor:pointer; font-weight:700; font-size:17px; color:white; background:#d62f26; border-color:transparent;
     }
     button:hover {background:#bd251d}
+    #privacy,.scan {margin:16px 0 0; font-size:14px; color:#c5d1e1; text-wrap:pretty}
+    .scan {margin:0 0 14px; color:#e0e7f1; font-size:16px}
+    .manual,form:has([name=next][value="/controller/"]) .play {display:none}
+    form:has([name=next][value="/controller/"]) .manual {display:block}
     .error {font-size:15px; font-weight:550; color:#ffb5a6; margin:12px 0 0}
     .error:empty {display:none}
-    form:has(.error:not(:empty)) input {border-color:#ff9985}
+    form:has(.error:not(:empty)) #email {border-color:#ff9985}
     @media(max-aspect-ratio: 1/1), (max-width: 620px) and (min-height: 520px) {
       main {
         justify-content:center; align-items:flex-start;
-        --sky-height:max(235px,min(58svh,100svh - 300px));
-        padding:calc(var(--sky-height) * .76) 26px max(18px,env(safe-area-inset-bottom));
+        --edge:clamp(20px,6vw,36px);
+        --sky-height:max(180px,min(57svh,100svh - 365px));
+        padding:calc(var(--sky-height) * .76) var(--edge) max(24px,env(safe-area-inset-bottom));
       }
       .harbour {width:clamp(100%,var(--sky-height) * 1.6,140%); height:var(--sky-height)}
       main::before {
         bottom:auto; height:var(--sky-height);
         background:linear-gradient(transparent 49%,#08142575 65%,#081425 81%);
       }
-      form {width:min(100%,365px)}
-      h1 {width:min(87%,290px); margin-bottom:8px}
-      label {font-size:16px; margin-bottom:13px}
+      .back {top:max(8px,env(safe-area-inset-top)); text-shadow:0 1px 3px #081425}
+      form {width:min(100%,390px)}
+      h1 {width:min(80%,290px); margin-bottom:10px}
+      .email {font-size:17px; margin-bottom:10px}
+      #privacy {font-size:13px}
     }
     @media(max-height:515px) and (min-aspect-ratio: 1/1) {
-      main {padding:24px 6vw}
-      main::before {background:linear-gradient(90deg,#081425 0%,#081425d9 35%,#08142594 50%,transparent 62%)}
-      form {width:min(315px,51vw)}
-      h1 {width:min(85%,41svh); margin-bottom:6px}
-      label {font-size:15px; margin-bottom:10px}
-      input,button {min-height:46px; padding:9px 13px}
-      button {margin-top:10px}
+      main {--edge:max(6vw,env(safe-area-inset-left)); padding:55px var(--edge) 20px}
+      .back {top:5px}
+      main::before {background:linear-gradient(90deg,#081425 0%,#081425e6 35%,#081425af 49%,transparent 62%)}
+      form {width:min(365px,49vw)}
+      h1 {width:min(82%,38svh); margin-bottom:6px}
+      .tag {display:none}
+      .email {font-size:16px; margin-bottom:7px}
+      .updates {font-size:14px; margin:4px 0; padding:6px 0}
+      #email,button {min-height:46px; padding:9px 13px}
+      #privacy {font-size:13px; margin-top:10px}
+    }
+    @media(max-height:350px) and (min-aspect-ratio: 1/1) {
+      main {padding-block:47px 9px}
+      .back {top:1px}
+      h1 {width:34svh; margin-bottom:4px}
+      #privacy {margin-top:7px}
     }
   </style>
 </head>
@@ -197,9 +232,15 @@
       <path fill="url(#ripples)" d="M0 575h1200v225H0z"/>
       <path fill="url(#shade)" d="M0 575h1200v225H0z"/>
     </svg>
-    <form action="/unlock" method="post" autocomplete="off">
+    <a class="back" href="/">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M20 12H4m7-7-7 7 7 7"/>
+      </svg>
+      Back to overview
+    </a>
+    <form action="/signup" method="post">
       <input type="hidden" name="next" value="__NEXT_PATH__">
-      <p class="tag">Private beta</p>
+      <p class="tag"><span class="play">Early access</span><span class="manual">Phone controller</span></p>
       <h1>
         <svg role="img" aria-label="The 6ix" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 766 345">
           <title>The 6ix</title>
@@ -223,23 +264,33 @@
         </svg>
       </h1>
       <p id="claim" role="status"></p>
-      <div id="access">
-        <label for="key">Enter your access key to play.</label>
-        <input id="key" name="key" type="password" placeholder="Access key" required
-          autocomplete="off" enterkeyhint="go" aria-describedby="error">
+      <div id="signup">
+        <p class="scan manual">Already playing? Press K in the game and scan the QR code to skip signup.</p>
+        <label class="email" for="email">
+          <span class="play">Enter your email to play for free.</span>
+          <span class="manual">Or enter your email to pair manually.</span>
+        </label>
+        <input id="email" name="email" type="email" placeholder="you@example.com" required maxlength="254"
+          autocomplete="email" autocapitalize="none" spellcheck="false" enterkeyhint="go" aria-describedby="error privacy">
         <p id="error" class="error" role="alert">__ERROR__</p>
+        <label class="updates">
+          <input id="updates" name="updates" type="checkbox" value="yes">
+          I’d like updates from Rami about multiplayer and new cities.
+        </label>
         <button type="submit">
-          Enter The 6ix
+          <span class="play">Start playing</span>
+          <span class="manual">Open controller</span>
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 12h16m-7-7 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.3"/>
           </svg>
         </button>
+        <p id="privacy">We store your email for early access. <a href="/privacy">Privacy</a></p>
       </div>
     </form>
   </main>
   <script>
     async function claimController(token) {
-      document.querySelector("#access").hidden = true;
+      document.documentElement.classList.add("pairing");
       const status = document.querySelector("#claim");
       const fragment = location.hash;
       let message = "This QR code is invalid or expired. Press K in the game and scan a new code.";
@@ -269,19 +320,14 @@
       status.textContent = message;
     }
 
-    const form = document.querySelector("form");
-    const key = form.elements.key;
     function openInvite() {
-      const fragment = new URLSearchParams(location.hash.slice(1));
-      if (fragment.has("access")) {
-        key.value = fragment.get("access");
-        history.replaceState(null, "", location.pathname + location.search);
-        if (key.value) form.requestSubmit();
-      } else if (location.pathname === "/controller/" && fragment.has("token")) {
-        claimController(fragment.get("token"));
-      }
+      if (scanning()) claimController(new URLSearchParams(location.hash.slice(1)).get("token"));
     }
-    addEventListener("pagehide", () => { key.value = ""; });
+    if (document.querySelector("#error").textContent) {
+      const email = document.querySelector("#email");
+      email.setAttribute("aria-invalid", "true");
+      email.focus();
+    }
     addEventListener("hashchange", openInvite);
     openInvite();
   </script>
