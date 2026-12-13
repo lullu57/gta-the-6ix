@@ -34,10 +34,18 @@ export async function geography(city, root, source, place) {
   await copyFile(file("world.json.gz"), join(root, "deck/world.json.gz"));
   await copyFile(lebanon ? local("lebanon-color.webp") : file("world.webp"), join(root, "deck/world.webp"));
   if (lebanon) await copyFile(local("beirut-color.webp"), join(root, "deck/beirut-color.webp"));
+  const runwayPairs = {};
   const strips = [],
     gates = [],
     access = [];
   for (const [i, site] of airports.entries()) {
+    // keep the gate and takeoff on 03. resolve the southbound approach by its runway marking.
+    if (site.id === "BEY") {
+      const arrival = site.runways.findIndex(([name]) => name === "17");
+      assert.equal(site.runways[0][0], "03");
+      assert.ok(arrival >= 0, "missing BEY runway 17");
+      runwayPairs[site.id] = [strips.length, strips.length + arrival];
+    }
     const [, , a, b, c, d] = site.runways[0];
     const h = Math.atan2(c - a, b - d);
     gates.push([a + 100 * Math.sin(h) + 60 * Math.cos(h), b - 100 * Math.cos(h) + 60 * Math.sin(h)]);
@@ -63,7 +71,7 @@ export async function geography(city, root, source, place) {
     }
   await write("deck/world.bin", heights);
   await write("logic/src/terrain.bin", heights);
-  await write("deck/region-profile.json", JSON.stringify({ imageBounds, cells, gates, core }));
+  await write("deck/region-profile.json", JSON.stringify({ imageBounds, cells, gates, core, runwayPairs }));
   await write(
     "logic/src/location.rs",
     `use exact_game::Vec2;
@@ -72,6 +80,7 @@ pub const HEADING: f32 = ${place.heading.toFixed(8)};
 pub use super::airports::{nearby,terrain};
 pub const REGIONAL: bool = true;
 pub const FLIGHT: bool = true;
+pub const RUNWAY_PAIRS: &[[u8;2]] = &${JSON.stringify(Object.values(runwayPairs))};
 pub const GATES: &[[f32;2]] = &[${gates.map(floats)}];
 pub const ACCESS: &[[f32;3]] = &[${access.map(floats)}];
 `,

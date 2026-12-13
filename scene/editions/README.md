@@ -31,6 +31,8 @@ Select a destination or drop a pin. **Route** gives turn directions and recalcul
 
 Press **F** for a quick runway start. To board from the street, select an airport in the atlas and choose **Drive to terminal**. Stop and follow the **J** prompts for **Gate shuttle**, **Board aircraft** and **Line up**. You can also select a runway and compatible aircraft in the atlas, then choose **Fly** or **Approach**.
 
+At Beirut, **Auto** uses runway 03 for departure (033°) and runway 17 for approach (177°). **Land** or **L** sets up the southbound approach. **Reset** or **X** returns you to runway 03. Pick an individual runway in the atlas to override Auto for that launch or approach.
+
 Hold **W** through liftoff. **W/S** change throttle, **A/D** steer or bank and the up and down arrows control pitch. **C** cycles cameras. **L** places the aircraft on final approach. Hold **Space** through touchdown until stopped, then press **F** to leave on foot at the terminal and **E** to get into the car. Leaving flight early with **F** returns you to your previous ground position.
 
 ## How the map works

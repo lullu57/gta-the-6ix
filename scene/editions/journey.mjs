@@ -87,6 +87,18 @@ try {
   else {
     await choose(code);
     await shot("atlas");
+    if (code === "BEY") {
+      assert.equal(await page.getByLabel("Runway", { exact: true }).inputValue(), "auto");
+      await action("approach");
+      await state(2);
+      assert.ok(Math.sin((await read("flight"))[3]) > 0.99);
+      await shot("approach");
+      assert.match(await page.locator(".flight-message").innerText(), /Final approach · 17/);
+      await button('[data-testid="relaunch"]');
+      await state(0);
+      assert.ok(Math.sin((await read("flight"))[3]) < -0.8);
+      await choose(code);
+    }
     await action("drive");
     await page.locator(".boarding").waitFor();
     await shot("terminal");
@@ -102,6 +114,7 @@ try {
   await state(0);
   await shot("runway");
   assert.equal(await test("world").getAttribute("data-airport"), code);
+  if (code === "BEY") assert.ok(Math.sin((await read("flight"))[3]) < -0.8);
   if (mode === "full") {
     await test("world").focus();
     await page.keyboard.down("w");
@@ -121,6 +134,7 @@ try {
     );
     await page.keyboard.up("Space");
     await shot("landing");
+    if (code === "BEY") assert.ok(Math.sin((await read("flight"))[3]) > 0.99);
     await page.keyboard.press("f");
     await page.waitForFunction(() => document.querySelector('[data-testid="flight"]').textContent === "");
     assert.equal((await read("city-pose"))[6], 1);

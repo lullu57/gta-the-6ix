@@ -130,6 +130,38 @@ fn survey_includes_every_airport_and_its_road_connection() {
 }
 
 #[test]
+fn landing_and_restart_use_the_airports_preferred_directions() {
+    let beirut = include_str!("../../app.json").contains("com.exact.beirut-drive");
+    for (i, &[x, z, u, v, _, _]) in RUNWAYS.iter().enumerate() {
+        for jet in [0u8, 1] {
+            if jet == 1 && (u - x).hypot(v - z) < 1700. {
+                continue;
+            }
+            let mut g = game();
+            journey(&mut g, format!("fly,{i},{jet}"));
+            plane(&g, i, jet, 0);
+            let departure = if beirut { 0 } else { i };
+            let arrival = if beirut { 2 } else { i };
+            tap(&mut g, "KeyL");
+            let inbound = plane(&g, arrival, jet, 2);
+            if beirut {
+                assert!(inbound[3].sin() > 0.99, "southbound approach: {inbound:?}");
+            }
+            g.hold("Space", if jet == 1 { 46000. } else { 41000. });
+            plane(&g, arrival, jet, 4);
+            tap(&mut g, "KeyX");
+            let outbound = plane(&g, departure, jet, 0);
+            if beirut {
+                assert!(outbound[3].sin() < -0.8, "northbound takeoff: {outbound:?}");
+                tap(&mut g, "KeyL");
+                tap(&mut g, if jet == 1 { "KeyY" } else { "KeyP" });
+                plane(&g, departure, 1 - jet, 0);
+            }
+        }
+    }
+}
+
+#[test]
 fn every_compatible_aircraft_takes_off_and_returns_to_its_driver() {
     for (i, &[x, z, u, v, width, site]) in RUNWAYS.iter().enumerate() {
         in_bounds(x, z);

@@ -110,6 +110,17 @@ fn base(jet: bool) -> u8 {
         .expect("missing airport") as u8
 }
 
+// quick actions can use different strips at the same airport. explicit atlas
+// selections go straight to spawn or final_approach and keep the chosen strip.
+fn preferred_runways(current: u8) -> [u8; 2] {
+    let airport = RUNWAYS[current as usize][5];
+    location::RUNWAY_PAIRS
+        .iter()
+        .copied()
+        .find(|pair| RUNWAYS[pair[0] as usize][5] == airport)
+        .unwrap_or([current, current])
+}
+
 // these discriminants are the flight states published to the web instruments.
 #[derive(Clone, Copy, Default, PartialEq, Data)]
 enum Phase {
@@ -251,9 +262,10 @@ pub(super) fn tick(w: &mut World, input: &Input, controls: &Controls) -> bool {
         }
     }
     let mut flight = w.resource_mut::<Flight>();
+    let [departure, arrival] = preferred_runways(flight.runway);
     if bishop || pearson {
-        let runway = if location::REGIONAL && active && Runway::at(flight.runway).accepts(pearson) {
-            flight.runway
+        let runway = if location::REGIONAL && active && Runway::at(departure).accepts(pearson) {
+            departure
         } else {
             base(pearson)
         };
@@ -265,9 +277,9 @@ pub(super) fn tick(w: &mut World, input: &Input, controls: &Controls) -> bool {
             Flight::spawn(false, base(false))
         };
     } else if input.pressed("relaunch") {
-        *flight = Flight::spawn(flight.jet, flight.runway);
+        *flight = Flight::spawn(flight.jet, departure);
     } else if input.pressed("approach") {
-        *flight = Flight::final_approach(flight.jet, flight.runway);
+        *flight = Flight::final_approach(flight.jet, arrival);
     } else {
         if flight.phase == Phase::Crashed {
             return true;

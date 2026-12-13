@@ -447,9 +447,18 @@ export function createAtlas({
     ctx.fillText("N", 17, 20);
   }
 
+  function selectedRunways() {
+    if (runway.value === "auto") return data.runwayPairs[selected.airport.id];
+    return [Number(runway.value), Number(runway.value)];
+  }
   function runwayDetails() {
-    const opt = runway.selectedOptions[0];
-    const length = Number(opt?.dataset.length || 0);
+    const [outbound, inbound] = selectedRunways();
+    const strip = (id) => selected.airport.runways[id - selected.strip];
+    const lengthOf = ([, , x, z, u, v]) => Math.hypot(u - x, v - z);
+    const length = Math.min(lengthOf(strip(outbound)), lengthOf(strip(inbound)));
+    const auto = runway.value === "auto";
+    action("fly").textContent = auto ? "Fly · " + strip(outbound)[0] : "Fly";
+    action("approach").textContent = auto ? "Approach · " + strip(inbound)[0] : "Approach";
     aircraft.options[0].disabled = length < 1700;
     if (length < 1700) aircraft.value = "0";
     action("fly").disabled = action("approach").disabled = length < 1000;
@@ -480,11 +489,11 @@ export function createAtlas({
     if (!access) status.textContent = "No road nearby. Choose a different point or fly over.";
     if (pin.airport) {
       runway.replaceChildren();
+      if (data.runwayPairs?.[pin.airport.id]) runway.add(new Option("Auto", "auto"));
       pin.airport.runways.forEach(([a, b, x, z, u, v], j) => {
         const length = Math.hypot(u - x, v - z);
         const option = new Option(a + " / " + b, String(pin.strip + j));
         option.title = metres(length);
-        option.dataset.length = String(length);
         runway.add(option);
       });
       runwayDetails();
@@ -582,7 +591,10 @@ export function createAtlas({
       if (op === "in" || op === "out") zoom(op === "in" ? 1.8 : 1 / 1.8);
       if (op === "here" && p) center(p.x, p.z, Math.max(0.075, scale));
       if (op === "cancel") clear();
-      if (op === "fly" || op === "approach") depart(op, Number(runway.value), Number(aircraft.value));
+      if (op === "fly" || op === "approach") {
+        const [outbound, inbound] = selectedRunways();
+        depart(op, op === "fly" ? outbound : inbound, Number(aircraft.value));
+      }
       if (op === "cruise") depart("cruise", selected.x, selected.z, p?.heading || 0, 1400);
       if (op === "drive" && access) {
         const road = selected.airport ? access : arrival(access);
