@@ -1,6 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 64">
-  <g transform="translate(15 1) skewX(-14)" fill="#70ffda">
-    <path fill-rule="evenodd" d="M15 10 25 0H62V13H34L30 17V23H54L63 32V52L53 62H24L15 53ZM30 36V47L33 50H45L48 47V39L45 36Z"/>
-    <path fill="#fffdf8" d="M-3 16H11V26H-3ZM-9 31H11V41H-9Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 252 230">
+  <title>The 6ix</title>
+  <g transform="translate(-378 -5)">
+    <path fill="#fffaf0" fill-rule="evenodd" d="M443 124C497 83 548 111 519 170C499 211 453 240 413 227C353 208 402 96 475 44C514 16 566 3 570 36C572 53 546 78 518 84C520 76 536 59 533 52C516 50 467 87 443 124ZM429 190C436 224 502 158 483 139C468 126 425 165 429 190Z"/>
+    <path fill="#ff4c36" transform="translate(-317 -14) scale(1.46)" d="M580 91L584 79L564 62L574 60L575 47L587 53L591 48L598 61L605 32L614 40L628 24L627 47L636 43L621 65L634 58L634 65L649 64L641 76L644 81L614 86L610 92L601 89L596 100L589 100L594 89Z"/>
   </g>
 </svg>

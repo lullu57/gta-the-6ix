@@ -16,6 +16,8 @@ Serve the contents of `dist/launch` on the site origin with byte ranges enabled 
 
 ## Film
 
-The trailer uses recorded gameplay and in-engine camera paths. “Last Exit East” is an original instrumental at 120 BPM with stereo effects from the game and additional synthesis. The web version runs at 1080p30 with English sound captions. The 1080p60 master, source clips, stems, title animation and edit scripts are kept in `.exact/launch/` on the SSD. The previous reel is unchanged.
+The 24-second cut opens on Yonge with the weather changing every second. It follows the 505 on Dundas, a recorded handbrake turn alongside a staged rival at Rogers Centre, the Gardiner in traffic and a daylight flight past the CN Tower. “Last Exit East” is an original 120 BPM score with stereo game sounds and additional synthesis. The web trailer and master run at 1080p60. English sound captions are available in the web player.
 
-Mapping, Toronto data, vehicle and type credits are in the page's Credits dialog. The original font licenses are included under `public/fonts/`.
+The new master is in `.exact/launch/The-6ix-24s.mp4` on the SSD. Its source shots, music, title and edit scripts are in `.exact/launch/breakaway/`. The previous one-minute master remains in `.exact/launch/The-6ix-Trailer.mp4`.
+
+The page credits the mapping, Toronto data and vehicle sources. The Archivo font license is in `public/fonts/`.

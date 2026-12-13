@@ -34,7 +34,7 @@ async function visit(width, height, mobile) {
   await page.waitForFunction(() => document.querySelector('.screen video').currentTime > 0);
   await page.locator('.motion').click();
   await page.waitForFunction(() => document.querySelector('.screen video').paused);
-  for (const view of ['expressway', 'queen', 'harbour', 'skyline']) {
+  for (const view of ['bremner', 'dundas', 'harbour', 'skyline']) {
     await page.locator('[data-view=' + view + ']').click();
     assert.equal(await page.locator('[data-view][aria-pressed=true]').getAttribute('data-view'), view);
     await page.locator('.motion').click();
@@ -50,13 +50,13 @@ async function visit(width, height, mobile) {
   assert(await page.evaluate(() => document.querySelector('audio').paused && document.querySelector('.screen video').paused));
   const duration = await page.locator('#cinema video').evaluate(video => {
     video.textTracks[0].mode = 'showing';
-    video.currentTime = 43.4;
+    video.currentTime = 10.4;
     return video.duration;
   });
-  assert(Math.abs(duration - 60) < .05);
+  assert(Math.abs(duration - 24) < .05);
   await page.waitForFunction(() => {
     const v = document.querySelector('#cinema video');
-    return v.currentTime > 43.45 && !v.seeking && v.textTracks[0].activeCues?.length;
+    return v.currentTime > 10.45 && !v.seeking && v.textTracks[0].activeCues?.length;
   });
   await shot('trailer');
   if (mobile) await page.locator('#cinema .dismiss').tap();
@@ -67,7 +67,7 @@ async function visit(width, height, mobile) {
   await page.locator("details[open] summary").press("Enter");
   assert.equal(await page.locator("details[open]").count(), 0);
   assert.equal(await page.locator(".still img").getAttribute("src"), "media/drive.jpg");
-  for (const name of ['cockpit', 'subway', 'fly', 'drive']) {
+  for (const name of ['cockpit', 'streetcar', 'fly', 'drive']) {
     await page.locator('[data-image=' + name + '] summary').click();
     await page.waitForFunction(name => {
       const img = document.querySelector('.still img');
