@@ -311,6 +311,7 @@ export function createCameraRig(scene, camera, cars, district, parking, gt, rend
 
   return {
     reset,
+    setDriverNumber: vehicle.setDriverNumber,
     cabin(pose, hour, weather, dt) {
       if (inSeat) cockpit.update(pose, hour, weather, dt);
     },

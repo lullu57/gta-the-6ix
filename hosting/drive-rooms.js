@@ -40,7 +40,7 @@ const socketLimit = 56;
 const frameMs = 80;
 // allow a short network stall to drain in one burst. sustained input stays at 20 hz.
 const burst = 24;
-const publicInfo = ({ id, name, color }) => ({ id, name, color });
+const publicInfo = ({ id, name, color, number }) => ({ id, name, color, number });
 
 function send(socket, message) {
   if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
@@ -133,6 +133,11 @@ export class DriveRooms extends DurableObject {
     if (!this.admit(account, Date.now())) return new Response(null, { status: 429 });
     if (!old && this.clients.size >= socketLimit) return new Response(null, { status: 503 });
 
+    // only the worker can supply a number. older socket hosts may omit it.
+    const number = Number(request.headers.get("X-Driver-Number"));
+    if (request.headers.has("X-Driver-Number") && (!Number.isSafeInteger(number) || number < 1)) {
+      return new Response(null, { status: 403 });
+    }
     const id = old?.driver.id ?? crypto.randomUUID();
     const previous = old?.driver;
     let color = previous?.color;
@@ -148,7 +153,7 @@ export class DriveRooms extends DurableObject {
     }
     const now = Date.now();
     const driver = {
-      account, name, id, color,
+      account, name, id, color, number: number || previous?.number,
       pose: previous?.pose ?? null, timestamp: previous?.timestamp ?? 0,
       idle: now + idleMs, refresh: now + refreshMs, credits: burst, updated: now, limit: 12, frames: false,
     };
@@ -303,7 +308,8 @@ export class DriveRooms extends DurableObject {
     const { socket, driver, seen } = entry;
     entry.synced = now;
     // keep the roster stable when two nearby cars trade places.
-    const roster = driver.color + driver.name + "|" + visible.map(p => p.id + p.color + p.name).sort().join("|");
+    const roster = driver.color + driver.name + "|" +
+      visible.map(p => p.id + p.color + p.name + ":" + (p.number || "")).sort().join("|");
     if (roster !== entry.roster) {
       entry.roster = roster;
       const ids = new Set(visible.map(p => p.id));

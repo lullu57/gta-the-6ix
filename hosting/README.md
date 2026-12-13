@@ -36,7 +36,11 @@ Earlier entries include a normalized email address, first signup time and update
 
 Better Auth uses the PLAYERS D1 binding. A verified account maps to one random game UUID in the players table. Nearby players see a chosen username or a generated name, a temporary seat ID and validated driving data. The Worker checks the session at every /drive upgrade and constructs fresh identity headers for the DRIVES object. Sign-out requests immediate removal, and sockets renew every nine minutes. The relay trusts client motion, so do not use it for ranked results.
 
-Apply migration 0003 before deploying the username endpoints. It numbers existing drivers in signup order, then assigns a permanent Founding Driver number whenever a player is created. The public username check never reserves a name. A tab can keep a draft through Google or email sign-in. Only the signed-in player can confirm it. D1 enforces case-insensitive uniqueness and keeps the prior name if a claim loses a race. Successful changes release the old username and notify the player's socket host. An open drive refreshes the roster even when parked.
+Apply migration 0003 before deploying the username endpoints. It numbers existing drivers in signup order, then assigns a permanent driver number whenever a player is created. The public username check never reserves a name. A tab can keep a draft through Google or email sign-in. Only the signed-in player can confirm it. D1 enforces case-insensitive uniqueness and keeps the prior name if a claim loses a race. Successful changes release the old username and notify the player's socket host. An open drive refreshes the roster even when parked.
+
+**View licence** opens a collectible card on the mode chooser. Players can save a PNG or use native file sharing on supported devices. The browser renders the card locally with the driver's public name, number, tier and Toronto membership month. No email address or account identifier appears on it.
+
+Numbers 1 to 100 receive the black and gold Original 100 plate, 101 to 1,000 the gold Founding Driver plate, 1,001 to 10,000 the silver Early Adopter plate and later drivers the standard Resident plate. The authenticated game launch and nearby driver roster supply the same server-assigned number. Changing cars, paint or username does not change it.
 
 ### How the shared city works
 

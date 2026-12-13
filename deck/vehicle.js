@@ -1,4 +1,6 @@
 import { place } from "./location.js";
+import { driverReward } from "./driver-rewards.js";
+import { drawNumberPlate } from "./number-plate.js";
 import { surfaceHeight } from "./spatial.js";
 import * as T from "./three.js";
 import { canvasMap, randomStream } from "./surfaces.js";
@@ -84,9 +86,28 @@ function plate() {
     new T.MeshStandardMaterial({ map, roughness: 0.48 }),
   );
   panel.position.set(0, 0.57, -2.274);
+  panel.name = "driver-plate";
   panel.rotation.y = Math.PI;
   panel.receiveShadow = true;
   return panel;
+}
+
+// a slot owns one canvas even when a driver changes cars. remote plates use
+// fewer texels since they're rarely close enough to fill the chase camera.
+function numberPlate(remote) {
+  const width = remote ? 256 : 512;
+  const map = canvasMap(width, width / 2, () => {});
+  map.flipY = true;
+  const material = new T.MeshStandardMaterial({
+    map, roughness: 0.55, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.15,
+  });
+  const ctx = map.image.getContext("2d");
+  ctx.scale(width / 512, width / 512);
+  function paint(reward) {
+    drawNumberPlate(ctx, reward);
+    map.needsUpdate = true;
+  }
+  return { material, paint };
 }
 
 function tailLights(body, suv) {
@@ -325,14 +346,29 @@ export function createVehicle(scene, cars, camera, gt, { remote = false } = {}) 
   car.name = "player-car";
   if (!fleet.has(scene)) fleet.set(scene, { shadow: contactShadow() });
   const shared = fleet.get(scene);
-  // build a model only on first use in this slot. online drivers share
-  // plate artwork, while race rivals write their own names on the canvas.
+  // only the default remote plate is shared. rivals need their own canvas
+  // for liveries and each numbered driver needs one for all their cars.
+  const standard = remote ? (shared.plate ??= plate()) : plate();
+  let assigned, number, plateMaterial = standard.material;
+  function setDriverNumber(next) {
+    if (number === next || place.key !== "toronto-drive") return;
+    number = next;
+    const reward = driverReward(next);
+    if (reward) {
+      assigned ??= numberPlate(remote);
+      assigned.paint(reward);
+    }
+    plateMaterial = reward ? assigned.material : standard.material;
+    for (const model of Object.values(models)) model.tag.material = plateMaterial;
+  }
   function select(name) {
     const key = name === "gt" && gt ? "gt" : name === "trail" && cars[1] ? "trail" : "sedan";
     if (models[key]) return models[key];
-    const tag = remote ? (shared.plate ??= plate()).clone() : plate();
+    const tag = standard.clone();
+    tag.material = plateMaterial;
     const suv = key === "trail";
     const model = key === "gt" ? vectorGT(gt, tag) : touringCar(cars[suv ? 1 : 0], suv, tag);
+    model.tag = tag;
     model.root = new T.Object3D();
     model.root.add(model.body, ...model.wheels);
     if (remote && model.tyres) model.root.add(model.tyres);
@@ -403,6 +439,7 @@ export function createVehicle(scene, cars, camera, gt, { remote = false } = {}) 
   return {
     root: car,
     update: updateVehicle,
+    setDriverNumber,
     reset,
     get body() {
       return current.body;

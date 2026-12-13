@@ -19,6 +19,7 @@ async function model(path) {
 
 const panel = (car, name) => car.body.children.find((mesh) => mesh.material.name === name);
 const paint = (car) => panel(car, "Paint 1 Carmine");
+const plate = (car) => car.body.getObjectByName("driver-plate").material.map;
 const front = (car) => car.body.parent.children.find((node) => node.userData.hub && node.position.z > 0);
 const drive = (car, appearance, distance = 5) => car.update({
   carX: 0, carZ: 0, carHeading: 0, steering: 0, speed: 0, slip: 0, impact: 0,
@@ -36,19 +37,34 @@ for (const dir of ["", "mobile/"]) {
     }
     const scene = new T.Scene();
     const previous = globalThis.document;
-    const ctx = { fillRect() {}, fillText() {}, beginPath() {}, roundRect() {}, fill() {} };
-    globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
+    globalThis.document = { createElement() {
+      const ctx = {
+        fillRect() {}, beginPath() {}, roundRect() {}, fill() {}, arc() {}, scale() {}, save() {}, restore() {},
+        fillText(text) { this.lastText = text; },
+      };
+      return { getContext: () => ctx };
+    } };
     try {
       const local = createVehicle(scene, cars, undefined, gt);
       const peers = Array.from({ length: 7 }, () => createVehicle(scene, cars, undefined, gt, { remote: true }));
       const [blue, red] = peers;
       drive(local, {});
+      local.setDriverNumber(1);
+      blue.setDriverNumber(846);
       for (const peer of peers) {
         drive(peer, {});
         expect(paint(peer).geometry).toBe(paint(local).geometry);
         expect(paint(peer).material).not.toBe(paint(local).material);
         expect(front(peer).userData.hub.parent).toBe(front(peer));
       }
+      const bluePlate = plate(blue);
+      const stock = plate(red);
+      expect(plate(local).image.getContext("2d").lastText).toBe("0001");
+      expect(bluePlate.image.getContext("2d").lastText).toBe("0846");
+      expect(bluePlate).not.toBe(stock);
+      const version = bluePlate.version;
+      blue.setDriverNumber(846);
+      expect(bluePlate.version).toBe(version);
       const track = { track: true, paint: "#2852db", speed: 6, steering: 0.3, brake: 1 };
       drive(blue, track);
       expect(paint(blue).material.color.getHex()).toBe(0x2852db);
@@ -81,6 +97,8 @@ for (const dir of ["", "mobile/"]) {
       for (const vehicle of ["sedan", "trail"]) {
         drive(red, { vehicle });
         drive(blue, { vehicle, paint: "#2852db" });
+        expect(plate(blue)).toBe(bluePlate);
+        expect(plate(red)).toBe(stock);
         const shell = blue.body.children[0];
         expect(shell.geometry).toBe(red.body.children[0].geometry);
         expect(shell.geometry.index.count / 3).toBe(vehicle === "trail" ? 10898 : 14506);
@@ -89,7 +107,14 @@ for (const dir of ["", "mobile/"]) {
         expect(shell.geometry).not.toBe(red.body.children[0].geometry);
       }
       blue.reset();
+      // when the same slot is reused, refresh every model without allocating a new texture.
+      blue.setDriverNumber(10001);
+      expect(bluePlate.image.getContext("2d").lastText).toBe("10001");
+      expect(plate(local).image.getContext("2d").lastText).toBe("0001");
       drive(blue, {});
+      expect(plate(blue)).toBe(bluePlate);
+      blue.setDriverNumber(undefined);
+      expect(plate(blue)).toBe(stock);
       expect(front(blue).visible).toBe(true);
       expect(paint(blue).material.color.getHex()).toBe(0xdc283a);
       expect(blue.body.getObjectByName("gt-wing").visible).toBe(false);

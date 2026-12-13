@@ -108,8 +108,9 @@ afterAll(async () => {
 
 function shard() {
   const id = crypto.randomUUID();
-  async function open(name, account = crypto.randomUUID(), path = "/drive") {
+  async function open(name, account = crypto.randomUUID(), path = "/drive", number) {
     const headers = { "X-Player-Id": account, "X-Driver-Name": name, "X-Test-Shard": id };
+    if (number !== undefined) headers["X-Driver-Number"] = String(number);
     const socket = new WebSocket(base.replace("http:", "ws:") + path, { headers });
     sockets.add(socket);
     const messages = new ReadableStream({
@@ -225,14 +226,16 @@ test("only trusted identity upgrades, no private fields or forged identity in ne
   await expect(open("Pilot", "guest")).rejects.toThrow("upgrade denied");
   await expect(open("player@example.com")).rejects.toThrow("upgrade denied");
   await expect(open("Pilot", undefined, "/drive?room=1")).rejects.toThrow("upgrade denied");
-  const a = await open("Harbour-42");
+  await expect(open("Pilot", undefined, "/drive", -1)).rejects.toThrow("upgrade denied");
+  const a = await open("Harbour-42", undefined, "/drive", 425);
   const b = await open("Yonge 73");
   expect(b.welcome.players).toHaveLength(1);
-  a.send("pose", { id: b.welcome.me, pose: { ...pose, name: "spoof", email: "private" } });
+  a.send("pose", { id: b.welcome.me, number: 1, pose: { ...pose, name: "spoof", email: "private", number: 1 } });
   b.send("pose", { pose });
   const roster = await b.next("state", has(a));
   const driver = roster.players.find(from(a));
-  expect(Object.keys(driver).sort()).toEqual(["color", "id", "name"]);
+  expect(Object.keys(driver).sort()).toEqual(["color", "id", "name", "number"]);
+  expect(driver.number).toBe(425);
   expect(driver.name).toBe("Harbour-42");
   expect(JSON.stringify(roster)).not.toContain(a.account);
   expect(await b.next("pose", from(a))).toEqual({ type: "pose", id: a.welcome.me, pose, timestamp: expect.any(Number) });

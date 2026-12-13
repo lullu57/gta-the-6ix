@@ -303,7 +303,7 @@ function distantCars(scene, cars, ground) {
   };
 }
 
-export function sixOnline({ scene, camera, renderer, cars, gt, suggestPaint, view, signal, schedule }) {
+export function sixOnline({ scene, camera, renderer, cars, gt, suggestPaint, setDriverNumber, view, signal, schedule }) {
   const display = panel(view, signal);
   const peers = new Map(), vehicles = [], plates = [], walkers = [], visible = [];
   const labels = [], placed = [];
@@ -343,7 +343,9 @@ export function sixOnline({ scene, camera, renderer, cars, gt, suggestPaint, vie
         me = m.me;
         sent = undefined;
         if (m.nearby === true) send({ type: "view", limit: viewLimit });
-        suggestPaint?.(m.players.find(player => player.id === me)?.color);
+        const driver = m.players.find(player => player.id === me);
+        suggestPaint?.(driver?.color);
+        if (driver?.number) setDriverNumber?.(driver.number);
       }
       const active = new Set(m.players.map(p => p.id));
       for (const peer of peers.values()) if (!active.has(peer.id)) remove(peer);
@@ -351,6 +353,10 @@ export function sixOnline({ scene, camera, renderer, cars, gt, suggestPaint, vie
         if (player.id === me) continue;
         const current = peers.get(player.id);
         if (current) {
+          if (current.number !== player.number) {
+            current.number = player.number;
+            current.vehicle?.setDriverNumber(player.number);
+          }
           if (current.name === player.name && current.color === player.color) continue;
           current.plate?.paint(player);
           current.name = player.name;
@@ -479,6 +485,8 @@ export function sixOnline({ scene, camera, renderer, cars, gt, suggestPaint, vie
       const peer = visible[i];
       if (!peer.vehicle) {
         peer.vehicle = vehicles.pop() || createVehicle(scene, cars, undefined, gt, { remote: true });
+        // recycled vehicles must drop the last driver's plate even for an unnumbered peer.
+        peer.vehicle.setDriverNumber(peer.number);
         peer.vehicle.root.name = "online-car";
       }
       const { pose } = peer;

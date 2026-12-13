@@ -38,6 +38,7 @@ try {
   const phone = await browsers[1].newContext({ viewport: { width: 874, height: 402 }, isMobile: true, hasTouch: true });
   const pages = [await desktop.newPage(), await phone.newPage()];
   const frames = [[], []];
+  const driverNumbers = [];
   for (const [i, page] of pages.entries()) {
     page.setDefaultTimeout(12000);
     page.on("pageerror", () => failures.push("page exception"));
@@ -76,6 +77,7 @@ try {
     assert.match(await page.locator("#driver").textContent(), /^Driver [0-9A-F]{8}$/);
     const founder = await number(page);
     assert.match(founder, /^#\d{4,}$/);
+    driverNumbers.push(Number(founder.slice(1)));
     if (i === 0) {
       assert.equal(await page.locator("#username").inputValue(), names[i]);
       assert((await usernameRequest(page, "check", names[i])).body.available);
@@ -89,6 +91,21 @@ try {
     }
     await saveName(page, names[i]);
     await capture(page, "welcome-" + i);
+    step = "open a collectible licence " + i;
+    await page.locator("#licence-open").click();
+    await page.locator("#licence-save:enabled").waitFor();
+    const label = await page.locator("#licence-card").getAttribute("aria-label");
+    assert(label.includes("@" + names[i]) && label.includes(founder) && label.includes("Member since "));
+    await capture(page, "licence-" + i);
+    if (i === 0) {
+      const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#licence-save").click()]);
+      assert.equal(download.suggestedFilename(), "The-6ix-" + founder.slice(1) + ".png");
+      const image = Buffer.from(await Bun.file(await download.path()).arrayBuffer());
+      assert.equal(image.toString("ascii", 1, 4), "PNG");
+      assert.deepEqual([image.readUInt32BE(16), image.readUInt32BE(20)], [1600, 960]);
+      if (shots) await download.saveAs(join(shots, "licence.png"));
+    }
+    await page.locator("#licence-close").click();
     await page.reload();
     await expectChoices(page);
     assert.equal(await page.locator("#driver").textContent(), names[i]);
@@ -132,6 +149,13 @@ try {
   console.log("simultaneous claims had one winner and a parked rename reached both rosters");
   step = "check starting colours and repaint both cars while stationary";
   const greetings = frames.map(batch => batch.find(m => m.type === "welcome"));
+  for (const [i, page] of pages.entries()) {
+    assert.equal(Number(await page.locator('meta[name="six-driver-number"]').getAttribute("content")), driverNumbers[i]);
+    assert.equal(greetings[i].players.find(p => p.id === greetings[i].me).number, driverNumbers[i]);
+    assert(frames[i].some(packet => packet.type === "state" && packet.players.some(
+      driver => driver.id === greetings[1 - i].me && driver.number === driverNumbers[1 - i],
+    )));
+  }
   const received = async (index, vehicle, paint) => {
     const id = greetings[1 - index].me;
     const initial = greetings[index].poses.find(m => m.id === id);

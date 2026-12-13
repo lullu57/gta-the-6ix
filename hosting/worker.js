@@ -6,6 +6,7 @@ import { session } from "./session.js";
 import { accountOrigin, authenticate, currentPlayer, joinDrive, publicPlayer, usernameRequest } from "./accounts.js";
 import { providers } from "./auth-config.js";
 import { place } from "../deck/location.js";
+import { driverReward } from "../deck/driver-rewards.js";
 import { flightFeed } from "../scene/air-feed.mjs";
 export { PhoneRooms } from "./rooms.js";
 export { Signups } from "./signups.js";
@@ -34,6 +35,12 @@ function destination(path) {
 
 function entry(env, next, player) {
   const state = { ...providers(env), next, player: player && publicPlayer(player) };
+  if (player) {
+    state.edition = driverReward(player.number);
+    state.memberSince = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Toronto", year: "numeric", month: "long",
+    }).format(player.joined * 1000);
+  }
   const json = JSON.stringify(state).replaceAll("<", "\\u003c");
   const page = gate.replace("__DRIVER__", player ? "river" : "ace").replace("__ACCOUNT_STATE__", () => json);
   return new Response(page, {
@@ -69,7 +76,7 @@ async function assets(request, env, url, isPublic = false) {
   url.search = "";
   const headers = new Headers();
   for (const name of ["Range", "If-Range", "If-None-Match", "If-Modified-Since"]) {
-    if (request.headers.has(name)) headers.set(name, request.headers.get(name));
+    if (url.pathname !== "/play/index.html" && request.headers.has(name)) headers.set(name, request.headers.get(name));
   }
   const asset = await env.ASSETS.fetch(url, { method: request.method, headers });
   const response = new Response(asset.body, asset);
@@ -79,8 +86,17 @@ async function assets(request, env, url, isPublic = false) {
   return response;
 }
 
-async function grantAssets(request, env, url, auth) {
-  const response = await assets(request, env, url);
+async function grantAssets(request, env, url, auth, number) {
+  let response = await assets(request, env, url);
+  // embed only the public plate number on verified game launches, including solo.
+  if (response.ok && request.method === "GET" && Number.isSafeInteger(number) && number > 0) {
+    response.headers.delete("ETag");
+    response = new HTMLRewriter().on("meta[charset]", {
+      element(meta) {
+        meta.after('<meta name="six-driver-number" content="' + number + '">', { html: true });
+      },
+    }).transform(response);
+  }
   if (response.ok) response.headers.append("Set-Cookie", await auth.issue("play", "verified", 600));
   return response;
 }
@@ -148,7 +164,7 @@ export default {
       if (account && next === "/controller/") return Response.redirect(url.origin + next, 302);
       const mode = url.searchParams.get("online");
       if (account || (path === "/play/" && mode !== "0" && mode !== "1")) return entry(env, next, driver);
-      return grantAssets(request, env, url, auth);
+      return grantAssets(request, env, url, auth, path === "/play/" ? driver.number : undefined);
     }
 
     if (path === "/host" || path === "/phone") {

@@ -71,13 +71,29 @@ function suggestedName() {
 
 const el = id => document.getElementById(id);
 
-function driverIdentity(player, draft, callbackURL) {
+function driverIdentity(player, draft, callbackURL, edition, memberSince) {
   const form = el("username-form");
   const input = el("username");
   const edit = el("username-edit");
   const save = el("username-save");
   const error = el("username-error");
   const nav = el("member").querySelector("nav");
+  if (edition && el("licence-open")) {
+    el("edition").textContent = edition.label;
+    const openLicence = el("licence-open");
+    openLicence.hidden = false;
+    openLicence.onclick = async () => {
+      openLicence.disabled = true;
+      try {
+        const { showLicence } = await import("/licence.js");
+        await showLicence(player, edition, memberSince);
+      } catch {
+        el("auth-error").textContent = "Couldn’t load your licence. Please refresh and try again.";
+      } finally {
+        openLicence.disabled = false;
+      }
+    };
+  }
 
   function show(message = "") {
     form.hidden = true;
@@ -219,7 +235,7 @@ function account(state) {
   if (state.player) {
     document.title = "Choose how to play | The 6ix";
     el("member").hidden = false;
-    driverIdentity(state.player, draft, callbackURL);
+    driverIdentity(state.player, draft, callbackURL, state.edition, state.memberSince);
     const target = next + (next.includes("?") ? "&" : "?") + "online=";
     el("drive").href = target + "0";
     el("join").href = target + "1";

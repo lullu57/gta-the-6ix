@@ -22,7 +22,7 @@ export async function currentPlayer(request, env) {
   if (!user?.emailVerified || user.banned) return null;
   const db = env.PLAYERS;
   const find = () => db.prepare(`
-    SELECT p.id, COALESCE(d.username, p.name) AS name, d.username, d.number
+    SELECT p.id, COALESCE(d.username, p.name) AS name, d.username, d.number, p.created_at AS joined
     FROM players p JOIN driver_profiles d ON d.player_id = p.id
     WHERE p.auth_user_id = ?
   `).bind(user.id).first();
@@ -152,7 +152,9 @@ export async function joinDrive(request, env) {
       request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return error(403);
   const player = await currentPlayer(request, env);
   if (!player) return error(401);
-  const headers = new Headers({ "X-Player-Id": player.id, "X-Driver-Name": player.name });
+  const headers = new Headers({
+    "X-Player-Id": player.id, "X-Driver-Name": player.name, "X-Driver-Number": String(player.number),
+  });
   for (const name of ["Upgrade", "Connection", "Sec-WebSocket-Key", "Sec-WebSocket-Version"]) {
     if (request.headers.has(name)) headers.set(name, request.headers.get(name));
   }

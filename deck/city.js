@@ -763,6 +763,11 @@ function mount(world) {
       renderer.shadowMap.needsUpdate = true;
     }
     roadRig = rig = createCameraRig(scene, camera, cars, district, parking, gt.scene, renderer, view);
+    const hostedToronto = hosted && place.key === "toronto-drive";
+    if (hostedToronto) {
+      const number = document.querySelector('meta[name="six-driver-number"]')?.content;
+      if (number) roadRig.setDriverNumber(Number(number));
+    }
     if (place.flight) {
       if (place.regional) {
         airfield = () => {};
@@ -879,14 +884,17 @@ function mount(world) {
     });
     // the contract can publish its first pose while the vehicle assets are still loading.
     if (pose) Object.assign(pose, garage.selection);
-    if (hosted && place.key === "toronto-drive" && new URLSearchParams(location.search).get("online") === "1") {
+    if (hostedToronto && new URLSearchParams(location.search).get("online") === "1") {
       const style = document.createElement("link");
       style.rel = "stylesheet";
       style.href = "/online.css";
       view.append(style);
       const { sixOnline } = await import("/online.js");
       if (signal.aborted) return;
-      online = sixOnline({ scene, camera, renderer, cars, gt: gt.scene, suggestPaint: garage.suggestPaint, view, signal, schedule });
+      online = sixOnline({
+        scene, camera, renderer, cars, gt: gt.scene, view, signal, schedule,
+        suggestPaint: garage.suggestPaint, setDriverNumber: roadRig.setDriverNumber,
+      });
     }
     resize();
     readPose();
