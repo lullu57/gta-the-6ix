@@ -31,7 +31,9 @@ In the regional atlas, select a destination or drop a pin. **Route** gives turn 
 
 Press **O** in San Francisco and choose **Golden Gate Bridge** for the drive north to Marin, or **Bay Bridge** for the lower deck toward Oakland. **Golden Gate south** and **Bay Bridge west** start on the return carriageways. Treasure Island and Yerba Buena Island have road access. The island menu offers flyovers of Alcatraz and Angel Island. See the [city survey](../sf/README-sources.md) and [regional sources](../sf/region/README-sources.md).
 
-In Dubai, open **O**, select **E11 · Marina interchange** and choose **Drive here**. **D67 · Three-level flyover** and **Hessa · Loop ramp** put you on elevated approaches. In Manhattan, head south through Times Square or walk from Radio City along West 50th Street to the rink.
+For a hill start in San Francisco, open **O**, choose a street and select **Drive here**. **Lombard Street** starts just above the brick switchbacks. **Hyde Street** follows the cable car tracks toward the water. Choose **Painted Ladies** for the row of seven houses beside Alamo Square, or **Filbert Street**, **Pacific Heights** and **Potrero Hill** for steeper descents. Braking distance depends on the slope. The car holds its position when you come to a stop.
+
+In Dubai, open **O**, select **E11 · Marina interchange** and choose **Drive here**. **D67 · Three-level flyover** and **Hessa · Loop ramp** put you on elevated approaches. Use **N** to select **Night** and **C** to change your view. In Manhattan, head south through Times Square or walk from Radio City along West 50th Street to the rink.
 
 **B** opens the nearest stop. Choose **Go to stop** if prompted, then select a departure and a destination. **Ride** advances the simulated timetable and places you on foot near the destination. Pick another departure to transfer, or press **Escape** to leave. Only selected services are modeled. The game skips the journey between stops.
 
@@ -75,6 +77,8 @@ bun scene/editions/check.mjs dubai
 bun scene/editions/check.mjs sf
 bun scene/dubai/check-highways.mjs
 bun scene/sf/check-bridges.mjs
+bun scene/sf/check-hills.mjs
+bun scene/sf/check-hills.mjs --descent  # steer through all eight Lombard Street bends
 bun scene/check-map.mjs                 # road picks across all five local games
 bun scene/editions/visit.mjs nyc         # garage, roof, transit and a complete time trial
 bun scene/editions/journey.mjs nyc full  # boarding, takeoff, landing and regional travel

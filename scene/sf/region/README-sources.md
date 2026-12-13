@@ -8,6 +8,8 @@ The game covers a 40.96 km square. Its local origin is 37.794° N, 122.397° W. 
 - The [OurAirports runway table](https://ourairports.com/data/) supplies public domain runway endpoints for SFO and OAK.
 - Structural references include [Golden Gate Bridge design statistics](https://www.goldengate.org/bridge/history-research/statistics-data/design-construction-stats/) and the [Metropolitan Transportation Commission Bay Bridge profile](https://mtc.ca.gov/operations/programs-projects/bridges/san-francisco-oakland-bay-bridge). The game uses approximate road heights and simplified tower, cable and ramp geometry.
 
+In Russian Hill, Pacific Heights, Potrero Hill and Alamo Square, the map builder aligns simplified residential façades with nearby streets using the same OpenStreetMap building outlines. The survey controls position and scale. Bay windows, trim, paint, gardens and the lights behind the windows are artistic approximations. The seven homes on Steiner Street use [San Francisco Travel's Painted Ladies reference](https://www.sftravel.com/things-to-do/attractions/iconic-sf/painted-ladies) and [this view from Alamo Square](https://commons.wikimedia.org/wiki/File:Painted_ladies.San_Francisco._%2814781201051%29.jpg) as visual guides. The brick road and gardens follow the [Lombard Street switchbacks](https://www.komoot.com/highlight/88488). The downhill starts include [Filbert Street](https://www.lonelyplanet.com/points-of-interest/filbert-street-hill/1566334). No reference photos are bundled with the game.
+
 From the repository root, use an external cache for source data. The pinned extract has MD5 639cd6a826443f46411e768a179a8a1c. Recheck the courses and rail relation IDs when changing snapshots.
 
 ```sh

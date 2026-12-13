@@ -63,6 +63,10 @@ export function roadIndex(data, height) {
     }
     return false;
   }
+  for (const lot of data.hills?.homes ?? []) {
+    const chunk = add(cell(lot[0]), cell(lot[1]));
+    (chunk.homes ??= []).push(lot);
+  }
   for (const b of data.buildings) {
     const [x, z] = b;
     if (gap(x, z) > 5 && !airside(x, z) && !place.customBuilding?.(b)) add(cell(x), cell(z)).blocks.push(b);
@@ -300,7 +304,8 @@ export function createRoads(scene, data, height, index) {
           [, width, layer, one, p] = data.roads[r];
         if (cell((p[k] + p[k + 2]) * 0.5) !== chunk.i || cell((p[k + 1] + p[k + 3]) * 0.5) !== chunk.j)
           continue;
-        if (!index.highways?.replaces?.(r, k)) segment(r, k, p, width, layer, one);
+        if (!index.highways?.replaces?.(r, k) && !index.neighborhoods?.replaces(r, k))
+          segment(r, k, p, width, layer, one);
       }
     const geo = new T.BufferGeometry();
     geo.setAttribute("position", new T.Float32BufferAttribute(points, 3));

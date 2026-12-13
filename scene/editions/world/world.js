@@ -64,6 +64,8 @@ export async function loadWorld(signal) {
     const roads = roadIndex(data, height);
     const highways = await place.highways?.({ scene, data, height, roads, signal });
     roads.highways = highways;
+    const neighborhoods = await place.neighborhoods?.({ scene, data, height, roads, schedule });
+    roads.neighborhoods = neighborhoods;
     const landscape = createRoads(scene, data, height, roads);
     const streetLights = createStreetLights({ scene, data, roads, height, asphalt: landscape.asphalt });
     const aerial = createAerialLights(scene, (register) => flightSurvey(data, roads, height, register));
@@ -127,6 +129,7 @@ export async function loadWorld(signal) {
         if (!pose.room) {
           landscape.update(p, flight, context.conditions.kind);
           highways?.update?.(p, flight, context.conditions.kind, hour);
+          neighborhoods?.update(p, flight, hour);
         }
         atlas(pose, dt, hour, flight);
         transit(pose, dt, hour, flight);
@@ -144,6 +147,7 @@ export async function loadWorld(signal) {
         else if (place.roadFog != null) scene.fog.density = place.roadFog;
       },
       dispose() {
+        neighborhoods?.dispose();
         highways?.dispose?.();
         streetLights.dispose();
         aerial.dispose();

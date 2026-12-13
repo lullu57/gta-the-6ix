@@ -223,6 +223,7 @@ function neighborhood(pose, roads, data, clear) {
           width,
           layer,
           bridge: sf && roads.highways?.replaces(r, k),
+          trafficSpeed: roads.neighborhoods?.trafficSpeed(r),
           one,
           x,
           z,
@@ -367,7 +368,7 @@ export function createRoadLife({ scene, data, height, roads, cars, signal }) {
     let signs = 0;
     for (const s of near) {
       if (s.distance > 270 ** 2 || sites.length >= 165) break;
-      if (s.layer || s.bridge || s.width < 5.1) continue;
+      if (s.layer || s.bridge || roads.neighborhoods?.residential(s.r, s.k) || s.width < 5.1) continue;
       const { dx, dz, width } = s;
       const yaw = Math.atan2(-dx, -dz);
       const start = ((s.id * 13) % 23) + 4;
@@ -534,6 +535,18 @@ export function createRoadLife({ scene, data, height, roads, cars, signal }) {
     const offset = Math.min(3.3, s.width * 0.24) * (s.one && s.width < 6.4 ? 0 : 1);
     return { x: s.x + t * s.dx - dz * offset, z: s.z + t * s.dz + dx * offset, t: t / s.length };
   }
+  function cruise(lane, d, id) {
+    const s = lane.s;
+    const pace = s.trafficSpeed ?? (s.width > 13 ? 19 : s.width > 8 ? 13 : 9);
+    const factor = 0.88 + 0.05 * (id % 5);
+    // brake on the approach so traffic enters tight bends at the target speed.
+    const remaining = s.length - d;
+    if (roads.neighborhoods && !s.trafficSpeed && remaining < 32) {
+      const next = continuation(lane, local.graph)?.s.trafficSpeed;
+      if (next) return Math.min(pace * factor, Math.sqrt((next * factor) ** 2 + 7 * remaining));
+    }
+    return pace * factor;
+  }
   function populate(pose, target, initial) {
     for (const s of local.near) {
       if (vehicles.length >= target || s.distance > 245 ** 2) break;
@@ -546,15 +559,15 @@ export function createRoadLife({ scene, data, height, roads, cars, signal }) {
           if (range < (initial ? 22 : 92) ** 2 || range > 250 ** 2 || !local.available(p.x, p.z)) continue;
           if (vehicles.some((v) => (v.x - p.x) ** 2 + (v.z - p.z) ** 2 < 17 ** 2)) continue;
           const id = ++serial;
-          const speed = (s.width > 13 ? 19 : s.width > 8 ? 13 : 9) * (0.88 + 0.05 * (id % 5));
+          const speed = cruise(lane, d, id);
           vehicles.push({ ...p, id, lane, d, speed, yaw: Math.atan2(lane.dx, lane.dz) });
         }
       }
     }
   }
   function advance(v, dt, pose) {
-    const { dx, dz, s } = v.lane;
-    let speed = (s.width > 13 ? 19 : s.width > 8 ? 13 : 9) * (0.88 + 0.05 * (v.id % 5));
+    const { dx, dz } = v.lane;
+    let speed = cruise(v.lane, v.d, v.id);
     const brake = (other) => {
       const x = other.x - v.x,
         z = other.z - v.z;

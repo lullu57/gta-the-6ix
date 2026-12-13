@@ -140,12 +140,9 @@ function batch(group, name, map, alphaTest = 0) {
   };
 }
 
-export function lombard({ data, height }) {
+export function lombard({ road, height }) {
   const group = new T.Group();
   group.name = "Lombard Street";
-  const road = data.roads.find(
-    ([name, , , , p]) => name === group.name && p[0] === -887.5 && p[1] === 1993.3 && p.at(-1) === 1848.5,
-  );
   if (!road) return group;
   const [, width, , , p] = road;
   let seed = 1922;

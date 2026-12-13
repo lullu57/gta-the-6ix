@@ -91,7 +91,12 @@ export function lampLayout(data, roads, height) {
         road = data.roads[r];
       const [, width, layer, one, p] = road;
       // a divided avenue can be surveyed as two narrow one-way carriageways.
-      if (layer < 0 || width < (one ? 3.6 : 5) || (!emit && roads.highways?.replaces?.(r, k))) continue;
+      if (
+        layer < 0 ||
+        width < (one ? 3.6 : 5) ||
+        (!emit && (roads.highways?.replaces?.(r, k) || roads.neighborhoods?.replaces(r, k)))
+      )
+        continue;
       // skip rural lanes and service tracks. arterial roads stay lit through
       // gaps in the survey, but a mountain pass does not get city lighting.
       if (!builtUp && width < 9 && !layer) continue;

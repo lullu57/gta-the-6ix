@@ -106,3 +106,47 @@ test("the regional skyline and the detailed mesh leave both bridge decks open", 
   }
   expect(blocked).toEqual([]);
 });
+
+test("hill streets keep the seven painted houses, the block alignments and connected drive starts", () => {
+  const { homes, links } = world.hills;
+  expect(homes.length).toBeGreaterThan(3000);
+  const row = homes.filter((b) => b[6]).sort((a, b) => a[0] - b[0]);
+  expect(row.map((lot) => lot[6])).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  for (let i = 1; i < row.length; i++) {
+    expect(row[i][0] - row[i - 1][0]).toBeGreaterThan(6.5);
+    expect(Math.abs(row[i][5] - row[i - 1][5])).toBeLessThan(0.02);
+  }
+  const segments = links.map(([r, k]) => {
+    const [name, width, layer, one, p] = world.roads[r];
+    const [x, z, u, v] = p.slice(k, k + 4);
+    return { x, z, u, v, name, width, layer, one };
+  });
+  expect(segments.every((s) => Number.isFinite(s.v) && s.layer === 0)).toBe(true);
+  expect(
+    segments.filter((s) => s.name === "Lombard Street" && s.one && s.z > 1848 && s.z < 1994),
+  ).toHaveLength(27);
+  expect(Object.keys(world.driveStarts)).toHaveLength(6);
+  for (const [label, [a, b, heading]] of Object.entries(world.driveStarts)) {
+    const dx = Math.sin(heading),
+      dz = -Math.cos(heading);
+    const connected = segments.some(({ x, z, u, v, width, one }) => {
+      const l = Math.hypot(u - x, v - z),
+        t = ((a - x) * (u - x) + (b - z) * (v - z)) / (l * l);
+      if (t < 0 || t > 1 || Math.hypot(x + (u - x) * t - a, z + (v - z) * t - b) > width / 2 - 1)
+        return false;
+      const alignment = ((u - x) * dx + (v - z) * dz) / l;
+      return (one ? alignment : Math.abs(alignment)) > 0.999;
+    });
+    expect(connected, label + " is off the road or facing oncoming traffic").toBe(true);
+    expect(world.places.some(([name]) => name === label)).toBe(true);
+    for (const [x, z, w, d, , angle] of homes) {
+      if (Math.abs(a - x) + Math.abs(b - z) > 50) continue;
+      const c = Math.cos(angle),
+        s = Math.sin(angle);
+      const separated =
+        Math.abs((a - x) * c + (b - z) * s) > w / 2 + 2.5 ||
+        Math.abs((b - z) * c - (a - x) * s) > d / 2 + 2.5;
+      expect(separated, label + " overlaps a residence").toBe(true);
+    }
+  }
+});

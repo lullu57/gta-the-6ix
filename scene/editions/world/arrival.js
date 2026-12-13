@@ -14,7 +14,7 @@ function nearby(data, index, place, blocksOnly = false) {
     for (let b = j - 1; b <= j + 1; b++) {
       const chunk = index.chunks.get(a * 4096 + b);
       if (!chunk) continue;
-      for (const [x, z, w, d, , angle] of chunk.blocks) {
+      for (const [x, z, w, d, , angle] of chunk.homes ? chunk.blocks.concat(chunk.homes) : chunk.blocks) {
         if (Math.hypot(place.x - x, place.z - z) > radius + horizon + Math.hypot(w, d) / 2 + 5) continue;
         blocks.push({
           x,

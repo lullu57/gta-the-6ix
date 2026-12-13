@@ -561,6 +561,8 @@ export function createAtlas({
       if (op === "cruise" && inBounds(selected))
         depart("cruise", selected.x, selected.z, p?.heading || 0, 1400);
       if (op === "drive" && access) {
+        const start = !selected.custom && data.driveStarts?.[selected.name];
+        if (start) return depart("drive", ...start);
         const road = selected.airport || selected.custom ? access : arrival(access);
         depart("drive", road.x, road.z, road.heading);
       }
