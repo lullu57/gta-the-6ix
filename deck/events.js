@@ -2,6 +2,18 @@ import { place } from "./location.js";
 // ordered control points on the downtown street graph. race grids face the first gate.
 const entries = place.entries ?? [
   {
+    id: "bremner",
+    name: "Bremner Breakaway",
+    district: "CityPlace",
+    difficulty: "rookie",
+    brief:
+      "Pass three rivals around Rogers Centre. Brake for Lower Simcoe, then sprint up Yonge to the Eaton Centre.",
+    points: [
+      [10, -43],
+      place.destination,
+    ],
+  },
+  {
     id: "queen",
     name: "Queen East Dash",
     district: "Moss Park",

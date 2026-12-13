@@ -149,6 +149,8 @@ function raceObjects(scene, car) {
 
 export function createRaces(view, scene, car, district, controls) {
   const { directions, courses } = makeCourses(district.roads);
+  const events = cityEvents(directions);
+  const raceCount = events.filter((event) => event.type === "race").length;
   const objects = raceObjects(scene, car);
   const ui = document.createElement("div");
   ui.className = "racing";
@@ -159,7 +161,7 @@ export function createRaces(view, scene, car, district, controls) {
     <div class="event-picker" hidden>
       <div class="event-list" role="dialog" aria-label="Choose a race">
         <div class="event-header"><div><small>${place.title.toUpperCase()}</small><h2>Driving events</h2></div><button type="button" aria-label="Close races">×</button></div>
-        <button class="open-series" type="button">City events <small>6 street races · 6 jobs</small> <b>›</b></button>
+        <button class="open-series" type="button">City events <small>${raceCount} street races · ${events.length - raceCount} jobs</small> <b>›</b></button>
         <div class="courses">
           <button class="stunt" type="button">
             <svg viewBox="0 0 160 104" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round">
@@ -196,8 +198,7 @@ export function createRaces(view, scene, car, district, controls) {
     userPose,
     oldPassed = 0;
 
-  const events = cityEvents(directions),
-    profile = career(events);
+  const profile = career(events);
   const state = { route, along: 0, next: null, goal: eaton, events, profile };
   const rivals = createRivals(scene, car, district, controls.positions);
   const replay = createReplay(view, controls, rivals);
