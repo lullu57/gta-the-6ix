@@ -613,9 +613,19 @@ export function createRoadLife({ scene, data, height, roads, cars, signal }) {
       pitch,
     );
     put(contact, x, y + 0.02, z, 1, 1, 1, yaw, null, pitch);
+    // fit each strip to the sampled body at lens height. pitch around the mesh
+    // origin, which is above the tyres on both cars.
+    const floor = -scale * mesh.geometry.boundingBox.min.y;
+    const sin = Math.sin(pitch),
+      cos = Math.cos(pitch);
     for (const side of [-1, 1]) {
       for (const end of [-1, 1]) {
-        const d = (suv ? 1.99 : 2.14) * end;
+        const front = end > 0;
+        const across = side * (front ? (suv ? 0.65 : 0.63) : suv ? 0.62 : 0.535);
+        const depth = front ? (suv ? 1.796 : 2.05) : suv ? -1.9 : -2.11;
+        const vertical = (front ? (suv ? 0.94 : 0.755) : suv ? 1.08 : 0.943) - floor;
+        const along = depth * cos + vertical * sin;
+        const angle = side * (front ? (suv ? 0.56 : 0.71) : suv ? -0.37 : -0.32);
         const tint =
           end > 0
             ? dark > 0.2
@@ -628,13 +638,13 @@ export function createRoadLife({ scene, data, height, roads, cars, signal }) {
                 : 0x962335;
         put(
           lights,
-          x + d * dx + side * 0.618 * dz,
-          y + (suv ? 1 : 0.85) - d * Math.sin(pitch),
-          z + d * dz - side * 0.618 * dx,
-          0.237,
-          v.braking && end < 0 ? 0.14 : 0.087,
-          0.089,
-          yaw,
+          x + along * dx + across * dz,
+          y + floor + vertical * cos - depth * sin,
+          z + along * dz - across * dx,
+          0.316,
+          front ? 0.044 : v.braking ? 0.084 : 0.065,
+          0.026,
+          yaw + angle,
           tint,
           pitch,
         );
