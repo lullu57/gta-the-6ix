@@ -18,6 +18,8 @@ Drive with **W/S**, steer with **A/D**, hold **Space** for the handbrake and dra
 
 **M** opens the detailed district map with twelve events. **R** opens the races menu, including three solo trials. Outside the starting district or in flight, **M** opens the regional atlas. **O** or **Atlas** opens it directly in free roam.
 
+In the car, press **Shift+O** or tap the radio dial to tune the radio. Use **[** and **]** to change stations. In Toronto, **O** opens the radio.
+
 Drag either map to pan and pinch, scroll or use **+** and **-** to zoom. On the district map, use the button at the top left to fit the full region. Select a town label to zoom to its streets. Tap a road to preview the arrival, then choose **Teleport** to move the car. An orange pin means there is no suitable road nearby. The crosshair recentres the map on you.
 
 In the regional atlas, select a destination or drop a pin. **Route** gives turn directions and recalculates if you leave the route. **Time trial** starts a timed drive over a route of at least 100 m. The timer starts when you move. Stay on course and in the car to record a local best for that start and finish. **Drive here** finds a road near a named destination. **Teleport** takes you to the road shown by a dropped pin. **Fly over** puts you in the air above the pin.

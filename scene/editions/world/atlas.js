@@ -597,7 +597,7 @@ export function createAtlas({
     (event) => {
       if (event.altKey || event.ctrlKey || event.metaKey) return;
       if (
-        (event.code === "KeyO" || (event.code === "KeyM" && panel.open)) &&
+        ((event.code === "KeyO" && !event.shiftKey) || (event.code === "KeyM" && panel.open)) &&
         (panel.open || world.contains(event.target) || event.target === document.body)
       ) {
         if (!event.repeat) toggle();

@@ -163,7 +163,18 @@ async function desktop(browser) {
   await playing(fresh, "afterhours-1");
   await fresh.keyboard.press("[");
   await playing(fresh, "islands-1");
-  await fresh.keyboard.press("o");
+  const regional = await fresh.locator(".journey-open").count() > 0;
+  const shortcut = regional ? "Shift+O" : "O";
+  assert.equal(await fresh.locator(".fm-toggle").getAttribute("aria-keyshortcuts"), shortcut);
+  if (regional) {
+    await fresh.keyboard.press("o");
+    await fresh.locator(".journey[open]").waitFor();
+    assert.equal(await fresh.locator(".fm-panel").isVisible(), false);
+    await fresh.keyboard.press("Escape");
+    await fresh.locator(".journey").waitFor({ state: "hidden" });
+  }
+  await fresh.keyboard.press(regional ? "Shift+o" : "o");
+  await fresh.locator(".fm-panel").waitFor();
   await fresh.locator(".fm-power").click();
   await fresh.waitForFunction(
     () => document.querySelector(".car-radio audio").paused && window.rms() > 0.001,

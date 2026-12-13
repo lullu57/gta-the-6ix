@@ -1,3 +1,5 @@
+import { place } from "./location.js";
+
 const stations = [
   {
     id: "afterhours",
@@ -74,10 +76,11 @@ const cover = `<svg class="fm-art" aria-hidden="true" viewBox="0 0 72 72">
 
 export function createRadio(view, signal, settings, enable, horn) {
   const world = view.parentElement;
+  const shortcut = place.regional ? "Shift+O" : "O";
   const root = document.createElement("div");
   root.className = "car-radio";
   root.innerHTML = `
-    <button class="fm-toggle" type="button" aria-label="Car radio" title="Car radio (O)" aria-expanded="false">
+    <button class="fm-toggle" type="button" aria-label="Car radio" title="Car radio (${shortcut})" aria-keyshortcuts="${shortcut}" aria-expanded="false">
       <span class="fm-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
       <span class="fm-name">Radio</span><span class="fm-title"></span>
     </button>
@@ -295,7 +298,7 @@ export function createRadio(view, signal, settings, enable, horn) {
       if (!["Escape", "KeyO", "KeyZ", "BracketLeft", "BracketRight"].includes(e.code)) return false;
       if (!panel.hidden && e.key === "Escape") open(false);
       else if (toggle.offsetWidth === 0) return false;
-      else if (e.code === "KeyO") open(panel.hidden);
+      else if (e.code === "KeyO" && (!place.regional || e.shiftKey)) open(panel.hidden);
       else if (e.code === "KeyZ") horn();
       else if (e.code === "BracketLeft" || e.code === "BracketRight")
         cycle(e.code === "BracketLeft" ? -1 : 1);
