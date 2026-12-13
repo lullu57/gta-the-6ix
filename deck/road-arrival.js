@@ -24,7 +24,11 @@ function touches(poly, x, z) {
   return inside;
 }
 
-function clearance({ bounds, buildings = [], water = [], obstacles = [], props = [] }) {
+// wildlife and map arrivals both need clear ground outside the same footprints.
+const clearances = new WeakMap();
+export function districtClearance(district) {
+  if (clearances.has(district)) return clearances.get(district);
+  const { bounds, buildings = [], water = [], obstacles = [], props = [] } = district;
   const grid = spatialGrid(24);
   const [north, east, south, west] = bounds;
   for (const poly of [...buildings, ...water]) {
@@ -48,7 +52,7 @@ function clearance({ bounds, buildings = [], water = [], obstacles = [], props =
   // parked cars are already represented by three obstacle circles each.
   for (const [x, z, r] of obstacles) circle(x, z, r);
   for (const { x, z } of props) circle(x, z, 0.2);
-  return (x, z) => {
+  function clear(x, z) {
     if (x < north + radius || z < east + radius || x > south - radius || z > west - radius) return false;
     for (const b of grid.at(x, z)) {
       if (!b.poly) {
@@ -63,7 +67,9 @@ function clearance({ bounds, buildings = [], water = [], obstacles = [], props =
         return false;
     }
     return true;
-  };
+  }
+  clearances.set(district, clear);
+  return clear;
 }
 
 function segment([x, z], [u, v]) {
@@ -114,7 +120,7 @@ function highwayArrival(lanes, x, z) {
 
 export function districtArrivals(district, carriageways = []) {
   const [north, east, south, west] = district.bounds;
-  const clear = clearance(district);
+  const clear = districtClearance(district);
   const streets = spatialGrid(32);
   for (const road of district.roads) {
     const { width, one, points } = road;
