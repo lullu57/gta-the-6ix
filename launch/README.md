@@ -10,7 +10,7 @@ The public site includes an interactive multiplayer preview at `/#multiplayer`. 
 
 Share [the city waitlist](https://playthe6ix.com/#cities) to let visitors choose New York, San Francisco, Dubai or Beirut, or suggest a city. Signups require the same-origin Worker and its [private waitlist database](../hosting/README.md#city-waitlist). The standalone static preview only shows the form.
 
-Share [Secure your 6ix username](https://playthe6ix.com/#claim) to open the name checker directly. Availability is public. Claiming or changing a name requires a verified account and confirmation. Standalone previews link to the hosted site for claims. Use the local Worker in [the hosting guide](../hosting/README.md) to test real claims with simulated accounts.
+Share [Claim your username](https://playthe6ix.com/#claim) to open the name checker directly. Availability is public. Claiming or changing a name requires a verified account and confirmation. Standalone previews link to the hosted site for claims. Use the local Worker in [the hosting guide](../hosting/README.md) to test real claims with simulated accounts.
 
 On the hosted site, **Play now** opens `/play/` with Google and email code sign-in on one screen. Signed-in players choose solo or online. Solo play skips the public session and still requires a connection to load the game. See [the hosting guide](../hosting/README.md) for account and phone pairing details.
 

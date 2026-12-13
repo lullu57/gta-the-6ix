@@ -253,7 +253,7 @@ function account(state) {
     el("heading").textContent = "Connect your phone";
     el("manual").hidden = false;
   } else if (draft) {
-    el("heading").textContent = "Secure your username";
+    el("heading").textContent = "Claim your username";
     el("candidate").textContent = "@" + draft;
     el("draft").hidden = false;
   }

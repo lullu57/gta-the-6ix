@@ -64,13 +64,15 @@ async function checkClaim(page, shot) {
   });
   await page.route(home + 'account/', route => route.fulfill({ contentType: 'text/html', body: '<title>Account</title>' }));
   await page.goto(home + '#claim');
-  const open = page.getByRole('button', { name: 'Claim my username' });
+  const open = page.getByRole('button', { name: 'Claim your username' });
+  assert.equal(await page.locator('.actions > :first-child').innerText(), 'Play now');
   const field = page.getByRole('textbox', { name: 'Username' });
   const button = page.locator('#username form button');
   await field.waitFor();
   await page.keyboard.press('Escape');
   await page.waitForURL(home);
   await open.click();
+  assert.equal(await page.locator('#claim-title').innerText(), 'Claim your username');
   assert(await field.evaluate(input => input === document.activeElement));
   await shot('username');
   await field.fill('a!');
