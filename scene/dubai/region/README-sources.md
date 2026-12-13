@@ -11,6 +11,12 @@ This pack spans 55.6 km north to south and 53.4 km west to east. The detailed Do
 
   > produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
 
+## Highway geometry
+
+[Motorways](../deck/motorways.bin) uses the same Geofabrik source and ODbL terms as the regional road graph. The sample covers 1,161 mapped ways including 701 ramp and connector ways in the coastal corridor south of Downtown. The 460.7 km total counts each carriageway separately. It excludes the centre of the city and does not represent the length of distinct highways.
+
+[The generator](motorways.py) uses mapped bridge levels and road connections. Each level is approximated at 7.2 m above the previous one, with slopes carried through way boundaries. Heights return to grade at the edge of the selected network. The vehicle and the rendered decks read the same cross sections. Widths, concrete piers, path clearances, taper geometry, overhead signs and their destinations are gameplay approximations. Interchange 5 is near the American University in Dubai, as shown in [Dubai RTA's project description](https://www.rta.ae/wps/portal/rta/ae/home/news-and-media/AllProjects/ongoing-project-details/bridge-leading-to-dubai-harbour-entry-and-exit-points?projid=Bridge-Leading-to-Dubai-Harbour-Entry-and-Exit-Points). No additional proposed roads are inferred from that project.
+
 ## Rebuilding
 
 Run from the repository root. The raster tool fetches the required public data ranges and caches the cropped composites. The regional clip and intermediate files remain outside the repository.
@@ -21,8 +27,11 @@ mkdir -p "$cache"
 curl -fLsS -o "$cache/gcc.osm.pbf" https://download.geofabrik.de/asia/gcc-states/gcc-states-261212.osm.pbf
 uv run scene/dubai/region/extract.py "$cache/gcc.osm.pbf" "$cache"
 uv run scene/dubai/region/build.py "$cache"
+uv run scene/dubai/region/motorways.py "$cache"
 uv run scene/dubai/region/raster.py "$cache"
 uv run scene/dubai/region/check.py
 ```
 
 The pinned PBF has MD5 `8ae68a08e0189c1742bb516681bcdc93`. Geofabrik rotates snapshots. If a newer extract is used, recheck station and relation IDs, runway dimensions, and road access before publishing. The check reads the distributed files and traverses the directed graph from the Downtown start and in reverse.
+
+After changing the graph, verify the atlas launch points in [motorways.js](../deck/motorways.js) and run `bun test scene/dubai/motorways.test.mjs`. Start `./play-city dubai --refresh` and run `bun scene/dubai/check-highways.mjs` in another shell. Set `SHOTS` to save screenshots or `DUBAI_URL` to check a separate build.

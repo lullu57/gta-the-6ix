@@ -29,3 +29,6 @@ export const place = {
   ghosts: false,
   citySigns,
 };
+
+// load the interchange mesh only when the regional world is mounted.
+place.highways = async (context) => (await import("./motorways.js")).motorways(context);

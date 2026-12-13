@@ -1,6 +1,10 @@
 # Dubai Drive
 
-Start on Sheikh Mohammed bin Rashid Boulevard facing the Burj Khalifa. The playable area covers about 11.6 square kilometres of Downtown Dubai and parts of Business Bay, Sheikh Zayed Road and Al Wasl. Six races, six driving missions and three solo trials use the connected street graph. This build supports driving and walking. Flight and transit are disabled.
+Start on Sheikh Mohammed bin Rashid Boulevard facing the Burj Khalifa. The playable area covers about 11.6 square kilometres of Downtown Dubai and parts of Business Bay, Sheikh Zayed Road and Al Wasl. Six races, six driving missions and three solo trials use the connected street graph. Drive, walk or fly from the starting district into the wider [Dubai region](region/README-sources.md). The regional atlas also has selected transit services.
+
+## Try the interchanges
+
+Press **O** to open the atlas, choose a destination and select **Drive here**. **E11 · Marina interchange** puts you on Sheikh Zayed Road heading toward the stack by Dubai Marina. **D67 · Three-level flyover** climbs past another carriageway. **D67 · Skyline descent** runs the opposite way. **Hessa · Loop ramp** starts on the elevated curve, while **E11 · Hessa Street** starts on the main road below. Accelerate with **W**, steer with **A/D** and press **C** for the cockpit.
 
 ## Map and attribution
 
@@ -10,7 +14,7 @@ The four source boxes are [southwest](https://api.openstreetmap.org/api/0.6/map?
 
 ## Accuracy and scope
 
-The extraction includes 1,433 road segments, 5,504 building outlines, 605 building parts and 15 water outlines. These counts include the scenery margin. Only connected streets within the play area are driveable. Roads use mapped widths where available and lane-based estimates elsewhere. Overpasses share a flat road surface. Tunnels, private roads and many access drives are omitted.
+The extraction includes 1,433 road segments, 5,504 building outlines, 605 building parts and 15 water outlines. These counts include the scenery margin. Only connected streets within the play area are driveable. Roads use mapped widths where available and lane-based estimates elsewhere. The Downtown district keeps its existing flat race grids. Selected regional interchanges have separately drivable levels. Tunnels, private roads and many access drives are omitted.
 
 The 828-metre Burj Khalifa follows 35 mapped building parts. Other tower podiums, roofs, the sky bridge, mall signs, date palms and fountain choreography are visual approximations. Of the building heights, 4,254 are footprint-based estimates. The remaining heights come from tags, building parts or floor counts. The 3D scene uses original procedural geometry and shared game materials. It has no photographic facade capture, live traffic or synchronized fountain timetable.
 
@@ -20,7 +24,7 @@ For a fresh map, save the four XML extracts to a local directory as the correspo
 
 ```sh
 uv run scene/dubai/collect.py /path/to/tiles
-bun test scene/dubai/courses.test.mjs
+bun test scene/dubai/courses.test.mjs scene/dubai/motorways.test.mjs
 DUBAI_OUTPUT=/path/to/dubai-drive bun test scene/dubai/courses.test.mjs
 ```
 
