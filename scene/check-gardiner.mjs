@@ -21,7 +21,7 @@ try {
   };
   for (const [i, approach] of approaches.entries()) {
     const id = i + 1;
-    await page.keyboard.press(i ? "Shift+h" : "h");
+    await page.keyboard.press(i ? "Shift+g" : "g");
     await page.waitForFunction(
       ({ x, z }) => {
         const pose = document.querySelector("[data-testid=city-pose]").textContent.split(",").map(Number);
@@ -31,6 +31,7 @@ try {
       { timeout: 6000 },
     );
     assert.equal(await page.getByTestId("highway").textContent(), "");
+    assert.equal(await page.getByTestId("world").getAttribute("data-clean"), null);
     await shot("gardiner-" + id + "-approach");
     await page.keyboard.down("w");
     for (const height of [0.5, 11.3]) {
