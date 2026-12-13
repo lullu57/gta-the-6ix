@@ -10,12 +10,9 @@
 .cities-link:hover{transform:translateY(-3px) rotate(-1deg);background:var(--gold)}
 @media(max-aspect-ratio:1/1){
   .cities-link{
-    top:calc(max(3%,env(safe-area-inset-top)) + min(37vw,20svh) + 1.5%);left:max(11%,50% - 21svh);right:auto;
+    position:relative;inset:auto;width:fit-content;margin:1.5svh 0 0 var(--intro-left);
     font-size:clamp(14px,3.6vw,19px);white-space:nowrap;min-height:44px;
   }
-}
-@media(min-aspect-ratio:13/20) and (max-aspect-ratio:1/1){
-  .cities-link{top:calc(max(3%,env(safe-area-inset-top)) + min(33vw,23svh) + 1.5%);left:max(14%,50% - 24svh)}
 }
 
 #city-waitlist{
@@ -146,8 +143,8 @@
 @media(max-width:350px){
   .city-panel fieldset label{padding-inline:6px;gap:5px}
 }
-@media(max-width:380px) and (max-aspect-ratio:13/20){
-  .cities-link{left:10%}
+@media(min-aspect-ratio:1/2) and (max-aspect-ratio:13/20), (max-width:380px) and (orientation:portrait){
+  .cities-link{padding-inline:.6em;gap:.35em;font-size:clamp(13px,3.6vw,19px)}
   .cities-link svg:last-child{display:none}
 }
 @media(max-width:710px) and (max-height:625px){
