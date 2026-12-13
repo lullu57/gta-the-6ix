@@ -318,6 +318,11 @@
   .journey-help {
     display: none;
   }
+  [data-testid="world"][data-flight="true"] .road-view .journey-dock:has(.journey-guide[hidden]) {
+    left: 156px;
+    top: 117px;
+    bottom: auto;
+  }
   .road-view .journey[open] {
     width: 100vw;
     height: 100dvh;
@@ -365,6 +370,9 @@
   }
 }
 @media (min-height: 521px) and (pointer: coarse) {
+  [data-flight="true"] .road-view:not([data-camera="driver"]) .journey-dock:has(.journey-guide[hidden]) {
+    bottom: var(--flight-atlas-bottom, 302px);
+  }
   [data-testid="world"]:not([data-flight="true"], [data-walking="true"]) .road-view .journey-dock {
     bottom: 265px;
   }
@@ -372,6 +380,31 @@
     .road-view:not([data-regional="true"]):has(.guide:not([hidden]))
     .journey-dock:has(.journey-guide[hidden]) {
     bottom: 329px;
+  }
+}
+@media (max-width: 560px) {
+  .road-view {
+    --flight-atlas-bottom: 261px;
+  }
+}
+@media (max-width: 430px) {
+  .flight-deck .service span {
+    display: none;
+  }
+}
+@media (max-height: 340px) and (max-width: 685px) and (pointer: coarse) {
+  [data-flight="true"] .road-view .atlas:not([aria-expanded="true"]) {
+    max-height: max(74px, calc(100dvh - 240px));
+  }
+}
+/* leave room beside the compass for the longer regional landmark labels. */
+@media (min-width: 1431px) and (max-width: 1530px) {
+  [data-flight="true"] .tools .connect-pad span {
+    display: none;
+  }
+  [data-flight="true"] .tools .connect-pad {
+    width: 38px;
+    padding: 0 !important;
   }
 }
 @media (min-height: 550px) and (pointer: coarse) {

@@ -113,6 +113,7 @@ try {
   }
   await state(0);
   await shot("runway");
+  await controlsClear(page.locator(".journey-open"), page.locator(".atlas"));
   assert.equal(await test("world").getAttribute("data-airport"), code);
   if (code === "BEY") assert.ok(Math.sin((await read("flight"))[3]) < -0.8);
   if (mode === "full") {
@@ -146,6 +147,8 @@ try {
   await action("cruise");
   await state(2);
   await shot("flyover");
+  await controlsClear(page.locator(".journey-open"), page.locator(".atlas"));
+  await controlsClear(page.locator(".flight-bearing"), page.locator(".connect-pad"));
   await choose(destination);
   await action("drive");
   await shot("district");
