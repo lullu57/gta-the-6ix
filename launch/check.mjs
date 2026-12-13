@@ -77,6 +77,9 @@ async function visit(width, height, mobile) {
     assert.equal(await pin.getAttribute('aria-pressed'), 'true');
     const href = await page.locator('#play-stop').evaluate(el => el.href);
     assert.equal(new URL(href).searchParams.get('start'), id);
+    const redirect = await page.request.get(href, { maxRedirects: 0 });
+    assert.equal(redirect.status(), 302);
+    assert.equal(new URL(redirect.headers().location).searchParams.get('start'), id);
     assert.equal(await page.locator('.caption h3').textContent(), (await pin.textContent()).trim());
     await page.waitForFunction(() => document.querySelector('.photo video').currentTime > .1);
     assert(await postcard.evaluate(v => v.muted));

@@ -9,10 +9,10 @@ source scene/phone-launch.sh
 source scene/air-launch.sh
 url=http://127.0.0.1:8765/
 site=target/web-dist
-# a new landmark material needs its matching map and renderer in the cached site.
+# keep the landing page, entry points and landmark renderer in sync with the cached game.
 city_build_current() {
   local file
-  for file in bremner.glb district.json surfaces.js time.js cn-tower.js; do
+  for file in city.js location.js transit.js bremner.glb district.json surfaces.js time.js cn-tower.js; do
     cmp -s "deck/$file" "$site/deck/$file" || return 1
   done
 }
