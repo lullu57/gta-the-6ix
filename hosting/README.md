@@ -10,9 +10,9 @@ The separate `the-6ix-www` Worker redirects HTTP and HTTPS requests from `www.pl
 
 The landing page, trailer, multiplayer preview and privacy notice are public. [Play now](https://playthe6ix.com/play/) offers Google and a one-time email code on the same screen. Either method signs in or creates a verified driver account. Returning players with an active session go straight to the choice of **Play solo** or **Play online**. The [account page](https://playthe6ix.com/account/) offers the same choice and a sign-out link.
 
-Solo play runs without a public drive connection. The hosted game still needs internet access to sign in and fetch assets. Online play pairs up to eight drivers for shared driving and walking. Traffic, races and flight stay local. The multiplayer preview uses illustrations. The trailer shows gameplay.
+Solo play runs without a public drive connection. The hosted game still needs internet access to sign in and fetch assets. In **Play online**, everyone shares one Toronto. Drive or walk toward another player to meet them. Open **nearby** to see who's around you and how many people are online across the city. Traffic, collisions, races and flight stay local. The multiplayer preview uses illustrations. The trailer shows gameplay.
 
-When stopped, open **Garage** or press **V** to pick a car and paint. Other drivers see the model, finish and track wing immediately, including when the car is parked. The first new driver starts with a red Vector GT. The room suggests an unused finish for each newcomer without a saved colour. Friends can choose matching colours. The garage remembers choices on this browser.
+When stopped, open **Garage** or press **V** to pick a car and paint. Nearby players see your car and paint, including when the car is parked. The first new driver starts with a red Vector GT. The game suggests a less common finish for newcomers without a saved colour. Friends can choose matching colours. The garage remembers choices on this browser.
 
 Map links use `/play/?start=` with one of `flight`, `yonge`, `union` or `drift`. Both sign-in methods preserve the selected start. The mode links append `online=0` or `online=1`. The Worker checks the verified session before serving either game page. A ten-minute signed cookie tied to that session speeds up asset requests. The Worker rechecks the session when the cookie expires.
 
@@ -34,7 +34,17 @@ Earlier entries include a normalized email address, first signup time and update
 
 ## Driver accounts and public sessions
 
-Better Auth uses the PLAYERS D1 binding. A verified account maps to one random game UUID in the players table. The generated name, temporary seat ID and validated driving data are visible to peers. The Worker checks the session at every /drive upgrade and constructs fresh identity headers for the DRIVES object. Sign-out requests immediate removal, and sockets renew every nine minutes. The first Toronto instance accommodates six groups of eight. Membership is automatic and the relay trusts client motion, so do not use it for ranked results.
+Better Auth uses the PLAYERS D1 binding. A verified account maps to one random game UUID in the players table. The generated name, temporary seat ID and validated driving data are visible to nearby players. The Worker checks the session at every /drive upgrade and constructs fresh identity headers for the DRIVES object. Sign-out requests immediate removal, and sockets renew every nine minutes. The relay trusts client motion, so do not use it for ranked results.
+
+### How the shared city works
+
+The first hexadecimal digit of the server-assigned UUID routes both sign-in and sign-out to the same one of 16 socket hosts. Each admits up to 56 simultaneous drivers and replaces a previous tab for the same account. An overloaded host refuses new seats even if another host has space. These are safety bounds, not a measured capacity guarantee.
+
+Each host batches the latest movement into 1,600 m districts. A driver subscribes to one district at a time. Overlapping edges and separate indexing for parked cars keep people visible across boundaries. Each district rebuilds its spatial grid from short leases. A separate presence object counts temporary seats and suggests paint. It receives no positions. Losing a district's in-memory state requires only the next batches to rebuild it.
+
+New peers enter within 240 m and leave beyond 270 m. In a crowd, the nearest 31 peers on desktop or 12 on mobile take priority. The closest eight get the fastest motion updates. The browser gives the nearest visible vehicles detailed models (ten on desktop and five on mobile) and draws the rest with cheaper meshes. Pausing, entering transit, flying and replaying a race hide a driver's street position until they return.
+
+From the game root, run `bun hosting/check-crowd.mjs 100` to test real loopback WebSockets and local Durable Objects. The optional count accepts 2 to 500. Drivers cross four districts, converge at an intersection and disperse. The check validates the final visible peers, position updates and population, and reports latency and traffic. These local tests exclude public Internet latency, real device rendering and hosted capacity. District calls and active Durable Object duration contribute to the Cloudflare bill.
 
 Run `bun run keys` for independent asset and account signing keys. Preserve both across deployments. Keep GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in the ignored deployment secrets file next to the signing keys. Register `https://playthe6ix.com/api/auth/callback/google` as the OAuth redirect URI. The Worker exposes only the sign-in methods configured for the current environment.
 
