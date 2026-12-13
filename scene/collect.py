@@ -40,6 +40,7 @@ def load_pbf(path):
             "man_made",
             "railway",
             "amenity",
+            "shop",
             "landuse",
             "public_transport",
             "leisure",
@@ -52,8 +53,10 @@ def load_pbf(path):
     )
     for entry in processor:
         if entry.is_node():
-            if ("natural" not in entry.tags and "entrance" not in entry.tags) or not (
-                south <= entry.lat <= north and west <= entry.lon <= east
+            if not (south <= entry.lat <= north and west <= entry.lon <= east):
+                continue
+            if not any(
+                k in entry.tags for k in ("natural", "entrance", "shop", "amenity")
             ):
                 continue
             nodes[entry.id] = {
@@ -139,6 +142,17 @@ landmark_parts = {
     "convocation": range(1013942047, 1013942078),
     "gooderham": {304467234},
     "market": {304467236},
+    "royal_york": {31728160, 290194023, 290194022, 231977103, 231977104},
+    "commerce_north": range(306196014, 306196019),
+    "st_james": {
+        945326993,
+        945326994,
+        945326995,
+        *range(945788895, 945788910),
+        946205464,
+        946205465,
+        *range(1009793023, 1009793037),
+    },
 }
 part_ids = {key: name for name, ids in landmark_parts.items() for key in ids}
 details = []
@@ -250,6 +264,27 @@ trees = [
     for _, n in sorted(nodes.items())
     if n.get("tags", {}).get("natural") == "tree" and in_district(position(n), 15)
 ]
+# keep only the position and broad use. upper floors and the underground
+# pedestrian network must not become street-facing businesses.
+retail = []
+for _, node in sorted(nodes.items()):
+    tags = node.get("tags", {})
+    food = tags.get("amenity") in (
+        "cafe",
+        "restaurant",
+        "fast_food",
+        "bar",
+        "pub",
+        "ice_cream",
+    )
+    if not food and tags.get("shop") in (None, "no", "vacant", "mall", "closed"):
+        continue
+    if tags.get("level", "0") != "0" or tags.get("location") == "underground":
+        continue
+    p = position(node)
+    if in_district(p):
+        retail.append([*p, "food" if food else "shop"])
+
 # the queen subway works temporarily closed these mapped blocks. preserve the
 # pre-construction alignment in the game, including the mall pedestrian bridge.
 # source is the toronto osm extract from bbbike, december 5 2026.
@@ -313,6 +348,8 @@ result = {
     "platforms": platforms,
     "trails": trails,
 }
+if retail:
+    result["retail"] = retail
 if not details and not any(f.endswith(".pbf") for f in sys.argv[1:]):
     result.pop("details")
 if not all(result.values()):

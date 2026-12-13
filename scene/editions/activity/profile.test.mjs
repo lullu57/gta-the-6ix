@@ -21,7 +21,15 @@ for (const city of ["nyc", "beirut", "dubai"]) {
       const stage = (source, name) => copyFile(join(scene, source, name), join(dir, name));
       await stage("editions/world", "activity-profile.js");
       for (const file of ["location.js", "signs.js", "courses.js"]) await stage(city, file);
-      for (const file of ["foot-traffic.js", "traffic-flow.js", "surfaces.js", "spatial.js", "three.js"])
+      for (const file of [
+        "foot-traffic.js",
+        "traffic-flow.js",
+        "surfaces.js",
+        "shopfronts.js",
+        "union-station.js",
+        "spatial.js",
+        "three.js",
+      ])
         await stage("../deck", file);
       const { place } = await import(join(dir, "location.js"));
       const { activityAt } = await import(join(dir, "activity-profile.js"));

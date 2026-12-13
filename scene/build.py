@@ -370,7 +370,14 @@ def stadium():
                 for n in range(5):
                     base = left.lerp(right, n / 4) + out * 0.13
                     tube("rim", base, base + up * 20.8, 0.11, 8)
-                wall("stadiumstrip", left + out * 0.31, right + out * 0.31, 5.0, 8.1, fit=True)
+                wall(
+                    "stadiumstrip",
+                    left + out * 0.31,
+                    right + out * 0.31,
+                    5.0,
+                    8.1,
+                    fit=True,
+                )
                 for n in range(4):
                     begin = left.lerp(right, (n + 0.09) / 4) + out * 0.3
                     end = left.lerp(right, (n + 0.91) / 4) + out * 0.3
@@ -409,7 +416,164 @@ landmark_bases = {
     330718925: ("convocation", 6.5),
     300884214: ("gooderham", 18),
     24626769: ("market", 19),
+    177879879: ("royal_york", 25),
+    43417400: ("commerce_north", 32),
+    35154281: ("st_james", 4),
 }
+
+
+def masonry_faces(shape):
+    # merge survey nodes on a straight wall before spacing bays along it.
+    ring = shape.simplify(0.16).exterior
+    for start, end in itertools.pairwise(ring.coords):
+        a, b = point(start), point(end)
+        length = (b - a).length
+        if length < 4.5:
+            continue
+        axis = (b - a) / length
+        out = axis.cross(up) if ring.is_ccw else up.cross(axis)
+        yield a, axis, out, length
+
+
+def stone_course(shape, top, depth=0.32):
+    # carry the moulding continuously around corners and projecting wings.
+    outer = shape.buffer(depth, join_style="mitre")
+    lip = outer.difference(shape)
+    edges("concrete", outer, top - 0.42, top)
+    surface("concrete", lip, top)
+    surface("stone", lip, top - 0.42)
+
+
+def lancet(centre, axis, out, width, bottom, top):
+    # a pair of curved shoulders meet at a pointed head above a stone mullion.
+    sill = centre + out * 0.19
+    half = axis * (width / 2)
+    spring = top - width * 0.92
+    for side in (-1, 1):
+        a = sill + half * side
+        b = sill + half * (side * 0.72)
+        quad(
+            "glass",
+            point(a, bottom),
+            point(b, bottom),
+            point(b, top - width * 0.4),
+            point(a, spring),
+        )
+        quad(
+            "glass",
+            point(b, bottom),
+            point(sill, bottom),
+            point(sill, top),
+            point(b, top - width * 0.4),
+        )
+    mid = sill + out * 0.06
+    wall("concrete", mid - axis * 0.07, mid + axis * 0.07, bottom, top - 0.1, 3)
+    wall("stone", mid - half, mid + half, bottom - 0.2, bottom, 3)
+
+
+def cathedral_clock(shape):
+    for h in (19.4, 32, 39, 47):
+        stone_course(shape, h)
+    for a, axis, out, width in masonry_faces(shape):
+        mid = a + axis * (width / 2)
+        for side in (-1, 1):
+            bay = mid + axis * (side * 1.28)
+            lancet(bay, axis, out, 1.85, 21, 30.6)
+            lancet(bay, axis, out, 1.85, 40, 45.8)
+        dial = mid + out * 0.21 + up * 35.5
+        right = up.cross(out)
+        rim = [
+            right * math.sin(tau * i / 24) + up * math.cos(tau * i / 24)
+            for i in range(25)
+        ]
+        for i, (u, v) in enumerate(itertools.pairwise(rim)):
+            p, q = dial + u * 2.04, dial + v * 2.04
+            quad("bronze", p, q, dial + v * 2.32, dial + u * 2.32)
+            batches["dark"].append(((dial, p, q), [(0, 0), (1, 0), (0, 1)]))
+            if i % 2 == 0:
+                origin = dial + out * 0.06
+                tube("ivory", origin + u * 1.6, origin + u * 1.94, 0.08, 4)
+        origin = dial + out * 0.13
+        for i, length in [(20, 1.12), (4, 1.54)]:
+            tube("ivory", origin, origin + rim[i] * length, 0.1, 4)
+
+
+def masonry_windows(shape, low, high, spacing):
+    # fit whole rows to the setbacks so a cornice never cuts through a window.
+    floors = max(1, round((high - low) / 3.65))
+    for start, end in itertools.pairwise(shape.exterior.coords):
+        a, b = point(start), point(end)
+        length = (b - a).length
+        if length < 1.95:
+            wall("limestone", a, b, low, high, 4)
+            continue
+        u, v = max(1, round(length / spacing)) / 8, floors / 8
+        quad(
+            "masonry",
+            point(a, low),
+            point(b, low),
+            point(b, high),
+            point(a, high),
+            uv=[(0, 0), (u, 0), (u, v), (0, v)],
+        )
+
+
+def landmark_frontage(name, shape, h):
+    if name == "st_james":
+        edges("buffstone", shape, 0, h, 5)
+        surface("stone", shape, h)
+        stone_course(shape, 1.1, 0.21)
+        for a, axis, out, width in masonry_faces(shape):
+            # the small north annex sits below the aisle windows.
+            if (a + axis * (width / 2)).x < -1108:
+                continue
+            count = max(1, round(width / 4.7))
+            for i in range(count):
+                centre = a + axis * ((i + 0.5) * width / count)
+                lancet(centre, axis, out, 2.28, 2.3, 9.7)
+                if i:
+                    pier = a + axis * (i * width / count) + out * 0.25
+                    box(
+                        "buffstone",
+                        pier + up * 5,
+                        0.72,
+                        0.88,
+                        10,
+                        math.atan2(axis.y, axis.x),
+                        4,
+                    )
+        # the south porch faces king street, between the two stone gables.
+        out = radial(math.radians(16))
+        axis = up.cross(out)
+        entrance = point((-1057.68, 1421.13)) + out * 0.2
+        lancet(entrance, axis, out, 4.1, 0.1, 8.2)
+        mid = entrance + out * 0.28
+        wall("wood", mid - axis * 1.88, mid + axis * 1.88, 0.1, 4.3, 3)
+        return
+
+    # cut stone at street level, punched windows above the entrance cornice.
+    edges("concrete", shape, 0, 8)
+    masonry_windows(shape, 8, h, 3.3)
+    surface("roof", shape, h)
+    for height in (1.1, 8, h):
+        stone_course(shape, height)
+    for a, axis, out, width in masonry_faces(shape):
+        count = max(1, round(width / 4.3))
+        for i in range(count):
+            mid = a + axis * ((i + 0.5) * width / count) + out * 0.19
+            span = axis * (0.33 * width / count)
+            wall("glass", mid - span, mid + span, 0.6, 7.2)
+            for z in (4.4, 6.4):
+                front = mid + out * 0.06
+                wall("bronze", front - span, front + span, z, z + 0.14)
+    if name == "royal_york":
+        # centre the marquee on the mapped front street entrance.
+        angle = math.radians(16)
+        out = radial(angle)
+        canopy = point((-544, 793.21), 5.4) + out * 1.75
+        box("dark", canopy, 4, 20, 0.58, angle)
+        box("bronze", canopy + up * 0.32, 4.2, 20.2, 0.17, angle)
+        lightbox("royalyork", canopy + out * 2 + up * 0.1, out, 12, 1.35)
 
 
 def landmark_roofs():
@@ -432,7 +596,10 @@ def landmark_roofs():
             "convocation": "stone",
             "market": "brick",
             "gooderham": "brick",
+            "st_james": "buffstone",
         }.get(name, "sand")
+        if name in ("royal_york", "commerce_north") and high - low < 12:
+            material = "concrete"
         if part["material"] == "glass":
             material = "slate"
         if part["material"] == "metal":
@@ -443,7 +610,14 @@ def landmark_roofs():
             "convocation": "steel",
             "gooderham": "cladding",
             "market": "bronze",
+            "st_james": "patina" if roof != "flat" else "stone",
         }.get(name, "roof")
+        if part["id"] in (231977103, 306196014):
+            cap = "patina"
+        elif part["id"] in (946205464, 946205465):
+            cap = "buffstone"
+        elif part["id"] == 231977104:
+            cap = "dark"
         pts = [point(p) for p in part["points"]]
         centre = point(footprint.centroid.coords[0])
         if roof == "skillion":
@@ -471,7 +645,15 @@ def landmark_roofs():
                     (tuple(top[i] for i in tri), [(0, 0), (1, 0), (1, 1)])
                 )
             continue
-        if low < eaves:
+        if (
+            low < eaves
+            and name in ("royal_york", "commerce_north")
+            and material == "sand"
+        ):
+            masonry_windows(
+                footprint, low, eaves, 4 if name == "commerce_north" else 3.3
+            )
+        elif low < eaves:
             edges(
                 material,
                 footprint,
@@ -479,6 +661,40 @@ def landmark_roofs():
                 eaves,
                 30 if material in ("sand", "slate") else 5,
             )
+        if part["id"] == 945326995:
+            cathedral_clock(footprint)
+        elif name in ("royal_york", "commerce_north"):
+            stone_course(footprint, eaves)
+            if part["id"] == 231977103:
+                for a, axis, out, length in masonry_faces(footprint):
+                    if out.x > 0.9:
+                        lightbox(
+                            "royalyork",
+                            a + axis * (length / 2) + out * 0.4 + up * 97.3,
+                            out,
+                            25.2,
+                            2.8,
+                        )
+            if name == "commerce_north":
+                # art deco piers extend up each tier, stopping at the setbacks.
+                for a, axis, out, length in masonry_faces(footprint):
+                    count = max(1, round(length / 4))
+                    for i in range(count + 1):
+                        p = a + axis * (i * length / count) + out * 0.09
+                        box(
+                            "concrete",
+                            p + up * ((low + eaves) / 2),
+                            0.67,
+                            0.6,
+                            eaves - low,
+                            math.atan2(axis.y, axis.x),
+                            4,
+                        )
+                    if part["id"] == 306196016:
+                        for i in range(count):
+                            p = a + axis * ((i + 0.5) * length / count) + out * 0.2
+                            span = axis * 1.2
+                            wall("dark", p - span, p + span, low + 1, eaves - 2)
         if roof == "dome":
             radius = math.sqrt(footprint.area / math.pi)
             rise = high - eaves
@@ -499,7 +715,7 @@ def landmark_roofs():
                         [(0, 0), (1, 0), (0.5, 1)],
                     )
                 )
-        elif roof == "gabled":
+        elif roof in ("gabled", "hipped"):
             a, b, c = [
                 point(p)
                 for p in footprint.minimum_rotated_rectangle.exterior.coords[:3]
@@ -507,17 +723,24 @@ def landmark_roofs():
             u, v = b - a, c - b
             if u.length < v.length:
                 u, v = v, u
+            if part["id"] == 945326994:
+                # the porch has its gable facing the street, over the wide side.
+                u, v = v, u
+            ridge = centre + up * high
+            half = u / 2
+            if roof == "hipped":
+                # equal pitch on all four slopes shortens the ridge at each end.
+                half = u.normalized() * ((u.length - v.length) / 2)
             for side in (-1, 1):
-                ridge = centre + up * high
                 edge = centre + up * eaves + v * (side * 0.5)
-                quad(cap, edge - u / 2, edge + u / 2, ridge + u / 2, ridge - u / 2)
+                quad(cap, edge - u / 2, edge + u / 2, ridge + half, ridge - half)
                 end = centre + u * (side * 0.5)
-                batches[material].append(
+                batches[cap if roof == "hipped" else material].append(
                     (
                         (
                             end - v / 2 + up * eaves,
                             end + v / 2 + up * eaves,
-                            end + up * high,
+                            ridge + half * side,
                         ),
                         [(0, 0), (1, 0), (0.5, 1)],
                     )
@@ -549,7 +772,10 @@ def district(custom=()):
         if key in (4942687, 330718925, 198500761):
             kind = "sand"
         if key in landmark_bases and city.data.get("details"):
-            h = landmark_bases[key][1]
+            name, h = landmark_bases[key]
+            if name in ("royal_york", "commerce_north", "st_james"):
+                landmark_frontage(name, shape, h)
+                continue
         if city.midtown:
             kind = city.layout.facade(h, key, kind)
         if key in profiles:
@@ -773,19 +999,28 @@ def eaton_centre():
     def at_mall(s, w, h=0):
         return origin + north * s + west * w + up * h
 
-    def showcase(p, n, width):
+    def showcase(p, n, width, display=None):
         # sill, upper rail and side stiles frame the illuminated display
         tangent = up.cross(n)
         a = math.atan2(tangent.y, tangent.x)
         c = p + n * 0.22
-        wall(
-            "mallwindow",
-            c - tangent * width / 2,
-            c + tangent * width / 2,
-            0.59,
-            3.64,
-            fit=True,
-        )
+        left, right = c - tangent * width / 2, c + tangent * width / 2
+        if display is None:
+            wall("mallwindow", left, right, 0.59, 3.64, fit=True)
+        else:
+            # crop either side of the shop door to frame a single display case.
+            tile, side = display
+            u = (tile % 4 + (0.64 if side else 0.01)) / 4
+            v = 1 - (tile // 4 + 0.955) / 4
+            w, h = 0.35 / 4, 0.72 / 4
+            quad(
+                "shopfront",
+                point(left, 0.59),
+                point(right, 0.59),
+                point(right, 3.64),
+                point(left, 3.64),
+                uv=[(u, v), (u + w, v), (u + w, v + h), (u, v + h)],
+            )
         for h in (0.48, 3.73):
             box("bronze", c + up * h, width + 0.16, 0.19, 0.16, a)
         for sign in (-1, 1):
@@ -1003,10 +1238,14 @@ def eaton_centre():
         box("stone", at_mall(s, -46, 0.005), 0.29, 57, 0.02, angle, 2)
 
     # the older masonry façade across queen frames the bronze skybridge
-    for t in range(16, 142, 6):
+    displays = [(6, 0), (14, 1), None, (8, 1), (13, 0), (10, 1), (11, 0), None, (9, 0)]
+    for i, t in enumerate(range(16, 142, 6)):
         p = at_mall(-9.2, t)
         box("concrete", p + up * 13.1, 0.85, 0.86, 26.2, angle, 4)
         box("stone", p + up * 25.6, 1.05, 1.39, 0.85, angle, 3)
+        if t < 136:
+            # deep bronze-framed show windows on the department store side.
+            showcase(at_mall(-9.05, t + 3), north, 4.84, displays[i % len(displays)])
     for h in (5.1, 8.4, 22.6, 24.5):
         box("stone", at_mall(-9.1, 77.3, h), 1.5, 132, 0.43, angle, 4)
     queen_bridge()
@@ -1697,9 +1936,15 @@ if city.midtown:
     landmarks.build(builder, city)
     streets()
 else:
+    import storefronts
+    import union_station
+
+    builder = sys.modules[__name__]
     tower()
     stadium()
-    district()
+    district({union_station.STATION})
+    union_station.build(builder, city)
+    storefronts.build(builder, city)
     landmark_roofs()
     eaton_centre()
     waterfront()

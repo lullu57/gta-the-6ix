@@ -117,17 +117,19 @@ function atmosphere(scene, sky, sunDirection, daylight, twilight) {
 // so the lamp patterns needn't repeat on every ninth storey.
 function windows(name) {
   const lobby = ["stadiumglass", "entryglass", "door"].includes(name);
+  const stone = name === "masonry";
   const random = randomStream(92 + name.charCodeAt(0));
-  const cols = lobby ? 16 : 64;
-  const rows = lobby ? 8 : 36;
+  const cols = stone ? 32 : lobby ? 16 : 64;
+  const rows = stone ? 32 : lobby ? 8 : 36;
   const map = canvasMap(cols * 16, rows * 24, (ctx, w, h) => {
     ctx.fillStyle = "black";
     ctx.fillRect(0, 0, w, h);
     const tones = ["#fff1ca", "#ffd597", "#fff8f0", "#b5d7ff", "#ffb860"];
-    const gap = lobby ? 1 : name === "sand" ? 3 : 1.5;
-    const top = lobby ? 2 : name === "balcony" ? 8 : 6;
-    const height = (name === "balcony" ? 16 : 23) - top;
-    const width = 15.5 - gap;
+    // keep light inside the narrower sash windows of the stone towers.
+    const gap = stone ? 4.4 : lobby ? 1 : name === "sand" ? 3 : 1.5;
+    const top = stone ? 4 : lobby ? 2 : name === "balcony" ? 8 : 6;
+    const height = (stone ? 19.5 : name === "balcony" ? 16 : 23) - top;
+    const width = stone ? 16 - gap * 2 : 15.5 - gap;
     const glow = new Map();
     for (const tone of tones) {
       const grad = ctx.createLinearGradient(0, 0, 0, height);
@@ -400,7 +402,7 @@ function cityLights(scene, district) {
   const panes = new Map();
   const lit = new Map();
   const fixed = new Set();
-  const windowNames = ["facade", "slate", "sand", "balcony", "entryglass", "stadiumglass", "door"];
+  const windowNames = ["facade", "slate", "sand", "balcony", "entryglass", "stadiumglass", "door", "masonry"];
   const base = [
     "asphalt",
     "gutter",

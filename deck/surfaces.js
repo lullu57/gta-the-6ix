@@ -1,4 +1,6 @@
 import * as T from "./three.js";
+import { shopfronts } from "./shopfronts.js";
+import { unionStation } from "./union-station.js";
 
 export function randomStream(seed) {
   return () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
@@ -18,6 +20,7 @@ export function canvasMap(width, height, draw) {
 }
 
 const signs = {
+  royalyork: ["FAIRMONT  ROYAL  YORK", "#ffe9b8", "#24312d", 9],
   eaton: ["CF  TORONTO EATON CENTRE", "#f9fbff", "#15181d", 9],
   eatoncf: ["CF", "#ffffff", "#171a20", 1],
   eatonentry: ["ENTRANCE", "#e8f6fc", "#182029", 5],
@@ -266,6 +269,38 @@ function pennant() {
   });
 }
 
+// a repeating eight-bay stone façade for the early downtown high-rises.
+function masonry() {
+  const random = randomStream(437);
+  return canvasMap(768, 896, (c) => {
+    for (let y = 0; y < 896; y += 112) {
+      for (let x = 0; x < 768; x += 96) {
+        c.fillStyle = "#a29984";
+        c.fillRect(x, y, 96, 112);
+        for (let j = 0; j < 4; j++) {
+          c.fillStyle = ["#cfbfa7", "#c5b59e", "#d1c4aa"][Math.floor(random() * 3)];
+          c.fillRect(x, y + j * 28, 95, 27);
+        }
+        c.fillStyle = "#615949";
+        c.fillRect(x + 22, y + 13, 52, 83);
+        const pane = c.createLinearGradient(0, y + 18, 0, y + 92);
+        pane.addColorStop(0, "#1e2429");
+        pane.addColorStop(0.38, random() < 0.14 ? "#b89c72" : "#4a5a67");
+        pane.addColorStop(1, "#263039");
+        c.fillStyle = pane;
+        c.fillRect(x + 26, y + 18, 44, 74);
+        c.fillStyle = "#c8bcab";
+        c.fillRect(x + 47, y + 18, 2, 74);
+        c.fillRect(x + 26, y + 52, 44, 3);
+        c.fillStyle = "#827868";
+        c.fillRect(x + 17, y + 96, 62, 7);
+        c.fillStyle = "#e4dbc6";
+        c.fillRect(x + 17, y + 94, 62, 4);
+      }
+    }
+  });
+}
+
 function windows(name) {
   const random = randomStream(758);
   const large = ["stadiumglass", "entryglass", "door"].includes(name);
@@ -397,8 +432,29 @@ export function applyMaterials(model, maps, citySigns) {
   }
   if (citySigns) citySigns(settings);
   else {
+    settings.patina = { color: 0x527f76, metalness: 0.34, roughness: 0.56 };
+    settings.buffstone = { ...surface("concrete", 0xe0c99f), emissive: 0x302613 };
+    settings.limestone = { ...surface("concrete", 0xfff3e1, 0.32), emissive: 0x393327 };
+    settings.masonry = { map: masonry(), roughness: 0.74 };
+    const station = unionStation(canvasMap);
+    settings.union = {
+      map: station,
+      alphaTest: 0.26,
+      emissiveMap: station,
+      emissive: 0xfff5e5,
+      emissiveIntensity: 0.21,
+    };
+    const shops = shopfronts(canvasMap);
+    settings.shopfront = {
+      map: shops,
+      emissiveMap: shops,
+      emissive: 0xfff4e8,
+      emissiveIntensity: 0.52,
+      metalness: 0.14,
+      roughness: 0.29,
+    };
     for (const [key, design] of Object.entries(signs)) settings[key] = { map: lettering(design) };
-    for (const key of ["eaton", "eatoncf", "eatonentry", "square"]) {
+    for (const key of ["eaton", "eatoncf", "eatonentry", "square", "royalyork"]) {
       const map = settings[key].map;
       Object.assign(settings[key], { emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.65 });
     }
