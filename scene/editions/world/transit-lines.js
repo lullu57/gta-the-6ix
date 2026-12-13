@@ -1,4 +1,5 @@
 import * as THREE from "./three.js";
+import { sunlight } from "./time.js";
 
 const modulo = (n, period) => ((n % period) + period) % period;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -193,8 +194,8 @@ function visuals(scene, data, network, height, nearest, signal) {
   const raised = spatial(paths, 10);
   const tiles = new Map();
   const tint = (ink) => color.set(ink);
-  function batch(count) {
-    const mesh = new THREE.InstancedMesh(geometry, material, count);
+  function batch(count, finish = material) {
+    const mesh = new THREE.InstancedMesh(geometry, finish, count);
     mesh.frustumCulled = false;
     mesh.count = 0;
     group.add(mesh);
@@ -261,9 +262,13 @@ function visuals(scene, data, network, height, nearest, signal) {
     tile.parts = null;
   }
   const moving = batch(5500);
+  // a single emissive batch for the whole bus fleet, independent of street lamps.
+  const busLights = network.lines.some((line) => line.bus)
+    ? batch(3600, new THREE.MeshBasicMaterial({ toneMapped: false }))
+    : null;
   const signs = batch(720);
   let last = { x: Infinity, z: Infinity };
-  function vehicle(line, m, dir, raisedTrack, car) {
+  function vehicle(line, m, dir, raisedTrack, car, origin) {
     const p = line.at(m);
     const front = line.at(m + dir * 3),
       back = line.at(m - dir * 3);
@@ -272,8 +277,8 @@ function visuals(scene, data, network, height, nearest, signal) {
       z = Math.cos(yaw);
     const y = height(p.x, p.z) + (raisedTrack ? 8.2 : 0.14);
     const length = line.bus ? 10.5 : line.tram ? 11.2 : 16.6;
-    function part(side, up, along, w, h, l, ink) {
-      box(moving, p.x + x * along + z * side, y + up, p.z + z * along - x * side, w, h, l, yaw, ink);
+    function part(side, up, along, w, h, l, ink, batch = moving) {
+      box(batch, p.x + x * along + z * side, y + up, p.z + z * along - x * side, w, h, l, yaw, ink);
     }
     part(0, 0.87, 0, 2.56, 1.24, length, 0xd2d5d4);
     part(0, 1.85, 0, 2.52, 1.06, length, 0x172d3b);
@@ -281,12 +286,48 @@ function visuals(scene, data, network, height, nearest, signal) {
     part(0, 1.24, 0, 2.62, 0.32, length + 0.04, line.color);
     part(0, 2.92, 0, 1.9, 0.21, length * 0.55, 0xa3adb1);
     for (let k = -2; k <= 2; k++) part(0, 1.92, (k * length) / 5.1, 2.6, 1.04, 0.18, 0xbfc6c6);
+    if (line.bus) {
+      const half = length * 0.5;
+      const trim = 0x1b242d;
+      // keep the running lights at distance. the cabin and lens housings
+      // are only needed when the vehicle is large enough to see inside.
+      const near = distance(p, origin) < 260;
+      if (near) part(0, 0.19, 0, 2.2, 0.25, length - 0.42, 0x11131a);
+      for (const side of [-1, 1]) {
+        for (const axle of [-1, 1]) part(side * 1.12, 0.27, axle * length * 0.315, 0.4, 0.83, 1.13, 0x101216);
+        part(side * 0.96, 0.76, half + 0.04, 0.47, 0.13, 0.09, 0xfff3d8, busLights);
+        part(side * 1.08, 0.82, -half - 0.045, 0.18, 0.29, 0.08, 0xff1a09, busLights);
+        part(side * 1.268, 1.98, 0, 0.01, 0.64, length - 0.46, 0x846d51, busLights);
+        if (!near) continue;
+        part(side * 1.08, 0.78, -half - 0.02, 0.25, 0.59, 0.04, trim);
+        part(side * 1.08, 0.59, -half - 0.05, 0.18, 0.09, 0.08, 0xffb046, busLights);
+        part(side * 1.095, 2.71, -half - 0.034, 0.21, 0.055, 0.08, 0xff210e, busLights);
+        part(side * 1.27, 2.23, 0, 0.012, 0.04, length - 0.5, 0xffe3b4, busLights);
+      }
+      if (near) {
+        // recess the rear glass behind the frame, seat backs and handrails.
+        part(0, 1.91, -half - 0.01, 2.32, 0.88, 0.034, 0x41372f, busLights);
+        part(0, 2.1, -half - 0.016, 2.3, 0.32, 0.034, 0x6c5c45, busLights);
+        part(0, 1.88, -half - 0.019, 0.33, 0.7, 0.034, 0x161f24);
+        part(0, 2.245, -half - 0.035, 2.23, 0.058, 0.018, 0xffdfb0, busLights);
+        part(0, 1.97, -half - 0.04, 2.32, 0.035, 0.025, trim);
+        for (const side of [-1, 1]) {
+          part(side * 0.47, 1.86, -half - 0.04, 0.026, 0.77, 0.028, 0xffb857, busLights);
+          for (const seat of [0.34, 0.79]) part(side * seat, 1.6, -half - 0.047, 0.38, 0.29, 0.035, trim);
+        }
+        for (let i = 0; i < 5; i++) part(0, 0.59 + i * 0.088, -half - 0.015, 1.44, 0.045, 0.04, trim);
+        part(0, 0.34, -half - 0.03, 2.56, 0.19, 0.12, trim);
+        part(0, 0.4, -half - 0.108, 0.49, 0.125, 0.04, 0x958d7a, busLights);
+        part(0, 2.48, -half - 0.016, 1.04, 0.045, 0.04, 0xff240f, busLights);
+      }
+      return;
+    }
     for (const end of [-1, 1]) {
       part(0, 0.33, end * length * 0.31, 2.64, 0.55, 1.25, 0x171c25);
       if (!car) part(0, 0.76, end * (length / 2 + 0.04), 2, 0.18, 0.1, end > 0 ? 0xfffbd0 : 0xcd3933);
     }
   }
-  function update(pose, seconds, flight) {
+  function update(pose, seconds, flight, hour) {
     const origin = flight ?? pose;
     const reach = flight ? 7000 : 2700;
     for (const tile of tiles.values()) tile.mesh.visible = distance(tile, origin) < reach;
@@ -313,6 +354,10 @@ function visuals(scene, data, network, height, nearest, signal) {
     }
     signs.visible = !flight;
     moving.count = 0;
+    if (busLights) {
+      busLights.count = 0;
+      busLights.material.color.setScalar(0.13 + 0.87 * sunlight(hour).lights);
+    }
     if (flight?.y > 1800) return;
     for (const line of network.lines)
       for (const dir of [1, -1]) {
@@ -326,10 +371,13 @@ function visuals(scene, data, network, height, nearest, signal) {
           for (let k = 0; k < (line.bus ? 1 : 3); k++) {
             const at = m - k * dir * (line.tram ? 11.8 : 17.3);
             if (at < 0 || at > line.length || (high && k && !raised(line.at(at)).size)) break;
-            vehicle(line, at, dir, high, k);
+            vehicle(line, at, dir, high, k, origin);
           }
         }
       }
+    if (busLights?.count) {
+      busLights.instanceMatrix.needsUpdate = busLights.instanceColor.needsUpdate = true;
+    }
     moving.instanceMatrix.needsUpdate = true;
     if (moving.instanceColor) moving.instanceColor.needsUpdate = true;
   }
@@ -339,6 +387,7 @@ function visuals(scene, data, network, height, nearest, signal) {
       group.removeFromParent();
       for (const mesh of group.children) mesh.dispose();
       geometry.dispose();
+      busLights?.material.dispose();
       material.dispose();
     },
     { once: true },
@@ -542,7 +591,7 @@ export function createTransitLines({
     flight = inFlight;
     now ??= (Number.isFinite(hour) ? hour : 12) * 3600;
     now += dt;
-    render(pose, now, flight);
+    render(pose, now, flight, hour);
     if (flight) {
       if (!panel.hidden) close();
       nearby.hidden = true;
