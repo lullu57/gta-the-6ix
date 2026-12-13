@@ -9,7 +9,7 @@ const common = {
   right: "pearson",
 };
 const street = { ...common, b: "plane", y: "interact", menu: "events", ls: "transit" };
-const flight = { ...common, a: "gear", y: "plane", up: "approach" };
+const flight = { ...common, a: "gear", y: "plane", up: "approach", menu: "faster", ls: "normal" };
 const menu = {
   a: "select",
   b: "back",

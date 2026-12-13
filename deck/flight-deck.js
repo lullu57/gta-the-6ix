@@ -1,4 +1,6 @@
 import { place } from "./location.js";
+import { tapKey } from "./drive-controls.js";
+import { createFlightSpeed, rates } from "./flight-speed.js";
 // the flight resource owns all motion. these instruments only read its published state.
 
 const heading = (angle) => ((Math.round((angle * 180) / Math.PI + 90) % 360) + 360) % 360;
@@ -7,9 +9,11 @@ const bearing = (angle) => String(heading(angle) || 360).padStart(3, "0") + "°"
 export function flightPose(raw) {
   if (!raw) return null;
   const fields = raw.split(",").map(Number);
-  if (fields.length !== 14 || !fields.every(Number.isFinite)) return null;
-  const [x, y, z, heading, pitch, bank, speed, throttle, verticalSpeed, state, turnback, type, runway, gear] =
-    fields;
+  if (fields.length !== 16 || !fields.every(Number.isFinite)) return null;
+  const [
+    x, y, z, heading, pitch, bank, speed, throttle, verticalSpeed, state, turnback, type, runway, gear,
+    rate, available,
+  ] = fields;
   return {
     x,
     y,
@@ -25,10 +29,12 @@ export function flightPose(raw) {
     jet: type === 1,
     runway,
     gear,
+    rate,
+    canFastForward: available === 1,
   };
 }
 
-export function createInstruments(view) {
+export function createInstruments(view, signal) {
   const box = document.createElement("div");
   box.className = "flight-deck";
   box.innerHTML = `
@@ -44,6 +50,9 @@ export function createInstruments(view) {
     <div class="flight-message" role="status"><strong></strong><span></span></div>
     <div class="flight-help"><span><b>W S</b> Throttle</span><span><b>A D</b> Bank</span><span><b>↑ ↓</b> Pitch</span><span><b>Space</b> Brake</span><span><b>C</b> Camera</span></div>`;
   view.append(box);
+  const speed = createFlightSpeed(box, signal, (rate) => {
+    tapKey(view.parentElement, "Digit" + (rates.indexOf(rate) + 1));
+  });
   const find = (s) => box.querySelector(s);
   const airspeed = find(".airspeed"),
     altitude = find(".altitude"),
@@ -67,6 +76,11 @@ export function createInstruments(view) {
     arriving = false,
     previous;
   function render(p) {
+    speed(p);
+    if (!p) {
+      previous = null;
+      return;
+    }
     const pad = view.dataset.controls === "pad";
     const phone = view.dataset.controls === "phone";
     const powerHint = phone ? "Slide throttle up" : pad ? "Hold RT / R2" : null;

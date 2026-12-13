@@ -61,6 +61,8 @@ try {
       pitch: 0.12,
       bank: 0.4,
       throttle: 0.8,
+      flightRate: 1,
+      canFastForward: true,
       verticalSpeed: 11,
       gearDown: true,
       ...extra,
@@ -165,8 +167,36 @@ try {
   await page.locator("#mac-menu").waitFor({ state: "hidden" });
   await action('.street[data-action="plane"]', "plane");
 
-  send("fly");
+  const faster = '[data-action="faster"]';
+  const slower = '[data-action="slower"]';
+  const normal = '[data-action="normal"]';
+  send("fly", { canFastForward: false, altitude: 0 });
   await mode("fly");
+  assert(await page.isDisabled(faster));
+  assert(await page.isDisabled(slower));
+  assert(await page.isDisabled(normal));
+  await shot("fly-ground");
+  send("fly");
+  await action(faster, "faster");
+  frames.length = 0;
+  const throttle = await center(".track");
+  await touch("touchStart", throttle);
+  await touch("touchStart", throttle, await center(faster, 2));
+  await eventually(() => frames.some((f) => f.action === "faster" && f.throttle > 0));
+  await touch("touchEnd");
+  await eventually(() => frames.at(-1).throttle === null);
+  assert.equal(frames.filter((f) => f.action === "faster").length, 1);
+  send("fly", { flightRate: 20 });
+  await page.getByText("20×", { exact: true }).waitFor();
+  assert(await page.isDisabled(faster));
+  await shot("fly-max");
+  await action(slower, "slower");
+  send("fly", { flightRate: 10 });
+  await page.getByText("10×", { exact: true }).waitFor();
+  await action(normal, "normal");
+  send("fly");
+  await page.getByText("1×", { exact: true }).waitFor();
+  assert(await page.isDisabled(normal));
   assert.equal(await page.textContent("#gear"), "Gear down");
   await shot("fly");
   await action('[data-action="gear"]', "gear");
@@ -182,11 +212,12 @@ try {
   for (const [width, height] of [
     [320, 568],
     [390, 716],
+    [568, 320],
     [667, 292],
   ]) {
     await page.setViewportSize({ width, height });
     for (const name of ["drive", "fly", "walk"]) {
-      send(name);
+      send(name, { flightRate: 20 });
       await mode(name);
       const overflow = await page.evaluate(() =>
         Array.from(document.querySelectorAll("#panel button, .pad")).some((el) => {

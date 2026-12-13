@@ -126,6 +126,8 @@ test("camera, airport and navigation shortcuts match the help layout", () => {
     ["fly", 15, "pearson"],
     ["fly", 5, "camera"],
     ["fly", 8, "map"],
+    ["fly", 9, "faster"],
+    ["fly", 10, "normal"],
     ["fly", 11, "hud"],
     ["fly", 12, "approach"],
     ["fly", 13, "reset"],

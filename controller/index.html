@@ -148,6 +148,14 @@
       <button class="walk" data-action="events"><svg><use href="#icon-map"/></svg>Events</button>
       <button data-action="gear" class="fly"><svg><use href="#icon-gear"/></svg><span id="gear"></span></button>
       <button data-action="approach" class="fly"><svg><use href="#icon-land"/></svg>Approach</button>
+      <div id="flight-rate" class="fly" role="group" aria-label="Flight time">
+        <button data-action="slower" aria-label="Slow down flight time" disabled>−</button>
+        <button data-action="normal" aria-label="Return to normal flight time" disabled>
+          <strong id="rate" aria-live="polite">1×</strong>
+          <small>Time</small>
+        </button>
+        <button data-action="faster" aria-label="Fast-forward flight time" disabled>+</button>
+      </div>
       <button data-action="reset" class="fly"><svg><use href="#icon-reset"/></svg>Reset</button>
       <button data-action="plane" class="plane-switch street"><svg><use href="#icon-plane"/></svg>Fly</button>
       <button data-action="plane" class="plane-switch fly"><svg><use href="#icon-car"/></svg>Street</button>

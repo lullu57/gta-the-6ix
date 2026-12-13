@@ -59,13 +59,14 @@ beforeAll(async () => {
     cwd: dir, env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
     stdout: "ignore", stderr: "inherit",
   });
-  for (let i = 0; i < 150 && worker.exitCode === null; i++) {
+  // cold worker startup can take longer than 15 seconds on an external drive.
+  for (let i = 0; i < 450 && worker.exitCode === null; i++) {
     const ready = await fetch(base + "/ready").catch(() => null);
     if (ready && await ready.text() === "ready") return;
     await Bun.sleep(100);
   }
   throw Error("local rooms worker did not start");
-}, 20000);
+}, 50000);
 
 afterEach(() => {
   for (const socket of sockets) socket.close();
@@ -143,6 +144,11 @@ test("independent rooms accept qr or manual pairing and route validated controls
   first.send("input", { frame: { ...frame, unknown: "field" } });
   first.send("input", { frame });
   expect(await a.host.next()).toEqual({ type: "input", frame });
+  first.send("input", { frame: { ...frame, action: "rate99" } });
+  for (const action of ["faster", "slower", "normal"]) {
+    first.send("input", { frame: { ...frame, action } });
+    expect(await a.host.next()).toEqual({ type: "input", frame: { ...frame, action } });
+  }
   const state = { mode: "drive", speed: 48, map: "data:image/webp;base64," + "a".repeat(110000) };
   b.host.send("state", { state });
   expect((await second.next()).state.map === state.map).toBe(true);

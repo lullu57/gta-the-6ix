@@ -1,6 +1,6 @@
 import { createGamepad } from "./gamepad.js";
 import { controllerPanel } from "./controller-panel.js";
-import { setController } from "./drive-controls.js";
+import { setController, tapKey } from "./drive-controls.js";
 import { place } from "./location.js";
 
 const keys = {
@@ -9,6 +9,9 @@ const keys = {
   bishop: "KeyY",
   pearson: "KeyP",
   gear: "KeyG",
+  faster: "BracketRight",
+  slower: "BracketLeft",
+  normal: "Digit0",
   approach: "KeyL",
   reset: "KeyX",
   camera: "KeyC",
@@ -31,6 +34,8 @@ function snapshot(pose, flight, mode, world, view) {
     location: view.querySelector(".street").textContent,
     heading: ((((p.heading * 180) / Math.PI + 90) % 360) + 360) % 360,
     altitude: flight?.y || 0,
+    flightRate: flight?.rate ?? 1,
+    canFastForward: Boolean(flight?.canFastForward),
     pitch: flight?.pitch || 0,
     bank: flight?.bank || 0,
     gearDown: flight?.gear >= 0.5,
@@ -201,11 +206,7 @@ export function controllers(world, view, { signal, focus, read, move, glance, ac
       return;
     }
     const code = keys[action];
-    if (!code) return;
-    // route one-shot commands through the game's existing keyboard handlers.
-    const options = { code, key: code.slice(3).toLowerCase(), bubbles: true, cancelable: true };
-    world.dispatchEvent(new KeyboardEvent("keydown", options));
-    world.dispatchEvent(new KeyboardEvent("keyup", options));
+    if (code) tapKey(world, code);
   }
   function tick(now) {
     if (signal.aborted) return;

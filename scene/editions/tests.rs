@@ -74,7 +74,7 @@ fn ground(g: &Game) -> [f32; 15] {
     p
 }
 
-fn plane(g: &Game, strip: usize, jet: u8, phase: u8) -> [f32; 14] {
+fn plane(g: &Game, strip: usize, jet: u8, phase: u8) -> [f32; 16] {
     let p = fields(g, "flight");
     in_bounds(p[0], p[2]);
     assert_eq!(
@@ -247,6 +247,25 @@ fn every_assisted_approach_stops_on_its_strip_and_disembarks_at_its_terminal() {
 }
 
 #[test]
+fn regional_flyovers_can_fast_forward_and_new_journeys_start_at_normal_time() {
+    let [north, east, south, west] = BOUNDS;
+    let mut g = game();
+    let x = (north + south) * 0.5;
+    let z = (east + west) * 0.5;
+    let command = format!("cruise,{x},{z},0,4100");
+    journey(&mut g, command.clone());
+    tap(&mut g, "Digit6");
+    g.run(500.);
+    let cruise = fields::<16>(&g, "flight");
+    assert_eq!(&cruise[14..], &[20., 1.]);
+    assert!(z - cruise[2] > 1300.);
+    journey(&mut g, command);
+    let next = fields::<16>(&g, "flight");
+    near(next[0], next[2], x, z);
+    assert_eq!(&next[14..], &[1., 1.]);
+}
+
+#[test]
 fn outside_pins_are_rejected_and_flyover_turns_inbound_before_leaving_the_map() {
     let [north, east, south, west] = BOUNDS;
     let mut g = game();
@@ -275,7 +294,7 @@ fn outside_pins_are_rejected_and_flyover_turns_inbound_before_leaving_the_map() 
     let mut inbound = false;
     for _ in 0..55 {
         g.run(1000.);
-        let p = fields::<14>(&g, "flight");
+        let p = fields::<16>(&g, "flight");
         in_bounds(p[0], p[2]);
         assert_eq!(p[9], 2., "flyover: {p:?}");
         turned |= p[10] == 1.;

@@ -101,6 +101,10 @@ $("#mac-menu").oncancel = (event) => {
   event.preventDefault();
   send("back");
 };
+// a second thumb gets no native click while the first holds the yoke or throttle.
+$("#flight-rate").onpointerdown = (event) => {
+  if (event.pointerType === "touch" && !event.isPrimary) event.target.closest("button")?.click();
+};
 for (const button of document.querySelectorAll("[data-action]")) {
   button.onclick = () => {
     const action = button.dataset.action;
@@ -145,7 +149,7 @@ function onState(next) {
       {
         drive: "Drag the wheel sideways to steer. Hold Brake to reverse. Hold Handbrake to slide.",
         walk: "Use both sticks together to move and look. Stand beside the car to get in.",
-        fly: "Slide the throttle up for takeoff. Pull the stick down to climb. Hold Brake on final approach through touchdown.",
+        fly: "Slide the throttle up for takeoff. Pull the stick down to climb. Use + and − to change flight time and tap the multiplier for 1×. Hold Brake on final approach through touchdown.",
       }[mode],
     );
     showMap(mode === "walk");
@@ -187,6 +191,12 @@ function onState(next) {
     setText("#altitude", Math.round(state.altitude));
     setText("#airspeed", speed);
     setText("#gear", state.gearDown ? "Gear down" : "Gear up");
+    const rate = state.flightRate || 1;
+    setText("#rate", rate + "×");
+    setText("#flight-rate small", rate === 1 ? "Time" : "Tap for 1×");
+    $('[data-action="normal"]').disabled = rate === 1;
+    $('[data-action="slower"]').disabled = rate === 1;
+    $('[data-action="faster"]').disabled = !state.canFastForward || rate >= 20;
     $("#bank").style.transform = "rotate(" + -state.bank + "rad)";
     $("#pitch").style.transform = "translateY(" + state.pitch * 50 + "%)";
     if (controls.throttle == null) power(state.throttle);

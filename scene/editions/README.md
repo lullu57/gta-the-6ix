@@ -37,6 +37,8 @@ At Beirut, **Auto** uses runway 03 for departure (033°) and runway 17 for appro
 
 Hold **W** through liftoff. **W/S** change throttle, **A/D** steer or bank and the up and down arrows control pitch. **C** cycles cameras. **L** places the aircraft on final approach. Hold **Space** through touchdown until stopped, then press **F** to leave on foot at the terminal and **E** to get into the car. Leaving flight early with **F** returns you to your previous ground position.
 
+At 65 m or higher, click the multiplier beside the compass to choose **1×, 2×, 4×, 8×, 10× or 20×**. Press **[** to slow down, **]** to speed up and **0** to restore normal time. See [flight controls](../../README.md#flying) for gamepad and phone shortcuts. Each game keeps its own flight boundaries.
+
 ## How the map works
 
 The detailed district and the wider road network share one world. You can drive across the district edge. The atlas builds a route graph from shared road vertices and mapped one-way directions. It omits turn restrictions and live closures. A pin without nearby road access may only offer a flyover.

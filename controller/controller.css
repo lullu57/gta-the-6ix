@@ -197,6 +197,38 @@ footer button {
 footer .plane-switch {
   color: var(--accent);
 }
+#flight-rate {
+  display: flex;
+  width: clamp(156px, 23vw, 220px);
+}
+#flight-rate button {
+  font-size: 22px;
+  padding: 0;
+  gap: 0;
+}
+#flight-rate button:first-child {
+  border-radius: 14px 0 0 14px;
+}
+#flight-rate button:last-child {
+  border-radius: 0 14px 14px 0;
+}
+#flight-rate button[data-action="normal"] {
+  flex: 1.45;
+  flex-direction: column;
+  border-radius: 0;
+  font-size: 17px;
+  border-inline: 0;
+  color: var(--accent);
+  background: #174041;
+}
+#flight-rate button[data-action="normal"]:disabled {
+  color: var(--muted);
+  opacity: 1;
+  background: #101924;
+}
+#flight-rate small {
+  font-size: 10px;
+}
 #controls {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -608,6 +640,19 @@ dialog p {
   border: 1px solid #435872;
 }
 @media (orientation: portrait) {
+  [data-mode="fly"] footer {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  #flight-rate {
+    order: -1;
+    width: 100%;
+    justify-content: center;
+  }
+  #flight-rate button {
+    min-height: 44px;
+    max-width: 92px;
+  }
   #controls {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: minmax(0, 1.2fr) minmax(0, 1fr);
@@ -622,6 +667,14 @@ dialog p {
   }
   #lever strong {
     display: block;
+  }
+}
+@media (orientation: landscape) and (max-width: 755px) {
+  [data-mode="fly"] footer button {
+    padding: 0;
+    font-size: 12px;
+    gap: 4px;
+    flex-direction: column;
   }
 }
 @media (max-width: 600px) {
@@ -700,6 +753,9 @@ img:not([hidden]) + .waiting-map {
   color: var(--muted);
 }
 @media (max-width: 350px) {
+  .status strong {
+    font-size: 14px;
+  }
   footer button {
     font-size: 11px;
   }

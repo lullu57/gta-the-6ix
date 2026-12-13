@@ -108,6 +108,10 @@ try {
   await press(7, 0);
   await tap(12);
   await game.waitForFunction(() => flight()[1] > 60 && flight()[9] === 2);
+  await tap(9);
+  await game.waitForFunction(() => flight()[14] === 2);
+  await tap(10);
+  await game.waitForFunction(() => flight()[14] === 1);
   await tap(0);
   await game.waitForFunction(() => flight()[13] === 1);
   await game.evaluate(() => {
@@ -177,6 +181,11 @@ try {
   await phone.mouse.up();
   await phone.locator("[data-action=approach]").tap();
   await game.waitForFunction(() => flight()[9] === 2);
+  for (const [action, rate] of [["faster", 2], ["faster", 4], ["slower", 2], ["normal", 1]]) {
+    await phone.locator('[data-action="' + action + '"]').tap();
+    await game.waitForFunction((r) => flight()[14] === r, rate);
+    await phone.locator("#rate").filter({ hasText: rate + "×" }).waitFor();
+  }
   await phone.locator("#gear").filter({ hasText: "Gear up" }).waitFor();
   await phone.locator("[data-action=gear]").tap();
   await game.waitForFunction(() => flight()[13] === 1);

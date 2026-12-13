@@ -16,7 +16,7 @@ fn published(game: &Game, name: &str) -> String {
         .into()
 }
 
-fn flight(game: &Game) -> [f32; 14] {
+fn flight(game: &Game) -> [f32; 16] {
     let fields: Vec<f32> = published(game, "flight")
         .split(',')
         .map(|v| v.parse().unwrap())
@@ -28,6 +28,93 @@ fn flight(game: &Game) -> [f32; 14] {
 fn tap(game: &mut Game, key: &str) {
     game.tap(key);
     game.run(34.);
+}
+
+#[test]
+fn fast_forward_matches_the_same_flight_time_at_normal_speed() {
+    let mut fast = game();
+    let mut normal = game();
+    for g in [&mut fast, &mut normal] {
+        tap(g, "KeyP");
+        g.hold("KeyW", 35000.);
+    }
+    // include the selection tick in each half-second interval.
+    for (key, rate) in [
+        ("Digit2", 2.),
+        ("Digit3", 4.),
+        ("Digit4", 8.),
+        ("Digit5", 10.),
+        ("Digit6", 20.),
+        ("Digit1", 1.),
+    ] {
+        fast.tap(key);
+        fast.run(500.);
+        normal.run(500. * rate);
+        let p = flight(&fast);
+        assert_eq!(&p[14..], &[rate as f32, 1.]);
+        assert_eq!(&p[..14], &flight(&normal)[..14], "{key}");
+    }
+}
+
+#[test]
+fn rate_steps_clamp_and_only_apply_to_the_current_flight() {
+    let mut g = game();
+    tap(&mut g, "KeyF");
+    tap(&mut g, "Digit6");
+    assert_eq!(&flight(&g)[14..], &[1., 0.]);
+    g.hold("KeyW", 24500.);
+    assert_eq!(&flight(&g)[14..], &[1., 1.]);
+    for rate in [2., 4., 8., 10., 20., 20.] {
+        tap(&mut g, "BracketRight");
+        assert_eq!(flight(&g)[14], rate);
+    }
+    for rate in [10., 8., 4., 2., 1., 1.] {
+        tap(&mut g, "BracketLeft");
+        assert_eq!(flight(&g)[14], rate);
+    }
+    for key in ["Digit0", "KeyL", "KeyX"] {
+        tap(&mut g, "Digit6");
+        assert_eq!(flight(&g)[14], 20.);
+        tap(&mut g, key);
+        assert_eq!(flight(&g)[14], 1., "{key}");
+    }
+    g.hold("KeyW", 24500.);
+    tap(&mut g, "Digit6");
+    tap(&mut g, "KeyF");
+    assert_eq!(published(&g, "flight"), "");
+    tap(&mut g, "KeyF");
+    assert_eq!(&flight(&g)[14..], &[1., 0.]);
+}
+
+#[test]
+fn fast_forward_stops_on_braking_descent_below_65m_stall_or_turnback() {
+    for key in [Some("Space"), Some("ArrowDown"), Some("KeyS"), None] {
+        let mut g = game();
+        tap(&mut g, "KeyF");
+        g.hold("KeyW", 24500.);
+        tap(&mut g, "Digit6");
+        assert_eq!(flight(&g)[14], 20.);
+        if let Some(key) = key {
+            g.key_down(key);
+        }
+        for _ in 0..60 {
+            g.run(100.);
+            if flight(&g)[14] == 1. {
+                break;
+            }
+        }
+        let p = flight(&g);
+        assert_eq!(&p[14..], &[1., 0.], "{key:?} {p:?}");
+        match key {
+            Some("Space") => assert!(p[1] > 65. && p[9] == 2.),
+            Some("ArrowDown") => assert!(p[1] < 65. && p[9] == 2.),
+            Some("KeyS") => assert_eq!(p[9], 3.),
+            None => assert_eq!(p[10], 1.),
+            _ => unreachable!(),
+        }
+        tap(&mut g, "BracketRight");
+        assert_eq!(flight(&g)[14], 1.);
+    }
 }
 
 #[test]

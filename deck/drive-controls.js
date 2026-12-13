@@ -14,6 +14,14 @@ export function setController(frame) {
   input("controller-input", frame);
 }
 
+// send a one-shot command through the same path as a physical key.
+export function tapKey(world, code) {
+  const key = { BracketLeft: "[", BracketRight: "]" }[code] ?? code.replace(/^(Key|Digit)/, "").toLowerCase();
+  const options = { code, key, bubbles: true, cancelable: true };
+  world.dispatchEvent(new KeyboardEvent("keydown", options));
+  world.dispatchEvent(new KeyboardEvent("keyup", options));
+}
+
 export function startGrid(pose, hold = false) {
   const grid = pose ? [pose.x, pose.z, pose.heading].join(",") : "";
   input(hold ? "race-grid-held" : "race-grid", grid);

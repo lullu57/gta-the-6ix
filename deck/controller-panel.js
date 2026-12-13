@@ -17,8 +17,8 @@ const layout = [
   place.regional ? ["D-pad ← / →", "Prop / jet", "Prop / jet"] : ["D-pad ← / →", "YTZ / YYZ", "YTZ / YYZ"],
   ["D-pad ↑ / ↓", "Down to restart", "Approach / reset"],
   ["View / Share", "Map", "Flight chart"],
-  ["Menu / Options", "Events", ""],
-  ["Stick clicks", "L · Transit   R · HUD", "R · HUD"],
+  ["Menu / Options", "Events", "Fast-forward"],
+  ["Stick clicks", "L · Transit   R · HUD", "L · 1× speed   R · HUD"],
 ];
 
 export function controllerPanel(view, { signal, focus, onFrame, release }) {

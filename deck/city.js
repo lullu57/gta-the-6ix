@@ -78,7 +78,7 @@ function mount(world) {
   let broken = "",
     lastBroken,
     wasMoving = false;
-  const instruments = createInstruments(view);
+  const instruments = createInstruments(view, signal);
   let flight = null,
     lastFlight = "",
     roadRig,
@@ -98,7 +98,7 @@ function mount(world) {
 
   const clock = cityClock(view, { schedule, focus, signal });
   const conditions = cityConditions(view, { schedule, signal });
-  for (const file of ["conditions", "events", "controllers", "garage", "map-explorer"]) {
+  for (const file of ["conditions", "events", "controllers", "garage", "flight-speed", "map-explorer"]) {
     const css = document.createElement("link");
     css.rel = "stylesheet";
     css.href = new URL(file + ".css", import.meta.url).href;
@@ -250,6 +250,7 @@ function mount(world) {
         camera.far = regional ? 96000 : 11500;
         camera.near = 0.55;
       } else {
+        instruments(null);
         airRig?.hide();
         camera.far = 1900;
         camera.near = 0.15;
@@ -261,10 +262,12 @@ function mount(world) {
       focus();
     }
     if (flight) {
+      // scale the teleport threshold so fast-forward keeps the current camera.
       if (
         previous &&
         ((flight.state === 0 && previous.state !== 0) ||
-          Math.hypot(flight.x - previous.x, flight.z - previous.z) > 50)
+          Math.hypot(flight.x - previous.x, flight.z - previous.z) >
+            50 * Math.max(previous.rate, flight.rate))
       ) {
         airRig?.hide();
         driveMode = "chase";

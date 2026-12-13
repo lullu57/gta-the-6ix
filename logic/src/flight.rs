@@ -8,6 +8,14 @@ use exact_game::*;
 
 const CEILING: f32 = if location::REGIONAL { 8000. } else { 1600. };
 const GLIDE: f32 = 0.05236;
+const RATES: [(u8, &str); 6] = [
+    (1, "rate1"),
+    (2, "rate2"),
+    (4, "rate4"),
+    (8, "rate8"),
+    (10, "rate10"),
+    (20, "rate20"),
+];
 
 // local flight profiles are tuned for the game's scale. speeds are metres per
 // second and attitudes are in radians. cruise here is the low-altitude circuit.
@@ -150,6 +158,7 @@ pub(super) struct Flight {
     departure: bool,
     return_turn: f32,
     manual_gear: Option<bool>,
+    rate_index: u8,
 }
 
 #[derive(Default, Resource)]
@@ -186,7 +195,8 @@ pub(super) fn travel(w: &mut World, options: &super::Options) -> bool {
     let (Some(serial), Some(mode)) = (fields.next(), fields.next()) else {
         return false;
     };
-    if !location::REGIONAL && (mode != "drive" || options.holding || serial.parse::<u64>().is_err()) {
+    if !location::REGIONAL && (mode != "drive" || options.holding || serial.parse::<u64>().is_err())
+    {
         return false;
     }
     let args: Vec<_> = fields.filter_map(|s| s.parse::<f32>().ok()).collect();
@@ -255,7 +265,7 @@ pub(super) fn travel(w: &mut World, options: &super::Options) -> bool {
         _ => return false,
     };
     w.resource_mut::<super::Driver>().stop();
-    w.publish("flight", next.pose());
+    w.publish("flight", next.pose(false));
     *w.resource_mut::<Flight>() = next;
     true
 }
@@ -285,6 +295,7 @@ pub(super) fn tick(w: &mut World, input: &Input, controls: &Controls) -> bool {
         }
     }
     let mut flight = w.resource_mut::<Flight>();
+    let brake = controls.brake || input.held("brake");
     let [departure, arrival] = preferred_runways(flight.runway);
     if bishop || pearson {
         let runway = if location::REGIONAL && active && Runway::at(departure).accepts(pearson) {
@@ -326,12 +337,21 @@ pub(super) fn tick(w: &mut World, input: &Input, controls: &Controls) -> bool {
         } else {
             controls.pitch
         };
-        flight.step(drive, pitch, controls.brake || input.held("brake"), dt);
+        flight.select_rate(input, brake);
+        // advance in normal physics steps so a fast frame cannot skip a roof,
+        // the start of a stall or an automatic turn at the edge of the map.
+        for _ in 0..flight.rate() {
+            flight.step(drive, pitch, brake, dt);
+            if !flight.can_fast_forward(brake) {
+                flight.rate_index = 0;
+                break;
+            }
+        }
         if flight.altitude < 15. {
             flight.manual_gear = None;
         }
     }
-    let pose = flight.pose();
+    let pose = flight.pose(brake);
     w.publish("flight", pose);
     true
 }
@@ -372,12 +392,32 @@ impl Flight {
         flight
     }
 
-    fn pose(&self) -> String {
+    fn rate(&self) -> u8 {
+        RATES[self.rate_index as usize].0
+    }
+
+    fn can_fast_forward(&self, brake: bool) -> bool {
+        self.phase == Phase::Airborne && self.altitude >= 65. && self.return_turn == 0. && !brake
+    }
+
+    fn select_rate(&mut self, input: &Input, brake: bool) {
+        if !self.can_fast_forward(brake) {
+            self.rate_index = 0;
+        } else if let Some(index) = RATES.iter().position(|&(_, action)| input.pressed(action)) {
+            self.rate_index = index as u8;
+        } else if input.pressed("slower") {
+            self.rate_index = self.rate_index.saturating_sub(1);
+        } else if input.pressed("faster") {
+            self.rate_index = (self.rate_index + 1).min(RATES.len() as u8 - 1);
+        }
+    }
+
+    fn pose(&self, brake: bool) -> String {
         if !self.active {
             return String::new();
         }
         format!(
-            "{:.3},{:.3},{:.3},{:.5},{:.5},{:.5},{:.3},{:.4},{:.3},{},{},{},{},{:.3}",
+            "{:.3},{:.3},{:.3},{:.5},{:.5},{:.5},{:.3},{:.4},{:.3},{},{},{},{},{:.3},{},{}",
             self.position.x,
             self.altitude,
             self.position.y,
@@ -392,6 +432,8 @@ impl Flight {
             u8::from(self.jet),
             self.runway,
             self.gear(),
+            self.rate(),
+            u8::from(self.can_fast_forward(brake)),
         )
     }
 
@@ -650,7 +692,7 @@ mod tests {
             flight.position = Vec2::new(x, z);
             flight.altitude = height;
             flight.step(Vec2::ZERO, 0., false, 1. / 60.);
-            assert!(flight.phase == Phase::Crashed, "{}", flight.pose());
+            assert!(flight.phase == Phase::Crashed, "{}", flight.pose(false));
         }
     }
 
@@ -670,11 +712,19 @@ mod tests {
                     index >= 2 || (index == 0 && !jet)
                 };
                 if suitable {
-                    assert!(flight.phase == Phase::Landed, "{index} {}", flight.pose());
+                    assert!(
+                        flight.phase == Phase::Landed,
+                        "{index} {}",
+                        flight.pose(true)
+                    );
                     assert_eq!(flight.runway, index);
                     assert!(flight.forward().dot(strip.direction) < -0.999);
                 } else {
-                    assert!(flight.phase == Phase::Crashed, "{index} {}", flight.pose());
+                    assert!(
+                        flight.phase == Phase::Crashed,
+                        "{index} {}",
+                        flight.pose(true)
+                    );
                 }
             }
         }
