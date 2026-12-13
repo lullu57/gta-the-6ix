@@ -29,6 +29,16 @@ The following regional notes give the sources, licenses, modifications and requi
 
 If you operate your own deployment, check the terms for the optional live [weather](https://open-meteo.com/en/terms) and [aircraft](https://www.adsb.lol/) services separately.
 
+## Street recordings
+
+The three clips under `deck/ambience` use excerpts from these Toronto field recordings released under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The [audio preparation script](scene/music/streets.mjs) selects sections of the high-quality MP3 previews, filters and crossfades them, and adjusts their loudness. Run `bun scene/music/streets.mjs` with FFmpeg installed to rebuild them.
+
+| Game sound | Freesound sources |
+| --- | --- |
+| Daytime traffic | [Chinatown street, Toronto](https://freesound.org/people/TRP/sounds/616851/) by TRP |
+| Nighttime traffic | [Distant traffic from a residential rooftop](https://freesound.org/people/TRP/sounds/572530/) by TRP |
+| Sidewalk voices and footsteps | [Luminato food festival on John Street](https://freesound.org/people/geogblog/sounds/157829/) and [A walk through Toronto's Koreatown](https://freesound.org/people/geogblog/sounds/157713/) by geogblog |
+
 ## Models, artwork and fonts
 
 - The Vector GT and Vector R adapt Car Concept by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See the [vehicle credits and modifications](deck/vehicle-credits.txt) and [upstream exclusions](https://github.com/KhronosGroup/glTF-Sample-Assets/blob/main/Models/CarConcept/LICENSE.md).

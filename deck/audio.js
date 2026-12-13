@@ -1,4 +1,5 @@
 import { audioSettings, createRadio } from "./radio.js";
+import { streetAudio } from "./street-audio.js";
 
 export function createAudio(button, signal) {
   let audio,
@@ -18,6 +19,7 @@ export function createAudio(button, signal) {
     grit,
     rain,
     passing,
+    ambience,
     pan,
     rumble,
     bump,
@@ -59,6 +61,7 @@ export function createAudio(button, signal) {
     output = audio.createGain();
     output.gain.value = 0;
     output.connect(master);
+    ambience = streetAudio(audio, output, signal);
     radio.connect(audio, master);
     audio.addEventListener("statechange", reflect, { signal });
     const gain = (target = output) => {
@@ -127,8 +130,16 @@ export function createAudio(button, signal) {
   }
   // one panned wash follows the closest moving traffic, even outside the camera frustum.
   let nextStreet = 0;
-  function street(eye, fleet, camera, sky, inside) {
-    if (!settings.enabled || !audio || paused || audio.currentTime < nextStreet) return;
+  function street(eye, fleet, people, camera, sky, hour, inside) {
+    if (
+      !settings.enabled ||
+      !settings.effects ||
+      !audio ||
+      paused ||
+      document.hidden ||
+      audio.currentTime < nextStreet
+    )
+      return;
     const now = audio.currentTime;
     nextStreet = now + 0.05;
     let weight = 0,
@@ -145,13 +156,15 @@ export function createAudio(button, signal) {
     }
     const wet = sky === "rain";
     const exposure = inside ? 0.42 : 1;
+    ambience.update(eye, people, axis, hour, inside, weight, sky === "snow");
     pan.pan.setTargetAtTime((0.9 * balance) / (weight + 0.01), now, 0.06);
     passing.setTargetAtTime(exposure * Math.min(1.3, weight) * (wet ? 0.16 : 0.11), now, 0.08);
-    rumble.setTargetAtTime(exposure * (0.027 + Math.min(1, weight) * 0.095), now, 0.18);
+    rumble.setTargetAtTime(exposure * (0.018 + Math.min(1, weight) * 0.075), now, 0.18);
     rain.setTargetAtTime(wet ? exposure * 0.043 : 0, now, 0.35);
   }
   function leaveStreet() {
     if (!audio) return;
+    ambience.leave();
     for (const level of [rain, rumble, passing, rolling, hum.gain]) {
       level.setTargetAtTime(0, audio.currentTime, 0.06);
     }

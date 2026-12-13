@@ -228,7 +228,10 @@ function mount(world) {
     regional?.light(camera, hour, flight);
     const sky = replay?.weather ?? conditions.kind;
     const precipitation = weather.update(camera, dt, sky, hour, flight, eye);
-    if (!flight) sound.street(eye, fleet, camera, sky, rig.mode === "driver");
+    if (!flight) {
+      const inside = rig.mode === "driver" && !driver.walking && !transit.active;
+      sound.street(eye, fleet, walkers.people, camera, sky, hour, inside);
+    }
     trees?.(flight || eye);
     if (mobile) parking.detail(camera.position);
     if (lastBroken !== damage) {

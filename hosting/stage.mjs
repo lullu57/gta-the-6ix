@@ -32,7 +32,8 @@ async function tree(source, prefix = "") {
 // refuse stale local-only builds before replacing the disposable staging directory.
 for (const name of [
   "hosted.js", "live-air.js", "controller-panel.js", "controllers.css", "location.js", "city.js", "transit.js",
-  "audio.js", "radio.js", "radio.css", "traffic.js", "subway.js", "subway-audio.js",
+  "audio.js", "radio.js", "radio.css", "street-audio.js", "traffic.js", "subway.js", "subway-audio.js",
+  "ambience/day.mp3", "ambience/night.mp3", "ambience/sidewalk.mp3",
   ...(await readdir(join(root, "deck/radio"))).filter(name => name.endsWith(".mp3")).map(name => "radio/" + name),
 ]) {
   const source = Bun.file(join(root, "deck", name));

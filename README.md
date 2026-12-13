@@ -107,6 +107,8 @@ Start driving or tap the speaker to enable sound. The speaker mutes everything. 
 
 Each station cycles through two original instrumentals. The game streams one track at a time. The in-game artist names are fictional. The [scores and synthesizers](scene/music/) need only uv and FFmpeg to render again. For example, run `uv run scene/music/islands.py` from the checkout to rebuild the Islands tracks.
 
+For a quieter ride, switch off the radio and leave **Effects** on. You'll hear Toronto street recordings underneath the simulated traffic. Step outside for the full sound of the sidewalk, then press **N** to hear the city settle down at night. Nearby pedestrians influence where you hear voices and footsteps. The driver's seat muffles the street through the windows.
+
 ### Gamepad and phone
 
 Pair a standard gamepad with your Mac, focus the game and press a button. The controller icon lights up. Open **Controllers** or press **K** for the button guide. The left stick steers, walks or banks. Pull back to climb. The right stick looks around. RT and LT (R2 and L2) operate the pedals or change engine power. Press B (Circle) to fly, Y (Triangle) to return to the street, and RB (R1) to cycle cameras. In menus the D-pad moves, A selects and B goes back.

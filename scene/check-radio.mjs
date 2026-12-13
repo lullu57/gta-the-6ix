@@ -17,6 +17,14 @@ async function openGame(browser, touch = false) {
     if (new URL(req.url()).pathname.endsWith(".mp3")) requests.push(req.url());
   });
   await page.addInitScript(() => {
+    // the live synth loops two seconds of noise. count the longer field recordings separately.
+    window.streetLoops = 0;
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      const result = start.apply(this, args);
+      if (this.loop && this.buffer?.duration > 5) window.streetLoops++;
+      return result;
+    };
     // tap the game's final mix in parallel, leaving the real speaker path intact.
     const connect = AudioNode.prototype.connect;
     AudioNode.prototype.connect = function (destination, ...args) {
@@ -68,6 +76,35 @@ async function drive(page) {
   await page.keyboard.down("w");
   await page.waitForFunction(() => Number(document.querySelector("[data-testid=speed]").textContent) > 8);
   await page.keyboard.up("w");
+}
+
+async function streetAmbience(page) {
+  const sound = page.locator(".tools .sound");
+  const player = page.locator(".car-radio audio");
+  const position = await player.evaluate((audio) => audio.currentTime);
+  await page.keyboard.press("e");
+  await page.locator('[data-walking="true"]').waitFor();
+  await page.waitForFunction(() => window.streetLoops === 1);
+  // let the door and engine decay, then sample separate windows while standing still.
+  for (const delay of [800, 250, 250]) {
+    await page.waitForTimeout(delay);
+    assert.equal(await page.getByTestId("speed").textContent(), "0");
+    assert((await page.evaluate(() => window.rms())) > 0.0003, "expected sustained street ambience");
+  }
+  await sound.click();
+  await quiet(page);
+  await sound.click();
+  await page.waitForFunction(() => window.rms() > 0.0003);
+  const evening = page.waitForResponse("**/ambience/night.mp3");
+  await page.keyboard.press("n");
+  assert((await evening).ok());
+  await page.waitForFunction(() => window.streetLoops === 2);
+  await page.keyboard.press("n");
+  await page.locator(".daylight span").filter({ hasText: "23:00" }).waitFor();
+  await page.keyboard.press("e");
+  await page.locator(".fm-toggle").waitFor();
+  assert(await player.evaluate((audio, time) => audio.paused && audio.currentTime === time, position));
+  console.log("stationary street ambience, mute and unmute with the radio off passed");
 }
 
 async function desktop(browser) {
@@ -132,6 +169,7 @@ async function desktop(browser) {
     () => document.querySelector(".car-radio audio").paused && window.rms() > 0.001,
   );
   await fresh.keyboard.press("Escape");
+  await streetAmbience(fresh);
   await fresh.keyboard.press("]");
   await playing(fresh, "afterhours-1");
   const player = fresh.locator(".car-radio audio");
@@ -162,6 +200,7 @@ for (const engine of process.env.WEBKIT_ROOT ? [chromium, webkit] : [chromium]) 
     const { x, y, width } = await page.getByTestId("drive").boundingBox();
     await page.touchscreen.tap(x + width / 2, y + 10);
     await playing(page, "afterhours-1");
+    await page.waitForFunction(() => window.streetLoops === 1);
     await page.locator(".fm-toggle").tap();
     await page.locator('.fm-stations [data-station="2"]').tap();
     await playing(page, "islands-1");
