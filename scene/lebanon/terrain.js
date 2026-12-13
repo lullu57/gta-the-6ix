@@ -93,6 +93,96 @@ async function asset(name) {
   return response;
 }
 
+// the national texture doubles as the chart. a second satellite pass covers
+// greater beirut at 12 m per pixel and fades out across a 3 km perimeter.
+function coastalDetail(material) {
+  const detailNorth = -30720,
+    detailWest = 9600,
+    width = 4096 * 12;
+  const westOffset = (detailWest - west).toFixed(1);
+  const northOffset = (detailNorth - north).toFixed(1);
+  const base = material.map;
+  const localMap = { value: base },
+    strength = { value: 0 };
+  let wanted = false,
+    pending = false,
+    failed = false,
+    loadedAt = 0;
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.coastMap = localMap;
+    shader.uniforms.coastStrength = strength;
+    shader.fragmentShader =
+      `
+      uniform sampler2D coastMap;
+      uniform float coastStrength;
+      ` +
+      shader.fragmentShader
+        .replace(
+          "#include <map_fragment>",
+          `
+        vec4 surface = texture2D(map, vMapUv);
+        if (coastStrength > 0.0) {
+          vec2 metres = (vMapUv - vec2(0.0,1.0)) * ${span.toFixed(1)};
+          vec2 offset = vec2(${westOffset}, ${northOffset});
+          vec2 localUv = vec2(0.0,1.0) + (metres + offset) / ${width.toFixed(1)};
+          vec2 edge = min(localUv, 1.0 - localUv);
+          float feather = smoothstep(0.0, 0.0625, min(edge.x,edge.y));
+          if (feather > 0.0) {
+            surface = mix(surface, texture2D(coastMap, localUv), feather * coastStrength);
+          }
+        }
+        diffuseColor *= surface;
+      `,
+        )
+        .replace(
+          "#include <fog_fragment>",
+          `
+        #ifdef USE_FOG
+          float haze = 1.0 - exp(-0.0000000011 * vFogDepth * vFogDepth);
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, haze);
+        #endif`,
+        );
+  };
+  function release() {
+    wanted = false;
+    if (localMap.value !== base) localMap.value.dispose();
+    localMap.value = base;
+    strength.value = 0;
+  }
+  function update(x, z) {
+    // hysteresis avoids repeatedly loading a texture at the edge of visibility.
+    const distance = Math.max(Math.abs(x - detailNorth - width / 2), Math.abs(z - detailWest + width / 2));
+    if (distance > (wanted ? 94000 : 80000)) {
+      if (wanted) release();
+      return;
+    }
+    wanted = true;
+    if (localMap.value !== base) {
+      strength.value = clamp((performance.now() - loadedAt) / 440, 1);
+      return;
+    }
+    if (pending || failed) return;
+    pending = true;
+    new T.TextureLoader()
+      .loadAsync(new URL("beirut-color.webp", import.meta.url).href)
+      .then((map) => {
+        if (!wanted) return map.dispose();
+        map.colorSpace = T.SRGBColorSpace;
+        map.anisotropy = 8;
+        localMap.value = map;
+        loadedAt = performance.now();
+      })
+      .catch((error) => {
+        failed = true;
+        console.warn("Using national imagery for Beirut", error);
+      })
+      .finally(() => {
+        pending = false;
+      });
+  }
+  return { update, release };
+}
+
 export async function createTerrain(scene) {
   const [data, texture, border] = await Promise.all([
     asset("lebanon-height.bin").then((r) => r.arrayBuffer()),
@@ -108,6 +198,7 @@ export async function createTerrain(scene) {
   group.name = "Lebanon";
   // the atlas already includes slope shading and a satellite-based natural light pass.
   const material = new T.MeshBasicMaterial({ map: texture, toneMapped: false });
+  const detail = coastalDetail(material);
   const chunks = [],
     levels = new Map();
   function rebuild(chunk, skip) {
@@ -146,28 +237,34 @@ export async function createTerrain(scene) {
   const half = (tile * step) / 2;
   const gap = (chunk, x, z) =>
     Math.hypot(Math.max(0, Math.abs(chunk.x - x) - half), Math.max(0, Math.abs(chunk.z - z) - half));
-  function update(camera) {
-    if (!group.visible) return;
-    const { x, z } = camera.position;
+  function updateTiles(x, z) {
     for (const chunk of chunks) {
       const d = gap(chunk, x, z);
       const skip = d < 13000 ? 1 : d < 30000 ? 2 : d < 62000 ? 4 : d < 110000 ? 8 : 16;
       if (chunk.skip !== skip) rebuild(chunk, skip);
     }
   }
+  function update(camera) {
+    if (!group.visible) return;
+    const { x, z } = camera.position;
+    if (!street) detail.update(x, z);
+    updateTiles(x, z);
+  }
   function setStreetMode(enabled) {
     if (street === enabled) return;
     street = enabled;
+    if (street) detail.release();
     for (const chunk of chunks) if (gap(chunk, 0, 0) < 10000) rebuild(chunk, chunk.skip);
   }
   function dispose() {
+    detail.release();
     group.removeFromParent();
     for (const chunk of chunks) chunk.mesh.geometry.dispose();
     texture.dispose();
     material.dispose();
     if (samples?.buffer === data) samples = undefined;
   }
-  update({ position: { x: 0, z: 0 } });
+  updateTiles(0, 0);
   scene.add(group);
   return { group, bounds, uv, image: texture.image, border, update, setStreetMode, dispose };
 }
