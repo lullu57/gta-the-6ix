@@ -5,6 +5,7 @@
   "compatibility_date": "2026-06-01",
   "workers_dev": true,
   "preview_urls": false,
+  "routes": [{ "pattern": "playthe6ix.com", "custom_domain": true }],
   "observability": { "enabled": false },
   "assets": {
     "directory": "./.build/assets",

@@ -1,5 +1,13 @@
 # The 6ix early access
 
+## Public addresses
+
+[playthe6ix.com](https://playthe6ix.com/) and the [original beta address](https://the-6ix-beta.ramim66809.workers.dev/) serve the same Worker. Each hostname has its own access cookies.
+
+The separate `the-6ix-www` Worker redirects HTTP and HTTPS requests from `www.playthe6ix.com` to the HTTPS root domain with a 308, preserving the path and query string. It has no game assets or secrets. To update only the redirect, run `bun test www/redirect.test.mjs` and `bun run wrangler deploy --config www/wrangler.jsonc` from `hosting/`.
+
+## Access
+
 The landing page, trailer, multiplayer preview and privacy notice are public. **Play now** opens a one-field signup the first time someone plays in a browser. A successful signup sets a signed, HTTP-only cookie for 30 days. The cookie only grants access to the game. It contains no email or player ID.
 
 The game is solo. The multiplayer images show two connected browsers in a separate prototype. The live phone controller is a remote input device for one player.
