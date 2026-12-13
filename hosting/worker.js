@@ -39,6 +39,8 @@ function entry(env, next, player) {
   return new Response(page, {
     headers: {
       ...privateHeaders,
+      // prevent the edge from inserting analytics scripts into account forms.
+      "Cache-Control": "private, no-store, no-transform",
       "Content-Type": "text/html; charset=utf-8",
       "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; " +
         "connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; img-src 'self'; font-src 'self'",

@@ -21,6 +21,14 @@ function visit(path, cookie = "") {
 
 const entry = async response => JSON.parse((await response.text()).match(/id="account-state">([^<]+)</)[1]);
 
+test("account screens stay private and use only first-party scripts", async () => {
+  for (const path of ["/play/", "/account/", "/controller/"]) {
+    const response = await visit(path);
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store, no-transform");
+    expect(response.headers.get("Content-Security-Policy")).toContain("script-src 'self';");
+  }
+});
+
 test("sign-in remembers each map start without preselecting a mode", async () => {
   for (const scene of ["flight", "yonge", "union", "drift"]) {
     const next = "/play/?start=" + scene;
