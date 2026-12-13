@@ -6,6 +6,7 @@ const maxPartSize = 20 * 1024 * 1024;
 const contentTypes = {
   ".glb": "model/gltf-binary",
   ".mp4": "video/mp4",
+  ".m4a": "audio/mp4",
   ".wasm": "application/wasm",
   ".bin": "application/octet-stream",
 };
@@ -28,12 +29,14 @@ export async function packMedia(root) {
       if (!entry.isFile()) throw new Error("expected an ordinary file at " + path);
       const file = Bun.file(path);
       const size = file.size;
-      if (size <= maxPartSize) continue;
       const type = contentTypes[extname(entry.name).toLowerCase()];
+      // the asset binding can ignore range requests, even for a short preview.
+      const seekable = type === "video/mp4" || type === "audio/mp4";
+      if (!seekable && size <= maxPartSize) continue;
+      if (!size) throw new Error("empty media asset " + url);
       if (!type) throw new Error("missing content type for large asset " + url);
 
-      // the asset binding may return whole parts for seeks. keep video skips short.
-      const partSize = type === "video/mp4" ? 4 * 1024 * 1024 : maxPartSize;
+      const partSize = seekable ? 4 * 1024 * 1024 : maxPartSize;
       const parts = [];
       const hash = createHash("sha256");
       for (let start = 0; start < size; start += partSize) {

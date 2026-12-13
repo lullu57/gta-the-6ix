@@ -42,10 +42,23 @@ async function check() {
 
   stage = "load the public landing page";
   await game.goto(origin + "/", { waitUntil: "domcontentloaded" });
-  const play = game.locator("header").getByRole("link", { name: "Play now" });
+  const play = game.locator("a.start").first();
   await play.waitFor();
   await game.waitForLoadState("load");
   await shot(game, "landing");
+
+  stage = "play the public trailer and check media ranges";
+  await game.locator('[data-open="cinema"]').first().click();
+  await game.waitForFunction(() => {
+    const video = document.querySelector("#cinema[open] video");
+    return video?.currentTime > 0 && Math.abs(video.duration - 27.65) < 0.1;
+  });
+  await game.keyboard.press("Escape");
+  await game.locator("#cinema").waitFor({ state: "hidden" });
+  for (const name of ["trailer", "drift", "flight", "union", "yonge"]) {
+    const media = await game.request.get(origin + "/media/" + name + ".mp4", { headers: { Range: "bytes=0-1" } });
+    if (media.status() !== 206 || (await media.body()).length !== 2) throw Error();
+  }
 
   stage = "switch multiplayer views without game access";
   await game.locator(".preview-link").click();
@@ -54,8 +67,6 @@ async function check() {
   if (await game.locator(".race-stills img:visible").getAttribute("src") !== "media/driver-river.webp") throw Error();
   await shot(game.locator("#multiplayer"), "multiplayer");
   if ((await game.request.head(origin + "/app.wasm")).status() !== 403) throw Error();
-  const trailer = await game.request.get(origin + "/media/trailer.mp4", { headers: { Range: "bytes=0-1" } });
-  if (trailer.status() !== 206 || (await trailer.body()).length !== 2) throw Error();
   const privacy = await game.request.get(origin + "/privacy");
   if (!privacy.ok() || !(await privacy.text()).includes("365 days")) throw Error();
   const invalid = await game.request.post(origin + "/signup", {
@@ -68,11 +79,26 @@ async function check() {
   if (foreign.status() !== 403 || foreign.headers()["set-cookie"]) throw Error();
 
   stage = "follow Play now";
+  await game.goto(origin + "/#home");
+  await game.waitForFunction(() => scrollY === 0);
   await play.click();
   await game.waitForURL(origin + "/play/", { waitUntil: "domcontentloaded" });
-  stage = "join early access without opting in to updates";
   const form = game.locator('form[action="/signup"][method="post"]');
+  if (await form.locator("[name=next]").inputValue() !== "/play/") throw Error();
+
+  stage = "choose Yonge and Dundas on the public map";
+  const start = "/play/?start=yonge";
+  await game.goto(origin + "/#map", { waitUntil: "domcontentloaded" });
+  await game.waitForFunction(() => Math.abs(document.querySelector("#map").getBoundingClientRect().top) < 2);
+  await game.locator('button[data-scene="yonge"]').click();
+  const stop = game.locator("#play-stop");
+  if (await stop.evaluate(el => el.href) !== origin + start) throw Error();
+  await stop.click();
+  await game.waitForURL(origin + start, { waitUntil: "domcontentloaded" });
+
+  stage = "join early access without opting in to updates";
   await form.waitFor();
+  if (await form.locator("[name=next]").inputValue() !== start) throw Error();
   if (await form.locator("#updates").isChecked() || await form.evaluate(el => el.action) !== origin + "/signup") throw Error();
   await shot(game, "signup");
   await form.locator("#email").fill("six-smoke-test@example.invalid");
@@ -80,10 +106,10 @@ async function check() {
     game.waitForResponse(r => r.url() === origin + "/signup"),
     form.getByRole("button").click(),
   ]);
-  if (signup.status() !== 303) throw Error();
+  if (signup.status() !== 303 || new URL(signup.headers().location, origin).href !== origin + start) throw Error();
   const access = (await game.context().cookies(origin)).find(c => c.name.endsWith("6ix-play"));
   if (!access?.httpOnly || (!local && !access.secure) || access.value.includes("@")) throw Error();
-  console.log("Public preview, trailer seek, privacy, signup validation and game cookie passed.");
+  console.log("Public map, multiplayer preview, trailer playback, media ranges, privacy, signup and game cookie passed.");
   try {
     stage = "initialize the game interface";
     await game.locator(".connect-pad").waitFor({ timeout: 60000 });
@@ -94,6 +120,11 @@ async function check() {
     await shot(game, "loading-error", [game.locator("#email")]);
     throw Error();
   }
+  stage = "start near Yonge and Dundas";
+  await game.waitForFunction(() => {
+    const [x, z] = document.querySelector('[data-testid="city-pose"]').textContent.split(",").map(Number);
+    return Math.hypot(x + 1696, z + 870) < 100;
+  });
   stage = "focus the game";
   await game.getByTestId("world").focus();
   await shot(game, "game");

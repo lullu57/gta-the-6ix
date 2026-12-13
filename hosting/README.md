@@ -4,6 +4,8 @@ The landing page, trailer, multiplayer preview and privacy notice are public. **
 
 The game is solo. The multiplayer images show two connected browsers in a separate prototype. The live phone controller is a remote input device for one player.
 
+Map links use `/play/?start=` with one of `flight`, `yonge`, `union` or `drift`. The signup form keeps the selection through validation and returns to that entry point. The selection is absent from the signup record and cookie. An unrecognized return address falls back to `/play/`.
+
 ## Signup records
 
 The Worker stores registrations in a separate SQLite-backed Durable Object. Open [Cloudflare Data Studio](https://developers.cloudflare.com/durable-objects/observability/data-studio/) for the **Signups** class on the **the-6ix-beta** Worker. Select the object named `early-access`. The dashboard requires Editor access to the Worker. The app has no public signup list or address lookup.
@@ -47,13 +49,13 @@ bun run wrangler deploy --dry-run
 bun run deploy
 ```
 
-Staging builds the public allowlist only from `launch/public/`. Keep private files out of that folder. The game and controller remain behind the Worker. Large models and the trailer stream from smaller static files and support byte ranges. The phone relay and signup list have separate Durable Object bindings and migrations.
+Staging builds the public allowlist only from `launch/public/`. Keep private files out of that folder. The game and controller remain behind the Worker. Large models, MP4 clips and M4A audio use the Worker's byte-range handler. The phone relay and signup list have separate Durable Object bindings and migrations.
 
 ## Verification
 
 From the repository root, run `bun test hosting/ scene/live-air.test.mjs scene/phone-relay.test.mjs`. With Chromium and WebKit installed for the Exact checkout, run `bun hosting/check.mjs http://127.0.0.1:9180` or supply the deployed HTTPS origin. Set `WEBKIT_ROOT` to the directory containing `pw_run.sh` only for a custom WebKit installation.
 
-The browser test registers the reserved address above. It checks the public preview, trailer, registration, returning access, guest QR pairing, acceleration and invitation replay. An optional second argument saves screenshots with the QR and pairing digits obscured.
+The browser test registers the reserved address above. It checks the public preview, trailer playback, media ranges, the default Play link and the journey from the map through signup to Yonge and Dundas. It also tests returning access, guest QR pairing, acceleration and invitation replay. An optional second argument saves screenshots with the QR and pairing digits obscured.
 
 Run `bun hosting/check-flight.mjs http://127.0.0.1:9180` to exercise the game itself in a landscape WebKit touch viewport. It drives, switches between street and flight three times, visits both airports and checks the cockpit, approach and mobile asset requests. The optional second argument saves screenshots. The timings include input and two animation frames. Check separately on a physical iPhone for Safari reloads under memory pressure.
 

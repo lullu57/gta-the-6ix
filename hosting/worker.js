@@ -3,12 +3,14 @@ import landing from "./.build/landing.json";
 import media from "./.build/media.json";
 import { serveMedia } from "./media.js";
 import { session } from "./session.js";
+import { place } from "../deck/location.js";
 import { flightFeed } from "../scene/air-feed.mjs";
 export { PhoneRooms } from "./rooms.js";
 export { Signups } from "./signups.js";
 
 const flights = flightFeed();
 const pages = new Set(["/play/", "/controller/"]);
+const starts = new Set(place.starts.map(({ id }) => "/play/?start=" + encodeURIComponent(id)));
 const publicAssets = new Set(landing);
 const controller = new Set(["/controller/controller.css", "/controller/controller.js", "/controller/link.js"]);
 const privateHeaders = {
@@ -20,6 +22,13 @@ const privateHeaders = {
 };
 const deny = (status = 403) => new Response(null, { status, headers: privateHeaders });
 const rooms = env => env.ROOMS.get(env.ROOMS.idFromName("beta"));
+
+// only known destinations may reach the hidden form field or the redirect header.
+function destination(path, search = "") {
+  if (path === "/controller/") return path;
+  const target = path + search;
+  return starts.has(target) ? target : "/play/";
+}
 
 function signup(path, status = 200, message = "") {
   const html = gate.replace("__NEXT_PATH__", path).replace("__ERROR__", message);
@@ -40,7 +49,7 @@ async function authorize(request, env, auth, path) {
   if (!length || length > 1024) return deny(413);
   if (path === "/signup" && type === "application/x-www-form-urlencoded") {
     const form = new URLSearchParams(await request.text());
-    const next = pages.has(form.get("next")) ? form.get("next") : "/play/";
+    const next = destination(form.get("next"));
     const registry = env.SIGNUPS.getByName("early-access");
     const result = await registry.register(
       form.get("email"), form.get("updates") === "yes", await auth.signupBucket(),
@@ -103,7 +112,9 @@ export default {
     const auth = await session(request, env);
     if (request.method === "POST") return local ? authorize(request, env, auth, path) : deny();
     if (request.method !== "GET" && request.method !== "HEAD") return deny(405);
-    if (path === "/play" || path === "/controller") return Response.redirect(url.origin + path + "/", 308);
+    if (path === "/play" || path === "/controller") {
+      return Response.redirect(url.origin + destination(path + "/", url.search), 308);
+    }
 
     const member = await auth.read("play") === "guest";
     const grant = member ? null : await auth.read("qr");
@@ -120,7 +131,9 @@ export default {
     }
     if (!member) {
       const phonePage = path === "/controller/" && url.searchParams.get("claimed") === "1";
-      if (!grant || !(phonePage || controller.has(path))) return pages.has(path) ? signup(path) : deny();
+      if (!grant || !(phonePage || controller.has(path))) {
+        return pages.has(path) ? signup(destination(path, url.search)) : deny();
+      }
     }
     if (path === "/flights") return request.method === "GET" && !url.search ? flights("toronto") : deny(404);
     return assets(request, env, url);

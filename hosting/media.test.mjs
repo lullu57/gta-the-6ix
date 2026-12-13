@@ -10,7 +10,7 @@ const sha = bytes => createHash("sha256").update(bytes).digest("hex");
 const url = "https://example.test/deck/toronto%20city.glb";
 const limit = 20 * 1024 * 1024;
 
-test("packing only replaces large staged assets and serves the original binary", async () => {
+test("packing leaves small binaries untouched and serves the original large binary", async () => {
   const root = await mkdtemp(join(tmpdir(), "media-test-"));
   try {
     const bytes = new Uint8Array(limit + 419);
@@ -53,6 +53,26 @@ test("packing only replaces large staged assets and serves the original binary",
     expect(response.headers.get("Content-Length")).toBe(String(bytes.length));
     expect(sha(await response.bytes())).toBe(sha(bytes));
     expect(fetched).toEqual(parts);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("short clips and ambient audio also support byte ranges", async () => {
+  const root = await mkdtemp(join(tmpdir(), "preview-test-"));
+  try {
+    const files = { "/media/drift.mp4": "video/mp4", "/media/ambience.m4a": "audio/mp4" };
+    for (const path in files) await Bun.write(join(root, path), "abcd");
+    const manifest = await packMedia(root);
+    const assets = { fetch: async request => new Response(Bun.file(join(root, new URL(request.url).pathname))) };
+    for (const [path, type] of Object.entries(files)) {
+      expect(manifest[path]?.type).toBe(type);
+      const request = new Request(new URL(path, url), { headers: { Range: "bytes=0-1" } });
+      const response = await serveMedia(request, assets, manifest[path]);
+      expect(response.status).toBe(206);
+      expect(response.headers.get("Content-Range")).toBe("bytes 0-1/4");
+      expect(await response.text()).toBe("ab");
+    }
   } finally {
     await rm(root, { recursive: true, force: true });
   }

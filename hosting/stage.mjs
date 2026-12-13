@@ -30,7 +30,9 @@ async function tree(source, prefix = "") {
 }
 
 // refuse stale local-only builds before replacing the disposable staging directory.
-for (const name of ["hosted.js", "live-air.js", "controller-panel.js", "controllers.css", "location.js"]) {
+for (const name of [
+  "hosted.js", "live-air.js", "controller-panel.js", "controllers.css", "location.js", "city.js", "transit.js",
+]) {
   const source = Bun.file(join(root, "deck", name));
   const output = Bun.file(join(game, "deck", name));
   if (!(await output.exists()) || await source.text() !== await output.text()) {
