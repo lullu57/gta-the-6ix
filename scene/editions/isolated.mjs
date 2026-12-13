@@ -16,7 +16,19 @@ for (const [port, name] of builds) {
   const includes = (pattern) => assets.some((asset) => pattern.test(asset.name));
   assert.equal(includes(/\/(?:beirut-|lebanon-)/), name === "beirut-drive");
   assert.equal(includes(/\/(?:subway|streetcars|region|airports)\.json$/), name === "toronto-drive");
-  for (const file of ["bremner.glb", "district.json", "footways.json", "location.js"]) {
+  const regional = name !== "toronto-drive";
+  for (const file of ["world.json.gz", "world.webp", "world.bin", "region-profile.json"])
+    assert.equal(
+      assets.some((asset) => asset.name === "deck/" + file),
+      regional,
+    );
+  for (const file of [
+    "bremner.glb",
+    "district.json",
+    "footways.json",
+    "location.js",
+    ...(regional ? ["world.json.gz", "world.webp", "world.bin"] : []),
+  ]) {
     const item = assets.find((entry) => entry.name === "deck/" + file);
     assert.ok(item?.bytes, name + " missing " + file);
     assert.ok(!hashes.has(item.sha256), name + " shares " + file + " with " + hashes.get(item.sha256));

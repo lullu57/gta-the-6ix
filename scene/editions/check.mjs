@@ -49,54 +49,25 @@ async function open(mobile) {
   assert.equal(await page.getByTestId("world").getAttribute("data-city"), city + "-drive");
   const [x, z, h] = await pose(page);
   assert.ok(Math.hypot(x - start[0], z - start[1]) < 0.15 && Math.abs(h - heading) < 0.01);
-  assert.equal(await page.getByTestId("plane").isVisible(), false);
+  assert.equal(await page.getByTestId("plane").isVisible(), true);
   return page;
 }
 async function fly(page, mobile) {
   const before = await pose(page);
-  const prefix = mobile ? "mobile-" : "";
-  const stats = page.locator(".lb-stats strong");
-  if (mobile) await page.locator(".fly-lebanon").tap();
-  else await page.keyboard.press("f");
-  await stats.first().waitFor({ timeout: 10000 });
-  await page.waitForTimeout(1100);
-  await capture(page, prefix + "coast");
-  const bearing = page.locator(".lb-compass b");
-  const angle = await bearing.innerText();
-  if (mobile) {
-    await page.getByRole("button", { name: "Open flight map" }).tap();
-  } else {
-    await page.keyboard.down("d");
-    await page.keyboard.down("ArrowUp");
-    await page.waitForTimeout(1800);
-    await page.keyboard.up("ArrowUp");
-    await page.keyboard.up("d");
-    assert.notEqual(angle, await bearing.innerText());
-    await page.keyboard.press("m");
-  }
-  const summit = page.locator(".lb-chart-pin").filter({ hasText: "Qurnat" });
-  await summit.waitFor();
-  await capture(page, prefix + "chart");
-  if (mobile) await summit.tap();
-  else await summit.click();
-  await page.waitForTimeout(750);
-  assert.ok(Number((await stats.first().innerText()).replaceAll(",", "")) > 4000);
-  await capture(page, prefix + "summit");
-  if (mobile) await page.locator(".lb-return").tap();
-  else {
-    await page.keyboard.press("c");
-    await capture(page, "panorama");
-    await page.keyboard.press("f");
-  }
-  await stats.first().waitFor({ state: "hidden" });
+  const toggle = () => (mobile ? page.getByTestId("plane").tap() : page.keyboard.press("f"));
+  await toggle();
+  await page.locator('[data-flight="true"] .flight-data').waitFor();
+  await capture(page, mobile ? "mobile-runway" : "runway");
+  await toggle();
+  await page.locator('[data-flight="false"]').waitFor();
+  await page.locator(".flight-data").waitFor({ state: "hidden" });
   const after = await pose(page);
   assert.ok(Math.hypot(after[0] - before[0], after[1] - before[1]) < 0.2);
   assert.equal(await page.getByTestId("grid-hold").isChecked(), false);
 }
 try {
   const desktop = await open(false);
-  if (city === "beirut") await fly(desktop, false);
-  else assert.equal(await desktop.locator(".fly-lebanon").count(), 0);
+  await fly(desktop, false);
   await desktop.keyboard.press("m");
   const board = desktop.locator(".series-panel");
   await board.waitFor();
@@ -146,11 +117,13 @@ try {
   const storage = await desktop.evaluate(() => Object.keys(localStorage));
   assert.ok(storage.includes(city + "-drive/v1/clock"));
   assert.ok(
-    !storage.some((key) => /^(toronto|midtown|beirut|dubai)-drive/.test(key) && !key.startsWith(city + "-drive")),
+    !storage.some(
+      (key) => /^(toronto|midtown|beirut|dubai)-drive/.test(key) && !key.startsWith(city + "-drive"),
+    ),
   );
   await desktop.close();
   const mobile = await open(true);
-  if (city === "beirut") await fly(mobile, true);
+  await fly(mobile, true);
   await mobile.locator(".atlas").tap();
   await mobile.locator(".series-panel").waitFor();
   await capture(mobile, "mobile-map");

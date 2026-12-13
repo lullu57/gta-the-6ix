@@ -6,8 +6,9 @@ import { start, heading } from "./courses.js";
 
 const url = process.argv[2] || "http://127.0.0.1:8775/";
 const browser = await chromium.launch({
-  headless: false,
+  headless: true,
   args: [
+    "--use-angle=metal",
     "--disable-background-timer-throttling",
     "--disable-renderer-backgrounding",
     "--disable-backgrounding-occluded-windows",
@@ -58,11 +59,11 @@ try {
     ...(await page.locator(".road-view").evaluate((el) => ({ ...el.dataset }))),
   });
   assert.ok(Math.hypot(x - start[0], z - start[1]) < 0.1 && Math.abs(h - heading) < 0.01);
-  assert.equal(await page.getByTestId("plane").isVisible(), false);
+  assert.equal(await page.getByTestId("plane").isVisible(), true);
   await page.keyboard.press("f");
-  await page.keyboard.press("b");
-  await page.waitForTimeout(300);
-  assert.equal(await page.getByTestId("flight").textContent(), "");
+  await page.locator('[data-airport="JFK"][data-flight="true"]').waitFor();
+  await page.keyboard.press("f");
+  await page.locator('[data-flight="false"]').waitFor();
   await page.keyboard.press("m");
   const board = page.locator(".series-panel");
   await board.waitFor();
