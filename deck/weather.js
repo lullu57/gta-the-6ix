@@ -1,4 +1,5 @@
 import * as T from "./three.js";
+import { place } from "./location.js";
 import { randomStream } from "./surfaces.js";
 import { skyName, sunlight } from "./time.js";
 import { snowTracks } from "./snow-tracks.js";
@@ -298,6 +299,9 @@ export function createWeather(scene, renderer, district) {
       clear.environment = scene.environmentIntensity;
       clear.day = sunlight(hour).day;
     }
+    // the clock can be paused while the plane climbs or starts a new approach.
+    if (flight && place.regional) clear.density = 0.00004 + 0.00014 * Math.exp(-flight.y / 480);
+    else if (!flight && place.roadFog != null) clear.density = place.roadFog;
     if (active !== kind && active === "snow") tracks.reset();
     active = kind;
     const snow = kind === "snow",

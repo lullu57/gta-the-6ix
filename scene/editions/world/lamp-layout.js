@@ -83,7 +83,8 @@ export function lampLayout(data, roads, height) {
   return (chunk, emit) => {
     const { refs, blocks } = chunk;
     const result = [];
-    const builtUp = blocks.length >= 8 || refs.length >= 150;
+    const buildings = blocks.length + (chunk.homes?.length ?? 0);
+    const builtUp = buildings >= 8 || refs.length >= 150;
     let blocked;
     for (let n = 0; n < refs.length; n += 2) {
       const r = refs[n],
@@ -122,11 +123,11 @@ export function lampLayout(data, roads, height) {
         if (emit) {
           const main = width >= 8;
           const warm = main ? r % 3 === 0 : amber;
-          const y = height(u, v) + roads.rise(r, k, t, u, v);
-          emit(u, y + 9, v, (main ? 2 : 0) + (warm ? 0 : 1));
+          const ground = height(u, v);
+          emit(u, ground + roads.rise(r, k, t, u, v) + 9, v, (main ? 2 : 0) + (warm ? 0 : 1), ground);
           // in less detailed towns the road survey extends beyond the building
           // footprints. suggest shopfronts and homes along developed streets.
-          if (builtUp && !layer && blocks.length < 60 && width < 12) {
+          if (builtUp && !layer && buildings < 60 && width < 12) {
             const seed = Math.imul(r + 1, 19349663) ^ Math.imul(j + 1, 73856093);
             const count = (seed >>> 10) % 4;
             for (let i = 0; i < count; i++) {
@@ -135,7 +136,8 @@ export function lampLayout(data, roads, height) {
               const along = ((n >>> 8) & 31) - 16;
               const sx = u + (dx * along - dz * curb) / length;
               const sz = v + (dz * along + dx * curb) / length;
-              emit(sx, height(sx, sz) + 4 + ((n >>> 18) & 7), sz, n & 4 ? 4 : 5);
+              const floor = height(sx, sz);
+              emit(sx, floor + 4 + ((n >>> 18) & 7), sz, n & 4 ? 4 : 5, floor);
             }
           }
           continue;
@@ -172,12 +174,23 @@ export function flightSurvey(data, roads, height, register) {
         if (h < 14 && (hash & 3) !== 0) continue;
         // retain one lit facade as the detailed building leaves the skyline.
         const offset = (hash & 4 ? 1 : -1) * (w * 0.5 + 0.25);
+        const ground = height(x, z);
         emit(
           x + offset * Math.cos(a),
-          height(x, z) + 0.68 * h,
+          ground + 0.68 * h,
           z + offset * Math.sin(a),
           h > 36 && hash % 3 ? 5 : 4,
+          ground,
         );
+      }
+      // hillside row houses share side walls. use their street-facing windows
+      // and the terrain under the front door, as in the detailed house mesh.
+      for (const [x, z, , depth, h, a] of chunk.homes ?? []) {
+        const front = depth * 0.5 + 0.25;
+        const u = x - Math.sin(a) * front;
+        const v = z + Math.cos(a) * front;
+        const ground = height(u, v);
+        emit(u, ground + h * 0.68, v, 4, ground);
       }
     });
   }

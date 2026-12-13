@@ -25,7 +25,7 @@ function cityGlow(range) {
     depthWrite: false,
     blending: T.AdditiveBlending,
     vertexShader: `
-      attribute vec3 radiance;
+      attribute vec4 radiance;
       varying vec3 light;
       varying float footprint;
       uniform float night;
@@ -40,7 +40,21 @@ function cityGlow(range) {
         float visible = smoothstep(380.,650.,d) * (1.-smoothstep(.76*reach,reach,d));
         float angle = mix(.075,1.,smoothstep(.012,.22,elevation));
         float attenuation = angle * exp(-.5*haze*haze)/(1.+.00022*d+.000000032*d*d);
-        light = radiance * visible * attenuation * night;
+
+        // distant towns can sit level with the cockpit. retain small, warm
+        // cores on rising ground without boosting towers on the coastal plain.
+        float hill = smoothstep(20.,320.,radiance.w);
+        float distant = smoothstep(2200.,8500.,d);
+        float clearAir = 1.-smoothstep(.00018,.000275,fogDensity);
+        float mountainHaze = d*min(fogDensity,.000045);
+        float beacon = exp(-.5*mountainHaze*mountainHaze)/(1.+.00024*d+.000000022*d*d);
+        float relief = distant*clearAir*(.055+.90*hill);
+        float lift = relief*max(0.,beacon-attenuation);
+        // soften the brightest highways where several lamps share a pixel.
+        vec3 distantColor = radiance.rgb * vec3(1.,.92,.76) / (1.+.14*radiance.r);
+        // a wide cockpit or portrait view projects more lights onto each pixel.
+        float focus = min(1.,.5*projectionMatrix[1][1]);
+        light = (radiance.rgb*attenuation + distantColor*lift) * visible * night * mix(1.,focus,distant);
         // the luminous core stays small. reflected light spreads further on
         // nearby roads and fades into a narrow strand towards the horizon.
         footprint = 7. + 32. * (1.-smoothstep(620.,4700.,d));
@@ -65,20 +79,20 @@ function cityGlow(range) {
 function build(tile, material) {
   const positions = [],
     colors = [];
-  function emit(x, y, z, type) {
+  function emit(x, y, z, type, ground = 0) {
     // stable variation even after the tile has been streamed out and back.
     const seed = Math.imul(Math.round(x * 5), 73856093) ^ Math.imul(Math.round(z * 5), 19349663);
     const variance = (seed >>> 0) / 4294967296;
     const power = 0.35 + 1.43 * variance * variance;
     const [r, g, b] = palette[type];
     positions.push(x, y, z);
-    colors.push(power * r, power * g, power * b);
+    colors.push(power * r, power * g, power * b, ground);
   }
   for (const cell of tile.cells) cell(emit);
   if (!positions.length) return null;
   const geometry = new T.BufferGeometry();
   geometry.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute("radiance", new T.Float32BufferAttribute(colors, 3));
+  geometry.setAttribute("radiance", new T.Float32BufferAttribute(colors, 4));
   return new T.Points(geometry, material);
 }
 

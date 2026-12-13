@@ -74,16 +74,41 @@ test("flight lights follow elevated roads and avoid tunnels, dark lanes and the 
     },
   );
   expect(points.length).toBe(9);
-  for (const [x, y, z, type] of points.slice(0, -1)) {
+  for (const [x, y, z, type, ground] of points.slice(0, -1)) {
+    expect(ground).toBeCloseTo(100 + x / 20);
     expect(x).toBeGreaterThan(76);
     expect(y).toBeCloseTo(100 + x / 20 + 6 + 9);
     expect(z).toBe(0);
     expect(type).toBeLessThan(4);
   }
-  const [, floor, z, type] = points.at(-1);
+  const [, floor, z, type, ground] = points.at(-1);
+  expect(ground).toBeCloseTo(109.5);
   expect(type).toBeGreaterThanOrEqual(4);
   expect(z).toBe(103);
   expect(floor).toBeCloseTo(109.5 + 50 * 0.68);
+});
+
+test("street-facing windows follow the slope while tall towers retain their ground elevation", () => {
+  const scene = new T.Scene();
+  const chunk = {
+    i: 0,
+    j: 0,
+    refs: [],
+    blocks: [[0, 0, 24, 16, 480, 0]],
+    homes: [[320, 100, 10, 12, 10, Math.PI / 2]],
+  };
+  const roads = { chunks: new Map([[0, chunk]]) };
+  const lights = createAerialLights(scene, (register) => flightSurvey({}, roads, (x) => x, register));
+  lights.update({ x: 0, z: 0 }, 1);
+  const { position, radiance } = scene.getObjectByName("flight lights").children[0].geometry.attributes;
+  expect(position.count).toBe(2);
+  expect(radiance.getW(0)).toBe(0);
+  expect(position.getY(0)).toBeCloseTo(480 * 0.68);
+  expect(position.getX(1)).toBeCloseTo(313.75);
+  expect(position.getZ(1)).toBeCloseTo(100);
+  expect(radiance.getW(1)).toBeCloseTo(313.75);
+  expect(position.getY(1)).toBeCloseTo(313.75 + 6.8);
+  lights.dispose();
 });
 
 test("the toronto survey uses five-byte records and leaves the playable core to the breakable lamps", async () => {

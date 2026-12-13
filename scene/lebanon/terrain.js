@@ -131,8 +131,11 @@ function coastalDetail(material) {
         .replace(
           "#include <fog_fragment>",
           `
-        #ifdef USE_FOG
-          float haze = 1.0 - exp(-0.0000000011 * vFogDepth * vFogDepth);
+        #if defined(USE_FOG) && defined(FOG_EXP2)
+          // keep the mountains visible in clear air. in thick weather the
+          // terrain and street meshes must fade into the same bank of fog.
+          float density = mix(.000033, fogDensity, smoothstep(.00018,.000275,fogDensity));
+          float haze = 1.0 - exp(-density * density * vFogDepth * vFogDepth);
           gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, haze);
         #endif`,
         );

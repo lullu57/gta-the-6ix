@@ -43,6 +43,8 @@ Press **F** for a quick runway start. To board from the street, select an airpor
 
 At Beirut, **Auto** uses runway 03 for departure (033°) and runway 17 for approach (177°). **Land** or **L** starts you 9.5 km from runway 17, over the Mediterranean facing the Corniche. The plane follows the descent over Beirut while you look around. Steering, pitching or changing throttle gives you manual control. When **Final approach** appears, hold **Space** or **Brake** through touchdown and until you stop. The flyover takes about 2 minutes in the jet and a little longer in the prop. **Reset** or **X** returns you to runway 03. Pick an individual runway in the atlas to override Auto for that launch or approach.
 
+For the night approach, set the clock to **Night** and the weather to **Clear**. After **Land**, drag left to look inland toward Mount Lebanon. Press **Escape** to face the runway again. Lights follow the mapped roads and settlements on the hills. Their placement and brightness are simulated. Rain and snow reduce visibility.
+
 Hold **W** through liftoff. **W/S** change throttle, **A/D** steer or bank and the up and down arrows control pitch. **C** cycles cameras. **L** starts the landing approach. Hold **Space** through touchdown until stopped, then press **F** to leave on foot at the terminal and **E** to get into the car. Leaving flight early with **F** returns you to your previous ground position.
 
 At 65 m or higher, click the multiplier beside the compass to choose **1×, 2×, 4×, 8×, 10× or 20×**. Press **[** to slow down, **]** to speed up and **0** to restore normal time. See [flight controls](../../README.md#flying) for gamepad and phone shortcuts. Each game keeps its own flight boundaries.

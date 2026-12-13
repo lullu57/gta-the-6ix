@@ -143,8 +143,6 @@ export async function loadWorld(signal) {
         landscape.windows.value = lights;
         streetLights.update(camera, lights);
         aerial.update(flight, lights);
-        if (flight) scene.fog.density = 0.00004 + 0.00014 * Math.exp(-flight.y / 480);
-        else if (place.roadFog != null) scene.fog.density = place.roadFog;
       },
       dispose() {
         neighborhoods?.dispose();

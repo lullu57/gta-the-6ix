@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import * as T from "../deck/three.js";
 import { snowTracks, wheelPaths } from "../deck/snow-tracks.js";
+import { place } from "../deck/location.js";
 import { createWeather } from "../deck/weather.js";
 
 const road = {
@@ -76,6 +77,37 @@ test("fresh tracks stop at teleports, stay put at rest and disappear after thaw"
     tile.update(camera, { spectating: true }, 0.1);
     expect(ctx.line).toEqual([]);
     tile.map.dispose();
+  });
+});
+
+test("fixed night flights clear the runway haze as they climb and recover after storms", () => {
+  withCanvas(() => {
+    const scene = new T.Scene();
+    scene.add(new T.DirectionalLight(), new T.HemisphereLight());
+    scene.fog = new T.FogExp2(0x1d2c47, 0.00018);
+    const camera = new T.PerspectiveCamera();
+    const weather = createWeather(scene, { domElement: { clientWidth: 390 } }, { roads: [] });
+    const density = (y, kind = "clear") => {
+      weather.update(camera, 1 / 60, kind, 23, { y }, null);
+      return scene.fog.density;
+    };
+    const original = place.regional;
+    try {
+      place.regional = true;
+      const runway = density(0);
+      const coast = density(510);
+      expect(coast).toBeLessThan(runway);
+      expect(density(2500)).toBeLessThan(coast);
+      for (const storm of ["overcast", "rain", "snow"]) {
+        expect(density(2500, storm)).toBeGreaterThan(runway);
+        expect(density(510)).toBe(coast);
+      }
+      expect(density(0)).toBe(runway);
+    } finally {
+      if (original === undefined) delete place.regional;
+      else place.regional = original;
+      weather.dispose();
+    }
   });
 });
 
