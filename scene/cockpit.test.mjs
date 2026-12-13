@@ -1,0 +1,116 @@
+import { test, expect } from "bun:test";
+import * as T from "../deck/three.js";
+import { createCockpit } from "../deck/cockpit.js";
+
+// capture display output without a browser. all layout and ray tests use the
+// actual meshes, including the steering rim, mirror housings and trim.
+function canvas() {
+  const gradient = () => ({ addColorStop() {} });
+  const labels = [];
+  const result = { labels, getContext: () => ctx };
+  const ctx = {
+    canvas: result,
+    createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+    createLinearGradient: gradient,
+    createRadialGradient: gradient,
+    fillText: (text) => labels.push(String(text)),
+    moveTo() {},
+    lineTo() {},
+    arc() {},
+    rotate() {},
+    translate() {},
+    transform() {},
+    beginPath() {},
+    fill() {},
+    stroke() {},
+    fillRect() {},
+    save() {},
+    restore() {},
+    drawImage() {},
+    putImageData() {},
+  };
+  return result;
+}
+
+function fixture() {
+  const camera = new T.PerspectiveCamera(65, 16 / 9, 0.15, 1900);
+  const atlas = {
+    width: 206,
+    height: 127,
+    closest: () => ({ querySelector: () => ({ textContent: "Bremner Blvd" }) }),
+  };
+  const scene = new T.Scene();
+  const previous = globalThis.document;
+  const mirror = new T.CanvasTexture(canvas());
+  let cockpit;
+  try {
+    globalThis.document = { createElement: canvas };
+    cockpit = createCockpit(scene, camera, atlas, mirror);
+  } finally {
+    if (previous) globalThis.document = previous;
+    else delete globalThis.document;
+  }
+  const { root } = cockpit;
+  function update(extra, hour = 15) {
+    const pose = {
+      carHeading: -0.48,
+      roadPitch: 0.071,
+      speed: 25,
+      gear: 3,
+      rpm: 4100,
+      steering: 0,
+      ...extra,
+    };
+    camera.position.set(-212.86, 14.25, -566.8);
+    camera.rotation.set(pose.roadPitch - 0.055, -pose.carHeading, 0, "YXZ");
+    camera.updateMatrixWorld();
+    cockpit.update(pose, hour);
+    scene.updateMatrixWorld();
+  }
+  return { camera, cockpit, mirror, root, update };
+}
+
+test("road, gauges and map are visible from the driver's eye on a ramp", () => {
+  const { root, camera, mirror, update } = fixture();
+  update();
+  const ray = new T.Raycaster();
+  function hit(x, y) {
+    ray.setFromCamera(new T.Vector2(2 * x - 1, 1 - 2 * y), camera);
+    return ray.intersectObject(root, true)[0];
+  }
+  expect(hit(0.5, 0.5)).toBeUndefined();
+  expect(hit(0.5, 0.8).object.material.name).toBe("instrument-cluster");
+  expect(hit(0.73, 0.8).object.material.name).toBe("centre-display");
+  expect(hit(0.72, 0.2).object.material.map).toBe(mirror);
+  expect(hit(0.69, 0.2).uv.x).toBeGreaterThan(hit(0.76, 0.2).uv.x);
+  expect(hit(0.07, 0.64).uv.x).toBeGreaterThan(0.5);
+  camera.aspect = 390 / 844;
+  camera.fov = 76;
+  camera.updateProjectionMatrix();
+  expect(hit(0.5, 0.5)).toBeUndefined();
+  expect(hit(0.5, 0.75).object.material.name).toBe("instrument-cluster");
+});
+
+test("instruments follow speed, gear and steering, dim at night and switch out stale GPS in replay", () => {
+  const { cockpit, root, update } = fixture();
+  const cluster = root.children.find((mesh) => mesh.material?.name === "instrument-cluster").material;
+  const gps = root.children.find((mesh) => mesh.material?.name === "centre-display").material;
+  const wheel = root.getObjectByName("steering-rim");
+  expect(root.visible).toBeFalse();
+  update({ steering: 1 });
+  expect(wheel.rotation.z).toBeLessThan(0);
+  expect(cluster.map.image.labels).toEqual(["90", "D3"]);
+  expect(gps.map.image.labels).toContain("Bremner Blvd");
+  const version = cluster.map.version;
+  update({ steering: -1 });
+  expect(cluster.map.version).toBe(version);
+  expect(wheel.rotation.z).toBeGreaterThan(0);
+  update({ speed: -5, gear: -1, replay: true }, 23);
+  expect(cluster.map.image.labels.slice(-2)).toEqual(["18", "R"]);
+  expect(gps.map.image.labels).toContain("Event replay");
+  expect(cluster.color.r).toBeLessThan(1);
+  update({ indoor: true });
+  expect(gps.map.image.labels).toContain("Parking");
+  cockpit.hide();
+  expect(root.visible).toBeFalse();
+});
