@@ -7,7 +7,9 @@ phone_ready() {
 }
 
 phone_build_current() {
-  cmp -s "$phone_root/deck/controller-panel.js" "$1/deck/controller-panel.js" &&
+  # gamepad labels can vary between cities without changing phone compatibility.
+  [[ -f "$1/deck/controller-panel.js" ]] &&
+    grep -Fq './phone-origins.js' "$1/deck/controller-panel.js" &&
     cmp -s "$phone_root/deck/phone-origins.js" "$1/deck/phone-origins.js"
 }
 
