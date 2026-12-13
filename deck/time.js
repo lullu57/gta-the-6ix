@@ -84,8 +84,8 @@ function atmosphere(scene, sky, sunDirection, daylight, twilight) {
         float scatter = dot(ray,sunDirection);
         float facing = max(0., scatter);
         float cloud = smoothstep(.09,.8,source.r);
-        vec3 midnight = mix(vec3(.065,.087,.146),vec3(.005,.011,.039),smoothstep(0.,.6,elevation));
-        midnight += cloud * vec3(.018,.022,.034);
+        vec3 midnight = mix(vec3(.024,.035,.063),vec3(.002,.004,.015),smoothstep(0.,.6,elevation));
+        midnight += cloud * vec3(.007,.009,.015);
         vec3 blue = mix(midnight,source*1.7,daylight);
         float rise = pow(facing, 4.);
         vec3 warm = mix(vec3(.088,.12,.35),vec3(.99,.29,.13),horizon);
@@ -125,7 +125,10 @@ function windows(name) {
   const map = canvasMap(cols * 16, rows * 24, (ctx, w, h) => {
     ctx.fillStyle = "black";
     ctx.fillRect(0, 0, w, h);
-    const tones = ["#fff1ca", "#ffd597", "#fff8f0", "#b5d7ff", "#ffb860"];
+    const office = name === "slate" || name === "facade";
+    const tones = office
+      ? ["#ffe7b6", "#fff3da", "#fffaf5", "#c6e1ff"]
+      : ["#ffd691", "#fff0d0", "#ffe0b0", "#ffb568", "#e7f0ff"];
     // keep light inside the narrower sash windows of the stone towers.
     const gap = stone ? 4.4 : lobby ? 1 : name === "sand" ? 3 : 1.5;
     const top = stone ? 4 : lobby ? 2 : name === "balcony" ? 8 : 6;
@@ -135,18 +138,23 @@ function windows(name) {
     for (const tone of tones) {
       const grad = ctx.createLinearGradient(0, 0, 0, height);
       grad.addColorStop(0, tone);
-      grad.addColorStop(0.21, tone + "c6");
-      grad.addColorStop(1, tone + "36");
+      grad.addColorStop(0.21, tone + "da");
+      grad.addColorStop(1, tone + "54");
       glow.set(tone, grad);
     }
     for (let y = 0; y < h; y += 24) {
-      const chance = lobby ? 0.77 : 0.14 + random() * 0.31;
+      // adjacent panes often belong to the same room or office.
+      const chance = lobby ? 0.77 : 0.12 + random() * 0.46;
+      let remaining = 0, tone;
       for (let x = 0; x < w; x += 16) {
-        if (random() > chance) continue;
-        const tone = tones[Math.floor(random() * tones.length)];
+        if (remaining-- <= 0) {
+          remaining = Math.floor(random() * (office ? 4 : 2));
+          tone = random() < chance ? tones[Math.floor(random() * tones.length)] : null;
+        }
+        if (!tone) continue;
         ctx.save();
         ctx.translate(x + gap, y + top);
-        ctx.globalAlpha = 0.37 + 0.62 * random();
+        ctx.globalAlpha = 0.48 + 0.52 * random();
         ctx.fillStyle = glow.get(tone);
         ctx.fillRect(0, 0, width, height);
         ctx.globalAlpha = 1;
@@ -162,6 +170,26 @@ function windows(name) {
   });
   map.repeat.set(0.25, 0.25);
   return map;
+}
+
+// facades share a mesh and restart their uvs at each wall. choose a different
+// offset in the atlas per wall plane, keeping the windows on the daylight grid.
+function varyWindows(material) {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = "flat varying float occupancy;\n" + shader.vertexShader.replace(
+      "#include <uv_vertex>",
+      `#include <uv_vertex>
+      float wall = floor(dot(normal, position) + .5) + floor(normal.x * 51.);
+      vec3 seed = fract(sin(wall * vec3(.567,1.272,2.324)) * 4321.71);
+      vEmissiveMapUv += floor(seed.xy * 4.) * .25;
+      occupancy = mix(.48,1.32,seed.z) * (1.-smoothstep(.45,.9,abs(normal.y)));
+      `,
+    );
+    shader.fragmentShader = "flat varying float occupancy;\n" + shader.fragmentShader.replace(
+      "#include <emissivemap_fragment>",
+      "#include <emissivemap_fragment>\n totalEmissiveRadiance *= occupancy;",
+    );
+  };
 }
 
 // a single ground-space texture lights all pavement, even in flight.
@@ -201,13 +229,13 @@ function streetLamps(scene, district) {
   map.anisotropy = 1;
   map.generateMipmaps = false;
   const ctx = map.image.getContext("2d");
-  const radius = 18 * scale;
+  const radius = 20 * scale;
   const tile = document.createElement("canvas");
   tile.width = tile.height = Math.ceil(radius * 2);
   const paint = tile.getContext("2d");
   const glow = paint.createRadialGradient(radius, radius, 0, radius, radius, radius);
   glow.addColorStop(0, "#fff");
-  glow.addColorStop(0.28, "#ffffffac");
+  glow.addColorStop(0.28, "#ffffffc4");
   glow.addColorStop(0.62, "#ffffff48");
   glow.addColorStop(1, "#ffffff00");
   paint.fillStyle = glow;
@@ -224,31 +252,45 @@ function streetLamps(scene, district) {
     pen.fillRect(0, 0, tile.width, tile.height);
     return copy;
   }
-  const streetTile = tint("#f00"), deckTile = tint("#0f0");
+  const streetTile = tint("#f00"), deckTile = tint("#0f0"), ledTile = tint("#f0f");
+  const color = new T.Color();
   const halo = new T.InstancedMesh(
     new T.PlaneGeometry(1, 1),
     new T.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       blending: T.AdditiveBlending,
-      uniforms: { brightness: { value: 0 } },
+      fog: true,
+      uniforms: { brightness: { value: 0 }, fogDensity: { value: 0 }, fogColor: { value: new T.Color() } },
       vertexShader: `
       varying vec2 vUv;
       varying float fade;
+      varying vec3 bulb;
+      uniform float fogDensity;
       void main() {
         vUv=uv;
+        bulb=instanceColor;
         vec4 centre = viewMatrix * instanceMatrix * vec4(0.,0.,0.,1.);
         float depth=-centre.z;
-        fade = (1.-smoothstep(220.,1150.,depth)) * smoothstep(0.,2.,depth) / (1.+.000022*depth*depth);
+        // from the air preserve a small luminous core, attenuated by distance and weather.
+        float d = length(centre.xyz);
+        float air = smoothstep(28.,270.,cameraPosition.y);
+        float ground = (1.-smoothstep(220.,1150.,d)) / (1.+.000022*d*d);
+        float haze = d * fogDensity;
+        // avoid a strip of overlapping lights when looking along the horizon.
+        float elevation = abs(cameraPosition.y - instanceMatrix[3].y) / max(1.,d);
+        float aerial = mix(.09,1.,smoothstep(.015,.24,elevation)) * exp(-.5*haze*haze) / (1.+.00037*d);
+        fade = mix(ground,aerial,air) * smoothstep(0.,2.,depth);
         // keep the emitter just in front of its own housing while preserving occlusion.
         centre.xyz *= 1. - .30/max(1.,depth);
-        centre.xy += position.xy * max(5.6,depth*.026);
+        centre.xy += position.xy * max(5.6,depth*mix(.026,.014,air));
         gl_Position=projectionMatrix*centre;
       }
     `,
       fragmentShader: `
       varying vec2 vUv;
       varying float fade;
+      varying vec3 bulb;
       uniform float brightness;
       void main() {
         vec2 p=vUv*2.-1.;
@@ -256,7 +298,7 @@ function streetLamps(scene, district) {
         float core=1.-smoothstep(.052,.137,length(p*vec2(.55,1.6)));
         float glow=pow(max(0.,1.-r),3.)*.64;
         glow+=.28*max(0.,1.-abs(p.x))*exp(-26.*abs(p.y));
-        gl_FragColor=vec4(1.,.88,.65,(core*1.6+glow)*fade*brightness);
+        gl_FragColor=vec4(bulb,(core*1.6+glow)*fade*brightness);
       }
     `,
     }),
@@ -279,10 +321,16 @@ function streetLamps(scene, district) {
     halo.count = 0;
     for (const { id, x, z, y } of lamps) {
       if (dark.has(id)) continue;
-      ctx.drawImage(y ? deckTile : streetTile, (x - shift.x) * scale - radius, (z - shift.y) * scale - radius);
+      // group fixtures by block. blue records the share of cooler lamps in a pool.
+      const block = Math.floor((x + z * 0.13) / 285) * 337 + Math.floor((z - x * 0.25) / 255);
+      const led = !y && (Math.imul(block, 0x9e3779b1) >>> 0) < 0x50000000;
+      const tile = y ? deckTile : led ? ledTile : streetTile;
+      ctx.drawImage(tile, (x - shift.x) * scale - radius, (z - shift.y) * scale - radius);
+      halo.setColorAt(halo.count, color.setRGB(1, led ? 0.94 : 0.76, led ? 0.85 : 0.42));
       halo.setMatrixAt(halo.count++, matrix.makeTranslation(x, y ?? 9.56, z));
     }
     halo.instanceMatrix.needsUpdate = true;
+    if (halo.instanceColor) halo.instanceColor.needsUpdate = true;
     intact = halo.count;
     map.needsUpdate = true;
   }
@@ -324,7 +372,7 @@ function streetShader(material, uniforms, building) {
       if (dark > 0. && localPoint.y < 15.) {
         float level = 1.-smoothstep(2.,15.,localPoint.y);
         vec2 tex = (localPoint.xz-atlasOrigin) * atlasScale;
-        vec2 pools = texture2D(lightAtlas,clamp(tex,0.,1.)).rg;
+        vec3 pools = texture2D(lightAtlas,clamp(tex,0.,1.)).rgb;
         float deck = smoothstep(1.5,6.,localPoint.y);
         float pool = mix(pools.r*level,pools.g,deck);
         // normals are in view space. roofs catch more of the lamp than vertical panels.
@@ -341,15 +389,18 @@ function streetShader(material, uniforms, building) {
         beam *= 1.-smoothstep(.45+.08*stretch,1.95+.22*stretch,abs(across-.68));
         float height = localPoint.y - roadHeight - range*roadGrade;
         beam *= (1.-smoothstep(.94,1.48+stretch*.024,height)) * smoothstep(-2.2,-.94,height);
-        vec3 local = pool * vec3(1.61,1.12,.55) + beam * vec3(1.75,1.94,2.27);
+        float led = min(1.,pools.b / max(.02,pools.r)) * (1.-deck);
+        vec3 lamp = mix(vec3(1.84,1.09,.42),vec3(1.57,1.49,1.22),led);
+        vec3 local = pool * lamp + beam * vec3(1.75,1.94,2.27);
         // reflect nearby lamps across the road plane using the existing street and deck atlas.
         vec3 eye = cameraPosition - localPoint;
         if (eye.y > .25 && eye.y < 30. && overhead > .75) {
           vec2 offset = eye.xz * (mix(9.56,8.26,deck) / eye.y);
           vec2 hit = (localPoint.xz - offset - atlasOrigin) * atlasScale;
-          vec2 glints = texture2D(lightAtlas,clamp(hit,0.,1.)).rg;
+          vec3 glints = texture2D(lightAtlas,clamp(hit,0.,1.)).rgb;
           float shine = pow(mix(glints.r,glints.g,deck),5.)*(1.-smoothstep(16.,60.,length(offset)));
-          local += vec3(2.6,1.9,1.)*shine;
+          float cool = min(1.,glints.b / max(.02,glints.r)) * (1.-deck);
+          local += mix(vec3(2.6,1.9,1.),vec3(2.3,2.22,1.96),cool)*shine;
         }
         if (range < -1.8 && range > -6. && abs(height) < .3) {
           float tail = smoothstep(1.8,2.9,-range)*(1.-smoothstep(2.9,6.,-range));
@@ -443,6 +494,7 @@ function cityLights(scene, district) {
       if (!panes.has(name)) panes.set(name, windows(name));
       m.emissiveMap = panes.get(name);
       m.emissive.setHex(0xffffff);
+      if (["facade", "slate", "sand", "balcony", "masonry"].includes(name)) varyWindows(m);
       lit.set(m, name === "entryglass" || name === "door" || name === "rotunda" ? 1.24 : 2.35);
     } else if (m.emissiveMap && ["shopfront", "mallwindow", "union"].includes(name)) {
       stores.set(m, m.emissiveIntensity);
@@ -537,17 +589,17 @@ export function createTime(scene, renderer, sky, street, district) {
       daylight.value = s.day;
       dusk.value = s.twilight;
       // fill shadow detail under a cool sky without boosting emissive signs or daytime highlights.
-      ambient.intensity = mix(0.62, 0.43, s.day);
+      ambient.intensity = mix(0.44, 0.43, s.day);
       ambient.color.setHex(0x9bb9f5).lerp(air, s.day);
       ambient.groundColor.setHex(0x81778c).lerp(ground, s.day);
       sun.intensity = 4.2 * smooth(-0.025, 0.41, s.y);
       sun.color.copy(amber).lerp(white, smooth(0.06, 0.58, s.y));
-      scene.environmentIntensity = mix(0.161, 0.48, s.day);
+      scene.environmentIntensity = mix(0.118, 0.48, s.day);
       scene.fog.color
-        .setHex(0x283c5c)
+        .setHex(0x1d2c47)
         .lerp(flight ? fogAir : fogDay, s.day)
         .lerp(overcast, s.twilight * 0.83);
-      scene.fog.density = flight ? 0.000235 : 0.00115;
+      scene.fog.density = flight ? mix(0.00012, 0.000235, s.day) : 0.00115;
       desired.set(s.x, Math.max(0.06, s.y), s.z).normalize();
     }
     // fade the small street shadow map before its moving edges are visible from above.
