@@ -585,6 +585,9 @@ def landmark_roofs():
         if not footprint.is_valid or footprint.area < 0.1:
             continue
         name = part["landmark"]
+        if name == "city_hall":
+            # nathan_phillips builds both the towers and the council chamber.
+            continue
         low, high = max(part["base"], bases[name]), part["height"]
         if high <= low:
             continue
@@ -592,7 +595,6 @@ def landmark_roofs():
         eaves = max(low, high - part["rise"])
         material = {
             "legislature": "brick",
-            "city_hall": "concrete",
             "convocation": "stone",
             "market": "brick",
             "gooderham": "brick",
@@ -1189,53 +1191,18 @@ def eaton_centre():
             tube("steel", v + up * 5, v + axis * 3.86 + up * 5.32, 0.065, 5)
             tube("steel", v + up * 7.3, v + axis * 3.86 + up * 5.32, 0.047, 4)
         if j in [0, 1, 4, 5]:
-            showcase((a + b) / 2, (n1 + n2).normalized(), (b - a).length - 0.36)
+            showcase(
+                (a + b) / 2,
+                (n1 + n2).normalized(),
+                (b - a).length - 0.36,
+                {0: (6, 0), 1: (9, 1), 4: (8, 0), 5: (14, 1)}[j],
+            )
         wall("ivory", a + n1 * 3.79, b + n2 * 3.79, 5.095, 5.14)
-        # an east-facing sign reads from south to north
-        lo, hi = 1 - (j + 1) / 6, 1 - j / 6
-        p, q = b + n2 * 0.46, a + n1 * 0.46
-        quad(
-            "eaton",
-            p + up * 7.65,
-            q + up * 7.65,
-            q + up * 10.83,
-            p + up * 10.83,
-            uv=[(lo, 0), (hi, 0), (hi, 1), (lo, 1)],
-        )
-        wall("bronze", a + n1 * 0.35, b + n2 * 0.35, 7.48, 10.99)
-    # mount the monogram to the centre mullion above the marquee, clear of the lettering
-    box("cladding", at_mall(412.3, 12.72, 15.26), 5.68, 1.42, 5.68, angle)
-    lightbox("eatoncf", at_mall(412.3, 11.89, 15.26), -west, 5.22, 5.22)
+    import yonge_dundas
+
+    yonge_dundas.build(sys.modules[__name__], city, at_mall, north, west, curve)
     lightbox("eaton", at_mall(437.45, 41, 7.9), north, 26.4, 2.92)
     lightbox("eatoncf", at_mall(10.2, 11.55, 9.1), -north - west, 5.3, 5.3)
-    lightbox("ledportrait", at_mall(378.3, 13, 15.2), -west, 10.2, 18.12)
-    lightbox("led", at_mall(410, 19.7, 27.4), -west, 24.8, 13.95)
-    for s in [401, 409, 417]:
-        tube("steel", at_mall(s, 22, 20), at_mall(s, 22, 28), 0.3, 6)
-    # large-format screens and the open square on the opposite block
-    lightbox("led", at_mall(463.1, -27.6, 18.4), -north, 31.8, 17.9)
-    lightbox("ledportrait", at_mall(478.6, -8.69, 18), west, 14.2, 25.2)
-    lightbox("square", at_mall(463, -27.6, 7.6), -north, 16.6, 3.25)
-    lightbox("ledportrait", at_mall(402, -109.3, 16), west, 10.8, 19.2)
-
-    # the square's two rows of flush fountain grilles sit in long bands of stone
-    # and remain traversable when dry
-    for s in (403, 419):
-        box("stone", at_mall(s, -47, 0.009), 2.42, 60, 0.057, angle, 2)
-        for sign in (-1, 1):
-            box("seam", at_mall(s + sign * 1.14, -47, 0.042), 0.054, 60, 0.018, angle)
-        for j in range(10):
-            base = at_mall(s, -20 - 6 * j)
-            box("steel", base + up * 0.045, 1.78, 1.42, 0.025, angle)
-            box("drain", base + up * 0.061, 1.62, 1.31, 0.018, angle)
-            for i in range(-4, 5):
-                q = base + north * (i * 0.17)
-                box("steel", q + up * 0.075, 0.042, 1.31, 0.02, angle)
-            for i in (-1, 0, 1):
-                q = base + north * (i * 0.51)
-                tube("rim", q + up * 0.069, q + up * 0.092, 0.108, 8, 0.057)
-    for s in (396, 411, 426):
-        box("stone", at_mall(s, -46, 0.005), 0.29, 57, 0.02, angle, 2)
 
     # the older masonry façade across queen frames the bronze skybridge
     displays = [(6, 0), (14, 1), None, (8, 1), (13, 0), (10, 1), (11, 0), None, (9, 0)]
@@ -1936,17 +1903,21 @@ if city.midtown:
     landmarks.build(builder, city)
     streets()
 else:
+    import nathan_phillips
+    import sankofa
     import storefronts
     import union_station
 
     builder = sys.modules[__name__]
     tower()
     stadium()
-    district({union_station.STATION})
+    district({union_station.STATION, 1105572885, 1105572886, 366547307, 25822671})
     union_station.build(builder, city)
     storefronts.build(builder, city)
     landmark_roofs()
+    nathan_phillips.build(builder, city)
     eaton_centre()
+    sankofa.build(builder, city)
     waterfront()
     parking_lots()
     waterfront_details()

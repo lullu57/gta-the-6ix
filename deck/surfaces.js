@@ -1,6 +1,8 @@
 import * as T from "./three.js";
 import { shopfronts } from "./shopfronts.js";
 import { unionStation } from "./union-station.js";
+import { nathanPhillipsMaterials } from "./nathan-phillips.js";
+import { squareScreens } from "./square-screens.js";
 
 export function randomStream(seed) {
   return () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
@@ -21,7 +23,12 @@ export function canvasMap(width, height, draw) {
 
 const signs = {
   royalyork: ["FAIRMONT  ROYAL  YORK", "#ffe9b8", "#24312d", 9],
-  eaton: ["CF  TORONTO EATON CENTRE", "#f9fbff", "#15181d", 9],
+  eaton: ["CF  Toronto Eaton Centre", "#f9fbff", "#171923", 9],
+  hm: ["H&M", "#d51831", "#eeeae6", 2.25],
+  retail: ["Y O N G E   +   D U N D A S", "#f3ede3", "#15171c", 6.9],
+  tenor: ["THE  TENOR", "#fcf7e9", "#17202c", 5.4],
+  skates: ["SKATE   RENTALS", "#fff3d2", "#222b35", 9],
+  cinema: ["C I N E P L E X", "#ffd569", "#131929", 7.6],
   eatoncf: ["CF", "#ffffff", "#171a20", 1],
   eatonentry: ["ENTRANCE", "#e8f6fc", "#182029", 5],
   square: ["Sankofa Square", "#ffffff", "#1a407c", 5],
@@ -94,7 +101,20 @@ function lettering([text, ink, background, ratio], height = 256) {
     ctx.fillStyle = ink;
     ctx.textAlign = "center";
     ctx.font = "bold " + (text === "ROGERS CENTRE" ? 242 : h * 0.672) + "px Arial";
-    if (text === "CF" || text.startsWith("CF  ") || text === "ENTRANCE") {
+    if (text.startsWith("CF  ")) {
+      ctx.textAlign = "left";
+      ctx.font = "bold 169px Georgia";
+      ctx.fillText("CF", 91, 185, 226);
+      ctx.font = "162px Arial";
+      ctx.fillText(text.slice(4), 363, 183, w - 458);
+      return;
+    }
+    if (text === "H&M") {
+      ctx.font = "italic bold 219px Georgia";
+      ctx.fillText(text, w / 2, h * 0.82, w * 0.88);
+      return;
+    }
+    if (text === "CF" || text === "ENTRANCE") {
       ctx.textBaseline = "middle";
       ctx.font = (text === "CF" ? "bold 164px" : "bold 120px") + " Arial";
       ctx.letterSpacing = text === "CF" ? "-10px" : "7px";
@@ -179,6 +199,38 @@ function displayWindow() {
       ctx.fillStyle = "#232c30";
       ctx.fillRect(x, 0, 9, h);
     }
+  });
+}
+
+function mallScreen() {
+  const random = randomStream(301);
+  return canvasMap(1536, 864, (c, w, h) => {
+    c.fillStyle = "#102357";
+    c.fillRect(0, 0, w, h);
+    const panels = ["#143c88", "#0b2b69", "#0c5eb1", "#087abe", "#333177", "#1c2767", "#00589b"];
+    for (let y = -1; y < 10; y++) {
+      for (let x = -1; x < 16; x++) {
+        c.fillStyle = panels[Math.floor(random() * panels.length)];
+        c.save();
+        c.translate(x * 112 + (y % 2) * 56, y * 94);
+        c.transform(1, -0.32, -0.56, 1, 0, 0);
+        c.fillRect(0, 0, 113, 114);
+        c.restore();
+      }
+    }
+    const shadow = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, 680);
+    shadow.addColorStop(0, "#071338db");
+    shadow.addColorStop(1, "#09164400");
+    c.fillStyle = shadow;
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = "#ffffff";
+    c.font = "bold 109px Georgia";
+    c.fillText("CF", 347, 461);
+    c.font = "82px Arial";
+    c.fillText("Toronto Eaton", 539, 434);
+    c.fillText("Centre", 539, 522);
+    c.fillStyle = "#0002";
+    for (let i = 0; i < h; i += 3) c.fillRect(0, i, w, 1);
   });
 }
 
@@ -430,8 +482,47 @@ export function applyMaterials(model, maps, citySigns) {
   for (const key of ["entryglass", "stadiumglass", "door", "balcony", "facade", "sand", "slate"]) {
     settings[key] = { map: windows(key), metalness: 0.65, roughness: 0.115, envMapIntensity: 1.15 };
   }
+  const sprayTime = { value: 0 };
   if (citySigns) citySigns(settings);
   else {
+    Object.assign(settings, nathanPhillipsMaterials(model));
+    settings.granite = surface("paving", 0x858489, 0.28);
+    settings.sankofalight = { color: 0xfff8d9, emissive: 0xffecb2, emissiveIntensity: 1.8 };
+    settings.sankofawater = {
+      color: 0xbce4ec,
+      transparent: true,
+      opacity: 0.38,
+      depthWrite: false,
+      roughness: 0.23,
+      emissive: 0x709fb7,
+      onBeforeCompile(shader) {
+        shader.uniforms.sprayTime = sprayTime;
+        shader.vertexShader =
+          "uniform float sprayTime;\n" +
+          shader.vertexShader.replace(
+            "#include <begin_vertex>",
+            `#include <begin_vertex>
+          float phase = dot(position.xz, vec2(0.78, 0.54));
+          float lift = .75 + .24 * sin(phase + 2.35 * sprayTime) + .07 * sin(phase * 2. + 9. * sprayTime);
+          float rise = max(0., position.y - .23);
+          transformed.y = .23 + lift * rise;
+          transformed.xz += vec2(sin(phase + 2. * sprayTime), cos(phase + sprayTime)) * .08 * rise * rise;`,
+          );
+      },
+    };
+    settings.rotunda = {
+      map: windows("entryglass"),
+      color: 0xbffaff,
+      metalness: 0.61,
+      roughness: 0.09,
+      envMapIntensity: 2.3,
+    };
+    settings.mintglass = { color: 0xa9d7d5, roughness: 0.21, metalness: 0.25 };
+    for (const [key, map] of [
+      ["squarescreens", squareScreens(canvasMap)],
+      ["mallled", mallScreen()],
+    ])
+      settings[key] = { map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 1.06, roughness: 0.48 };
     settings.patina = { color: 0x527f76, metalness: 0.34, roughness: 0.56 };
     settings.buffstone = { ...surface("concrete", 0xe0c99f), emissive: 0x302613 };
     settings.limestone = { ...surface("concrete", 0xfff3e1, 0.32), emissive: 0x393327 };
@@ -454,7 +545,18 @@ export function applyMaterials(model, maps, citySigns) {
       roughness: 0.29,
     };
     for (const [key, design] of Object.entries(signs)) settings[key] = { map: lettering(design) };
-    for (const key of ["eaton", "eatoncf", "eatonentry", "square", "royalyork"]) {
+    for (const key of [
+      "eaton",
+      "eatoncf",
+      "eatonentry",
+      "square",
+      "royalyork",
+      "hm",
+      "retail",
+      "cinema",
+      "tenor",
+      "skates",
+    ]) {
       const map = settings[key].map;
       Object.assign(settings[key], { emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.65 });
     }
@@ -496,6 +598,10 @@ export function applyMaterials(model, maps, citySigns) {
       side: T.DoubleSide,
       ...settings[name],
     });
+    if (name === "sankofawater")
+      mesh.material.onBeforeRender = () => {
+        sprayTime.value = performance.now() / 1000;
+      };
     if (["rogers", "parking", "aquarium", "banner"].includes(name)) mesh.material.side = 0;
     mesh.castShadow = !["asphalt", "white", "yellow", "grass", "path", "gutter", "lake"].includes(name);
     mesh.receiveShadow = true;

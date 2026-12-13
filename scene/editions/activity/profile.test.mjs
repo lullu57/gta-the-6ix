@@ -27,6 +27,8 @@ for (const city of ["nyc", "beirut", "dubai"]) {
         "surfaces.js",
         "shopfronts.js",
         "union-station.js",
+        "square-screens.js",
+        "nathan-phillips.js",
         "spatial.js",
         "three.js",
       ])
