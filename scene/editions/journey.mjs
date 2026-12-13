@@ -7,6 +7,7 @@ const [city, mode = "tour"] = process.argv.slice(2);
 const [port, code, destination] = {
   dubai: [8795, "DXB", "Marina"],
   beirut: [8785, "BEY", "Cedars"],
+  sf: [8805, "SFO", "Berkeley"],
   nyc: [8775, "JFK", "Brooklyn"],
 }[city];
 const browser = await chromium.launch({

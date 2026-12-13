@@ -14,7 +14,7 @@ const paths = {
   crossings: [],
 };
 
-for (const city of ["nyc", "beirut", "dubai"]) {
+for (const city of ["nyc", "beirut", "dubai", "sf"]) {
   test(city + " applies local activity to traffic and to stable sidewalk occupants", async () => {
     const dir = await mkdtemp(join(tmpdir(), "city-activity-"));
     try {

@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { stageGame } from "./game.mjs";
 
 const [city, phase] = process.argv.slice(2);
-if (!["beirut", "dubai"].includes(city)) throw Error("Expected beirut or dubai");
+if (!["beirut", "dubai", "sf"].includes(city)) throw Error("Expected beirut, dubai or sf");
 const repo = resolve(import.meta.dir, "../..");
 process.chdir(repo);
 const base = resolve(process.env.DRIVE_BUILDS || "/Volumes/Exact/cache/build");
@@ -64,7 +64,8 @@ def parts(`,
     replace(await read("scene/nyc/layout.py"), 'not name.endswith("Street")', "not name or width < 6"),
   );
   await put("scene/geography/setbacks.py", await read("scene/nyc/setbacks.py"));
-  for (const file of ["area.py", "footways.py"]) await put("scene/" + file, await read("scene/" + file));
+  for (const file of ["area.py", "footways.py", "storefronts.py"])
+    await put("scene/" + file, await read("scene/" + file));
   await copy(source(city + ".json"), "scene/survey.json");
   await copy(join(import.meta.dir, "layout.py"), "scene/geography/layout.py");
   if (await Bun.file(source("landmarks.py")).exists())

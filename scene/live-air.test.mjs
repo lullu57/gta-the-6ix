@@ -110,6 +110,7 @@ test("regional feeds isolate game origins, caches and local metre projections", 
   const regions = [
     ["nyc", 8775, "JBU123", 40.7579, -73.9855, 111100, 84440, "40.72/lon/-73.99/dist/22"],
     ["beirut", 8785, "MEA703", 33.8938, 35.5018, 111100, 92350, "33.9/lon/35.65/dist/70"],
+    ["sf", 8805, "UAL415", 37.794, -122.397, 111000, 88080, "37.78/lon/-122.36/dist/17"],
     ["dubai", 8795, "FDB344", 25.1972, 55.2744, 110780, 100800, "25.1/lon/55.27/dist/22"],
   ];
   const calls = [];

@@ -11,6 +11,14 @@ const sites = {
     pitch: -0.08,
     accent: "#224d7c",
   },
+  "San Francisco": {
+    name: "Embarcadero",
+    road: "THE EMBARCADERO",
+    roof: [14, 65.32, -198],
+    lookAt: [-122, -339],
+    pitch: -0.13,
+    accent: "#b7472d",
+  },
   Dubai: {
     name: "Downtown",
     road: "THE BOULEVARD",
@@ -51,7 +59,7 @@ const levels = {
 
 if (site) {
   const [x, y, z] = site.roof;
-  const [tx, tz] = place.tower;
+  const [tx, tz] = site.lookAt ?? place.tower;
   levels.roof = [-8400, x, y, z, Math.atan2(x - tx, z - tz)];
   // streets and terrain now extend through the old interior coordinates.
   // put the enclosed floors below terrain and keep physics coordinates local.

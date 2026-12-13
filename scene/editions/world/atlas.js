@@ -201,7 +201,8 @@ export function createAtlas({
         ),
     )
     .map(([name, x, z]) => ({ name, x, z }));
-  const pins = [...airportsList, ...towns];
+  const islands = (data.flyovers ?? []).map(([name, x, z]) => ({ name, x, z, flyOnly: true }));
+  const pins = [...airportsList, ...towns, ...islands];
   const dock = document.createElement("div");
   dock.className = "journey-dock";
   dock.innerHTML = `
@@ -264,6 +265,7 @@ export function createAtlas({
   choice.add(dropped);
   for (const [title, entries] of [
     ["Airports", airportsList],
+    ["Islands", islands],
     ["Places", [...towns].sort((a, b) => a.name.localeCompare(b.name))],
   ]) {
     if (!entries.length) continue;
@@ -271,7 +273,7 @@ export function createAtlas({
     group.label = title;
     for (const item of entries) {
       const option = new Option(
-        item.airport ? item.name + " · Airport" : item.name,
+        item.airport ? item.name + " · Airport" : item.flyOnly ? item.name + " · Fly over" : item.name,
         String(pins.indexOf(item)),
       );
       if (item.airport) option.title = item.airport.name;
@@ -417,7 +419,7 @@ export function createAtlas({
   }
   function select(pin, reveal = false) {
     const inside = inBounds(pin);
-    access = inside ? (pin.custom ? pickRoad(pin) : nearest(pin.x, pin.z)) : null;
+    access = inside && !pin.flyOnly ? (pin.custom ? pickRoad(pin) : nearest(pin.x, pin.z)) : null;
     // the road index returns the starting position with infinite distance when it misses.
     if (access && (access.distance === Infinity || !inBounds(access) || !Number.isFinite(access.heading)))
       access = null;

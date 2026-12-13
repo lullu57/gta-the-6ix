@@ -1,0 +1,37 @@
+import * as courses from "./courses.js";
+import { citySigns } from "./signs.js";
+
+export const place = {
+  ...courses,
+  title: "San Francisco Drive",
+  city: "San Francisco",
+  plate: "California",
+  prefixes: ["SF", "SFO", "OAK", "BAY", "CAL"],
+  slogan: "The Golden State",
+  district: "Embarcadero",
+  key: "sf-drive",
+  latitude: 37.794,
+  longitude: -122.397,
+  timeZone: "America/Los_Angeles",
+  startHour: 16.5,
+  roadFog: 0.00068,
+  routeLabel: "Ferry Building",
+  intro: [0.31, 0.119],
+  tower: [-157, -300, 74],
+  towerName: "Ferry Building",
+  taxis: false,
+  airline: "PACIFIC AIR",
+  registration: "N415SF",
+  flight: true,
+  regional: true,
+  utcOffset: -8,
+  rail: false,
+  surveys: false,
+  ghosts: false,
+  citySigns,
+  customBuilding: ([x, z]) =>
+    Math.hypot(x + 8664.7, z + 12257.9) < 1 ||
+    Math.hypot(x + 929.4, z - 778.1) < 1 ||
+    Math.hypot(x + 3621.9, z - 2284) < 1,
+  highways: async (context) => (await import("./bay-bridges.js")).bridges(context),
+};

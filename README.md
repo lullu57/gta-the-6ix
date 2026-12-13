@@ -31,7 +31,7 @@ Run `./play-new-york` for [Midtown Drive](http://127.0.0.1:8775/). The first lau
 
 You start on Seventh Avenue facing Times Square. Hold **W** to drive through the plaza district or follow the teal route to the Empire State Building. Press **M** to choose a race, a job or a landmark and **E** to get out and walk. Click the clock for time and weather. Press **O** for the regional atlas. Try routing to Brooklyn, starting a time trial or flying over the Hudson. **B** opens nearby train departures. For a flight from JFK, LaGuardia or Newark, select the airport in the atlas.
 
-Run `./play-city beirut` for [Beirut Drive](http://127.0.0.1:8785/) or `./play-city dubai` for [Dubai Drive](http://127.0.0.1:8795/). These three [regional editions](scene/editions/README.md) share the atlas, transit and airport controls. The controls below describe Toronto.
+Run `./play-city beirut` for [Beirut Drive](http://127.0.0.1:8785/), `./play-city dubai` for [Dubai Drive](http://127.0.0.1:8795/) or `./play-city sf` for [San Francisco Drive](http://127.0.0.1:8805/). These four [regional editions](scene/editions/README.md) share the atlas, transit and airport controls. The controls below describe Toronto.
 
 All four games use the same map controls. Use the crosshair to find your position and the four corners to fit the map. The pin marks the proposed arrival on a road, which can be a few metres from your click. You can dismiss it without moving. Zoom in before picking a lane, especially where the Gardiner crosses local streets. Toronto supports driving within the playable downtown district and on the elevated expressway. For a wider view in the other games, select **All Lebanon**, **All New York** or **All Dubai** and tap a place name to zoom in.
 

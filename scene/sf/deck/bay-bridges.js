@@ -1,0 +1,403 @@
+// one sampled surface drives road users, traffic and every beam of the crossing.
+import * as T from "./three.js";
+import { sunlight } from "./time.js";
+import { bayLandmarks } from "./bay-landmarks.js";
+
+const lerp = (a, b, t) => a + (b - a) * t;
+const amber = 0xffd699,
+  red = 0xc63c21,
+  coral = 0xe95931,
+  oxblood = 0x8d2e21,
+  steel = 0x89979c,
+  light = 0xd9e0e1,
+  slate = 0x4c5a63,
+  concrete = 0xbcbab4;
+const up = new T.Vector3(0, 1, 0);
+
+function frame(a, b) {
+  const d = b.clone().sub(a),
+    length = Math.hypot(d.x, d.z);
+  const right = new T.Vector3(-d.z / length, 0, d.x / length);
+  return (t, side = 0, h = 0) => a.clone().lerp(b, t).addScaledVector(right, side).addScaledVector(up, h);
+}
+
+// group repeated members into a small set of instanced draws per crossing.
+function construction(scene, name) {
+  const layers = [[], [], []],
+    group = new T.Group();
+  group.name = name;
+  const dummy = new T.Object3D(),
+    axis = new T.Vector3(0, 0, 1);
+  const add = (a, b, w, h, color, layer = 0) => {
+    const delta = b.clone().sub(a),
+      length = delta.length();
+    if (length < 0.001) return;
+    dummy.position.lerpVectors(a, b, 0.5);
+    dummy.scale.set(w, h, length);
+    if (Math.abs(delta.y) < length * 0.995)
+      dummy.rotation.set(-Math.asin(delta.y / length), Math.atan2(delta.x, delta.z), 0, "YXZ");
+    else dummy.quaternion.setFromUnitVectors(axis, delta.normalize());
+    dummy.updateMatrix();
+    layers[layer].push([dummy.matrix.clone(), color]);
+  };
+  const road = (a, b, w, h, color) => add(a, b, w, h, color, 1);
+  const lamp = (a, b, w, h, color = amber) => add(a, b, w, h, color, 2);
+  const geometry = new T.BoxGeometry();
+  const materials = [
+    new T.MeshStandardMaterial({ roughness: 0.7, metalness: 0.25 }),
+    new T.MeshStandardMaterial({ roughness: 0.94 }),
+    new T.MeshBasicMaterial({ toneMapped: false }),
+  ];
+  return {
+    add,
+    road,
+    lamp,
+    group,
+    finish() {
+      layers.forEach((entries, i) => {
+        const mesh = new T.InstancedMesh(geometry, materials[i], entries.length);
+        const tint = new T.Color();
+        for (let j = 0; j < entries.length; j++) {
+          mesh.setMatrixAt(j, entries[j][0]);
+          mesh.setColorAt(j, tint.setHex(entries[j][1]));
+        }
+        mesh.receiveShadow = i !== 2;
+        mesh.computeBoundingSphere();
+        group.add(mesh);
+        entries.length = 0;
+      });
+      scene.add(group);
+    },
+    update(night) {
+      materials[2].color.setScalar(0.52 + night * 2.6);
+    },
+    dispose() {
+      group.removeFromParent();
+      for (const m of group.children) m.dispose();
+      geometry.dispose();
+      for (const m of materials) m.dispose();
+    },
+  };
+}
+
+function roadway(batch, section, chainage) {
+  const { add, road, lamp } = batch,
+    { a, b, width, lane } = section;
+  const gate = lane < 3,
+    len = a.distanceTo(b),
+    at = frame(a, b),
+    extension = Math.min(0.11, 0.096 / len);
+  const barrier = gate ? red : light,
+    lines = gate ? 3 : 5;
+  const tunnel = !gate && a.z < -2650 && a.z > -2890;
+  const separate = !gate && a.z < -3170;
+  // edge thickness is visible from below. the two decks of the west span
+  // share their structural truss but have independent traffic surfaces.
+  road(at(-extension, 0, -0.44), at(1 + extension, 0, -0.44), 2 * width + 0.16, 1.12, 0x42464b);
+  for (const sign of [-1, 1]) {
+    const side = gate && sign < 0 ? -4.29 : sign * (width - 0.16);
+    if (gate && sign === -1) {
+      add(at(0, side, 0.36), at(1, side, 0.36), 0.32, 0.57, concrete);
+    } else {
+      add(at(0, side, 0.4), at(1, side, 0.4), 0.34, 0.66, barrier);
+      for (const y of [0.85, 1.15]) add(at(0, side, y), at(1, side, y), 0.11, 0.1, barrier);
+      for (let step = 0; step < len; step += 3.4)
+        add(at(step / len, side, 0.66), at(step / len, side, 1.18), 0.09, 0.09, barrier);
+    }
+    road(
+      at(0, side - sign * 0.35, 0.134),
+      at(1, side - sign * 0.35, 0.134),
+      0.14,
+      0.013,
+      sign < 0 ? 0xeab441 : 0xe0e0d8,
+    );
+    if (tunnel) {
+      add(at(0, side, 3.62), at(1, side, 3.62), 0.36, 7.5, concrete);
+      lamp(at(0, side * 0.93, 5.97), at(0.6, side * 0.93, 5.97), 0.18, 0.14);
+    }
+  }
+  if (tunnel) add(at(0, 0, 7.2), at(1, 0, 7.2), width * 2, 0.64, concrete);
+  for (let x = 1; x < lines; x++) {
+    const q = ((2 * x) / lines - 1) * (width - 0.41);
+    for (let m = Math.floor(chainage / 11) * 11; m < chainage + len; m += 11) {
+      const t = Math.max(0, (m - chainage) / len),
+        u = Math.min(1, (m + 4.1 - chainage) / len);
+      if (u > t) road(at(t, q, 0.137), at(u, q, 0.137), 0.136, 0.013, 0xededdb);
+    }
+  }
+  const pole = gate ? red : steel;
+  const s = (Math.ceil(chainage / 46) * 46 - chainage) / len;
+  if (s < 1 && !tunnel && (lane !== 3 || separate)) {
+    const post = width - 0.08;
+    add(at(s, post, 0.7), at(s, post, 8.2), 0.16, 0.16, pole);
+    add(at(s, post, 8.2), at(s, post - 0.9, 9.15), 0.14, 0.14, pole);
+    add(at(s, post - 0.9, 9.15), at(s, post - 2.2, 9.15), 0.12, 0.12, pole);
+    lamp(at(s, post - 2.2, 9), at(s, post - 3.1, 9), 0.45, 0.17);
+  }
+  if (gate) {
+    road(at(0, width + 1.3, -0.18), at(1, width + 1.3, -0.18), 2.7, 0.68, concrete);
+    for (const y of [0.56, 1.3]) add(at(0, width + 2.55, y), at(1, width + 2.55, y), 0.14, 0.13, red);
+    for (let t = 0; t < 1; t += 2.4 / len)
+      add(at(t, width + 2.55, 0.1), at(t, width + 2.55, 1.3), 0.085, 0.09, red);
+  }
+  // on the west span the two mapped centrelines are about 3.4 m apart.
+  // place the truss outside the full width of both sets of traffic.
+  const sides = gate ? [width + 1.9] : [-width - 3.9, width + 0.28];
+  if (lane === 4 && a.z < -740 && a.z > -2930 && !tunnel) {
+    road(at(-extension, -width - 1.84, -0.5), at(1 + extension, -width - 1.84, -0.5), 3.8, 1, steel);
+  }
+  if (lane === 3 && !tunnel && a.z < -740 && a.z > -2930) {
+    add(at(0, -width - 3.6, 8.47), at(0, width + 0.3, 8.47), 0.5, 0.96, steel);
+    for (const q of [-6.8, 6.8]) {
+      add(at(0, q, 8.28), at(1, q, 8.28), 0.36, 0.7, slate);
+      lamp(at(0.1, q, 7.9), at(0.33, q, 7.9), 0.35, 0.12);
+    }
+  }
+  if (gate || (lane === 4 && a.z < -740 && a.z > -2930 && !tunnel))
+    for (const q of sides) {
+      const h = gate ? 7.6 : 10.1,
+        tone = gate ? red : steel;
+      add(at(0, q, -h), at(1, q, -h), 0.62, 0.63, tone);
+      add(at(0, q, -h), at(0, q, 0), 0.49, 0.48, tone);
+      add(at(0, q, -h), at(0.5, q, -0.5), 0.33, 0.38, tone);
+      add(at(0.5, q, -0.5), at(1, q, -h), 0.33, 0.38, tone);
+    }
+  if (
+    ((separate && a.z < -3800) || (gate && a.x < -3580)) &&
+    Math.floor((chainage + len) / 87) > Math.floor(chainage / 87)
+  ) {
+    const q = at(0, 0, -1);
+    add(q, new T.Vector3(q.x, -4, q.z), 4.7, 7, concrete);
+    add(at(0, -width, -1.35), at(0, width, -1.35), 4.5, 1.8, concrete);
+  }
+  return chainage + len;
+}
+
+function suspension(batch, from, to, sideSpan, top, gate, center) {
+  const { add, lamp } = batch;
+  const span = Math.hypot(to.x - from.x, to.z - from.z),
+    at = frame(from, to);
+  const width = gate ? 13.6 : 13.1,
+    shade = gate ? red : steel;
+  const pt = (m, q, y) => at(m / span, q).setY(y);
+  for (const m of [0, span]) {
+    const deck = at(m / span).y;
+    for (const side of [-1, 1]) {
+      const q = side * (width + 2.1);
+      add(pt(m, q, -4), pt(m, q, 7), 19, 21, concrete);
+      for (let n = 0; n < 5; n++) {
+        const lo = 7 + ((top - 7) * n) / 5,
+          hi = 7 + ((top - 7) * (n + 1)) / 5;
+        const w = gate ? 10 - n * 1.22 : 6.5 - n * 0.58;
+        add(pt(m, q, lo), pt(m, q, hi), w, w + 1.2, shade);
+        for (const k of [-1, 1])
+          add(
+            pt(m + k * (w + 1.2) * 0.49, q, lo),
+            pt(m + k * (w + 1.2) * 0.49, q, hi),
+            1.25,
+            w * 0.67,
+            gate ? coral : light,
+          );
+      }
+      lamp(pt(m, q, top), pt(m, q, top + 1.7), 1.16, 1.16, 0xff4533);
+    }
+    for (const h of [9, deck - 16, deck + 24, lerp(deck, top, 0.46), lerp(deck, top, 0.72), top - 8]) {
+      add(pt(m, -width, h), pt(m, width, h), 5.4, gate ? 6 : 3.9, shade);
+      add(pt(m, -width, h + 2.2), pt(m, width, h + 2.2), 5.7, 0.55, gate ? oxblood : slate);
+      if (gate && h > deck) {
+        for (let q = -11; q <= 11; q += 2.2)
+          add(pt(m - 2.75, q, h - 2.25), pt(m - 2.75, q, h + 2.15), 0.29, 0.4, oxblood);
+      }
+    }
+    if (!gate)
+      for (let k = 0; k < 3; k++)
+        for (const s of [-1, 1]) {
+          const y = deck + 24 + ((top - deck - 32) * k) / 3;
+          add(pt(m, -s * width, y), pt(m, s * width, y + (top - deck - 32) / 3), 1.42, 1.38, steel);
+        }
+  }
+  for (const side of [-1, 1]) {
+    const q = side * width;
+    for (const [start, end] of [
+      [-sideSpan, 0],
+      [0, span],
+      [span, span + sideSpan],
+    ]) {
+      const count = Math.round((end - start) / 14.9);
+      let last;
+      for (let i = 0; i <= count; i++) {
+        const t = i / count,
+          m = lerp(start, end, t);
+        const curve = start === 0 ? (2 * t - 1) ** 2 : start < 0 ? t ** 1.75 : (1 - t) ** 1.75;
+        const offset = at(m / span, q).sub(at(m / span));
+        const foot = center(at(m / span)).add(offset);
+        const cable = foot.clone().setY(lerp(foot.y + (start === 0 ? 12 : 2), top - 2, curve));
+        if (last) add(last, cable, gate ? 1 : 0.8, gate ? 1 : 0.8, shade);
+        if (i > 0 && i < count) add(foot.addScaledVector(up, -4), cable, 0.114, 0.114, shade);
+        last = cable;
+      }
+    }
+  }
+}
+
+// use the same sampled alignment and grade as the tyres. the cable side spans
+// follow bends on the approaches and the main towers straddle both roadways.
+function station(lane, axis, value) {
+  const section = lane.find(({ a, b }) => (value - a[axis]) * (value - b[axis]) <= 0);
+  if (!section) throw Error("bridge member lies beyond the roadway");
+  const { a, b } = section;
+  return a.clone().lerp(b, (value - a[axis]) / (b[axis] - a[axis]));
+}
+
+function architecture(gold, bay, lanes) {
+  const p = (x, y, z) => new T.Vector3(x, y, z);
+  const golden = ({ x }) => station(lanes[1], "x", x).lerp(station(lanes[2], "x", x), 0.5);
+  suspension(gold, golden({ x: -1911 }), golden({ x: -3185 }), 334, 227, true, golden);
+  const west = ({ z }) => {
+    const top = station(lanes[4], "z", z);
+    const lower = station(lanes[3], "z", z);
+    return top.clone().lerp(lower, 0.5).setY(top.y);
+  };
+  const tower = (s) => west({ z: -583 - (2035 * s) / 3143 });
+  for (const s of [665, 2076]) suspension(bay, tower(s), tower(s + 704), 337, 158, false, west);
+  const anchor = tower(1720);
+  bay.add(anchor.clone().setY(-5), anchor.clone().setY(anchor.y - 13), 29, 34, concrete);
+  // the east span has a single white mast between the parallel viaducts.
+  const mast = west({ z: -3501 }).setY(0);
+  for (const side of [-1, 1]) {
+    const foot = mast.clone().add(p(side * 6, 0, 0)),
+      tip = mast.clone().add(p(side * 1.6, 160, 0));
+    bay.add(foot, tip, 6.2, 6.2, light);
+    bay.lamp(tip, tip.clone().add(p(0, 2, 0)), 1, 1, 0xff5233);
+    for (const dir of [-1, 1]) {
+      let last = tip;
+      const count = dir === 1 ? 14 : 26;
+      for (let i = 1; i <= count; i++) {
+        const t = i / count;
+        const m = dir * t * (dir === 1 ? 174 : 385);
+        const base = station(lanes[side > 0 ? 3 : 4], "z", mast.z + m * 0.83);
+        base.x += side * 12.4;
+        const cable = base.clone().lerp(tip, (1 - t) ** 1.6);
+        bay.add(last, cable, 0.86, 0.86, light);
+        if (i < count) bay.add(base, cable, 0.16, 0.16, light);
+        last = cable;
+      }
+    }
+  }
+}
+
+export async function bridges({ scene, data, height, signal, roads }) {
+  const response = await fetch(new URL("bridges.bin", import.meta.url), { signal });
+  if (!response.ok) throw Error("Missing bay bridge profiles");
+  const bytes = new Float32Array(await response.arrayBuffer());
+  const gold = construction(scene, "Golden Gate Bridge"),
+    bay = construction(scene, "San Francisco–Oakland Bay Bridge");
+  // the upper approach meets grade over the same street as the lower
+  // approach. cut away only the overlapping lip for a car entering underneath.
+  const lip = construction(scene, "West approach");
+  const sections = new Map(),
+    lanes = [[], [], [], [], []];
+  for (let j = 0; j < bytes.length; j += 12) {
+    const [x, z, y, u, v, h, width, lane, r, k, i, count] = bytes.subarray(j, j + 12);
+    const s = { a: new T.Vector3(x, y, z), b: new T.Vector3(u, h, v), width, lane, r, k, i, count };
+    const key = r * 65536 + k;
+    if (!sections.has(key)) sections.set(key, []);
+    sections.get(key).push(s);
+    lanes[lane].push(s);
+  }
+  for (let id = 1; id <= 4; id++) {
+    const field = lanes[id];
+    field.sort((a, b) =>
+      id <= 2 ? (a.a.x - b.a.x) * (id === 1 ? -1 : 1) : (a.a.z - b.a.z) * (id === 3 ? -1 : 1),
+    );
+    let chainage = 0;
+    for (const s of field) {
+      const batch = id <= 2 ? gold : id === 4 && s.a.z > -740 ? lip : bay;
+      chainage = roadway(batch, s, chainage);
+    }
+  }
+  const sites = construction(scene, "Landmarks of the bay");
+  bayLandmarks(sites, height);
+  sites.finish();
+  architecture(gold, bay, lanes);
+  lip.finish();
+  gold.finish();
+  bay.finish();
+  function rise(r, k, t, x, z) {
+    const span = sections.get(r * 65536 + k);
+    if (!span) return;
+    const scaled = t * span.length;
+    const index = Math.min(span.length - 1, Math.floor(scaled));
+    const { a, b } = span[index],
+      f = scaled - index;
+    return lerp(a.y, b.y, f) - height(x ?? lerp(a.x, b.x, f), z ?? lerp(a.z, b.z, f));
+  }
+  // the atlas passes the projected road point, including on overlaid carriageways.
+  const launches = ["Golden Gate Bridge", "Golden Gate south", "Bay Bridge", "Bay Bridge west"].map(
+    (label, i) => {
+      const pin = data.places.find(([name]) => name === label);
+      const { x, z } = roads.nearest(pin[1], pin[2]);
+      return { x, z, lane: i + 1 };
+    },
+  );
+  function arrival(pin) {
+    const lane = launches.find((p) => Math.hypot(p.x - pin.x, p.z - pin.z) < 0.2)?.lane;
+    if (!lane) return;
+    const s = lanes[lane].reduce((best, p) =>
+      Math.hypot(p.a.x - pin.x, p.a.z - pin.z) < Math.hypot(best.a.x - pin.x, best.a.z - pin.z) ? p : best,
+    );
+    const { a, b, r, k, i, count } = s;
+    const x = (a.x + b.x) / 2,
+      z = (a.z + b.z) / 2,
+      t = (i + 0.5) / count;
+    return {
+      x,
+      z,
+      r,
+      k,
+      t,
+      heading: Math.atan2(b.x - a.x, a.z - b.z),
+      width: data.roads[r][1],
+      distance: Math.hypot(x - pin.x, z - pin.z),
+      name: data.roads[r][0],
+      rise: rise(r, k, t, x, z),
+    };
+  }
+  return {
+    rise,
+    arrival,
+    // an atlas arrival can be at rest until the first physics tick. use the
+    // grade of that carriageway instead of probing across both decks.
+    position(pose, hit) {
+      const path = sections.get(hit.r * 65536 + hit.k);
+      if (!path || pose.walking || hit.distance > path[0].width) return false;
+      const s = path[Math.min(path.length - 1, Math.floor(hit.t * path.length))];
+      const { a, b } = s;
+      pose.roadY = height(pose.x, pose.z) + hit.rise + 0.12;
+      pose.roadPitch = Math.atan2(
+        (b.y - a.y) * Math.cos(pose.heading - hit.heading),
+        Math.hypot(b.x - a.x, b.z - a.z),
+      );
+      pose.carriageway = s.lane;
+      return true;
+    },
+    replaces: (r, k) => sections.has(r * 65536 + k),
+    update(p, flight, weather, hour) {
+      const night = sunlight(hour).lights;
+      gold.group.visible = Math.hypot(p.x + 2700, p.z - 7140) < (flight ? 22000 : 3900);
+      bay.group.visible = Math.hypot(p.x + 1700, p.z + 3080) < (flight ? 22000 : 5900);
+      lip.group.visible = bay.group.visible && (!!flight || p.carriageway !== 3 || p.z < -790);
+      lip.update(night);
+      gold.update(night);
+      bay.update(night);
+      sites.update(night);
+      if (!flight && p.carriageway >= 3 && p.z < -2580 && p.z > -2950) p.tunnel = true;
+    },
+    dispose() {
+      lip.dispose();
+      gold.dispose();
+      bay.dispose();
+      sites.dispose();
+    },
+  };
+}

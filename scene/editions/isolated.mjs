@@ -6,6 +6,7 @@ const builds = [
   [8775, "midtown-drive"],
   [8785, "beirut-drive"],
   [8795, "dubai-drive"],
+  [8805, "sf-drive"],
 ];
 const hashes = new Map();
 for (const [port, name] of builds) {

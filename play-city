@@ -4,7 +4,8 @@ cd -P "$(dirname "$0")"
 case "${1:-}" in
   beirut) port=8785 ;;
   dubai) port=8795 ;;
-  *) echo "usage: ./play-city beirut|dubai [--rebuild|--refresh] [--no-open|--build-only]" >&2; exit 1 ;;
+  sf) port=8805 ;;
+  *) echo "usage: ./play-city beirut|dubai|sf [--rebuild|--refresh] [--no-open|--build-only]" >&2; exit 1 ;;
 esac
 city=$1
 shift

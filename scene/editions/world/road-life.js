@@ -4,12 +4,16 @@ import { canvasMap } from "./surfaces.js";
 import { sunlight } from "./time.js";
 
 const dubai = place.key === "dubai-drive",
-  ny = place.key === "midtown-drive";
-const stores = ny
-  ? ["FIFTH & FINCH   DELI", "ORCHARD   COFFEE", "EAST RIVER   PIZZA", "STATION   DRUGS"]
-  : dubai
-    ? ["NOOR   •   نور", "KARAK   •   كرك", "OASIS MARKET   •   الواحة", "SAFA   •   الصفا"]
-    : ["FOURNIL   •   فرن", "CAFÉ SOUK   •   قهوة", "MAISON DU CÈDRE   •   الأرز", "ZAYTOUN   •   زيتون"];
+  ny = place.key === "midtown-drive",
+  sf = place.key === "sf-drive",
+  usa = ny || sf;
+const stores = sf
+  ? ["GOLDEN GATE   BAKERY", "PACIFIC   COFFEE", "NORTH BEACH   PIZZA", "BAYVIEW   MARKET"]
+  : ny
+    ? ["FIFTH & FINCH   DELI", "ORCHARD   COFFEE", "EAST RIVER   PIZZA", "STATION   DRUGS"]
+    : dubai
+      ? ["NOOR   •   نور", "KARAK   •   كرك", "OASIS MARKET   •   الواحة", "SAFA   •   الصفا"]
+      : ["FOURNIL   •   فرن", "CAFÉ SOUK   •   قهوة", "MAISON DU CÈDRE   •   الأرز", "ZAYTOUN   •   زيتون"];
 const arabic = {
   "Burj Khalifa": "برج خليفة",
   "Dubai Mall": "دبي مول",
@@ -79,20 +83,20 @@ function storefronts(places) {
           }
         }
       } else {
-        c.fillStyle = ny ? "#075f47" : dubai ? "#0c488d" : "#125a94";
+        c.fillStyle = usa ? "#075f47" : dubai ? "#0c488d" : "#125a94";
         c.fillRect(0, 0, 384, 128);
         c.strokeStyle = "#f8f7e7";
         c.lineWidth = 4;
         c.strokeRect(6, 6, 372, 116);
         c.fillStyle = c.strokeStyle;
         c.font = "bold 38px Arial";
-        c.fillText(name, 224, ny ? 58 : 84, 279);
-        if (!ny) {
+        c.fillText(name, 224, usa ? 58 : 84, 279);
+        if (!usa) {
           c.font = "bold 32px Arial";
           c.fillText(arabic[name] ?? (dubai ? "دبي" : "لبنان"), 224, 38, 271);
         } else {
           c.font = "bold 16px Arial";
-          c.fillText("NEW  YORK", 224, 95);
+          c.fillText(sf ? "BAY  AREA" : "NEW  YORK", 224, 95);
         }
         c.beginPath();
         c.moveTo(47, 94);
@@ -218,6 +222,7 @@ function neighborhood(pose, roads, data, clear) {
           name,
           width,
           layer,
+          bridge: sf && roads.highways?.replaces(r, k),
           one,
           x,
           z,
@@ -362,7 +367,7 @@ export function createRoadLife({ scene, data, height, roads, cars, signal }) {
     let signs = 0;
     for (const s of near) {
       if (s.distance > 270 ** 2 || sites.length >= 165) break;
-      if (s.layer || s.width < 5.1) continue;
+      if (s.layer || s.bridge || s.width < 5.1) continue;
       const { dx, dz, width } = s;
       const yaw = Math.atan2(-dx, -dz);
       const start = ((s.id * 13) % 23) + 4;
@@ -375,7 +380,13 @@ export function createRoadLife({ scene, data, height, roads, cars, signal }) {
           z = s.z + d * dz + dx * offset;
         if ((x - poseX) ** 2 + (z - poseZ) ** 2 > 270 ** 2 || !available(x, z)) continue;
         if (sites.some((p) => (x - p[0]) ** 2 + (z - p[1]) ** 2 < 9 ** 2)) continue;
-        if (near.some((t) => t !== s && !t.layer && dist2(t, x, z) < (t.width / 2 + 1) ** 2)) continue;
+        if (
+          near.some(
+            (t) =>
+              t !== s && (!t.layer || t.bridge) && dist2(t, x, z) < (t.bridge ? 14 : t.width / 2 + 1) ** 2,
+          )
+        )
+          continue;
         if (
           blocks.some(([u, v, w, l, , a]) => {
             const c = Math.cos(a),
@@ -579,7 +590,7 @@ export function createRoadLife({ scene, data, height, roads, cars, signal }) {
       lane: { s, dir },
       t,
     } = v;
-    const y = height(x, z) + roads.rise(s.r, s.k, t) + 0.16;
+    const y = height(x, z) + roads.rise(s.r, s.k, t, x, z) + 0.16;
     const dx = Math.sin(yaw),
       dz = Math.cos(yaw);
     const slope = height(x + dx, z + dz) - height(x - dx, z - dz);

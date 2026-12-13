@@ -6,6 +6,7 @@ const paths = new Map([
   ["toronto-drive", "/flights"],
   ["midtown-drive", "/flights/nyc"],
   ["beirut-drive", "/flights/beirut"],
+  ["sf-drive", "/flights/sf"],
   ["dubai-drive", "/flights/dubai"],
 ]);
 const endpoint = paths.has(place.key) ? (hosted ? "" : "http://127.0.0.1:8766") + paths.get(place.key) : null;

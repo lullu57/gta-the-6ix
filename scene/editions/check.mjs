@@ -4,8 +4,12 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 
 const city = process.argv[2];
-const url = { beirut: "http://127.0.0.1:8785/", dubai: "http://127.0.0.1:8795/" }[city];
-assert.ok(url, "expected beirut or dubai");
+const url = {
+  beirut: "http://127.0.0.1:8785/",
+  dubai: "http://127.0.0.1:8795/",
+  sf: "http://127.0.0.1:8805/",
+}[city];
+assert.ok(url, "expected beirut, dubai or sf");
 const { start, heading } = await import("../" + city + "/courses.js");
 const browser = await chromium.launch({
   headless: true,
@@ -118,7 +122,7 @@ try {
   assert.ok(storage.includes(city + "-drive/v1/clock"));
   assert.ok(
     !storage.some(
-      (key) => /^(toronto|midtown|beirut|dubai)-drive/.test(key) && !key.startsWith(city + "-drive"),
+      (key) => /^(toronto|midtown|beirut|dubai|sf)-drive/.test(key) && !key.startsWith(city + "-drive"),
     ),
   );
   await desktop.close();

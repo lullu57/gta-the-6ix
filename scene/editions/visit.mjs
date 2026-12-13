@@ -4,7 +4,12 @@ import { chromium } from "../../.exact/checkout/node_modules/playwright-core/ind
 import { join } from "node:path";
 import assert from "node:assert/strict";
 const city = process.argv[2];
-const [port, pin] = { beirut: [8785, "Tripoli"], dubai: [8795, "Marina"], nyc: [8775, "JFK"] }[city];
+const [port, pin] = {
+  beirut: [8785, "Tripoli"],
+  dubai: [8795, "Marina"],
+  sf: [8805, "Berkeley"],
+  nyc: [8775, "JFK"],
+}[city];
 const browser = await chromium.launch({
   args: ["--use-angle=metal", "--disable-background-timer-throttling", "--disable-renderer-backgrounding"],
 });

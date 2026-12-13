@@ -17,6 +17,7 @@ export async function stageGame(repo, root, city) {
     beirut: ["beirut-drive", "Beirut Drive"],
     dubai: ["dubai-drive", "Dubai Drive"],
     nyc: ["midtown-drive", "Midtown Drive"],
+    sf: ["sf-drive", "San Francisco Drive"],
   }[city];
   const place = { key, title, start, heading };
   assert.ok(root.endsWith("/" + place.key));
@@ -61,6 +62,8 @@ export async function stageGame(repo, root, city) {
   for (const name of ["location.js", "courses.js", "signs.js"]) await copy(source(name), "deck/" + name);
   // a city may supply a raised road simulation. the renderer and rust read
   // the same sampled cross sections so the tyres stay on the visible deck.
+  if (await Bun.file(source("bridge-tests.rs")).exists())
+    await copy(source("bridge-tests.rs"), "logic/src/bridge-tests.rs");
   if (await Bun.file(source("gardiner.rs")).exists())
     await copy(source("gardiner.rs"), "logic/src/gardiner.rs");
   const extras = await readdir(source("deck")).catch((error) => {

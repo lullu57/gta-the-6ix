@@ -1,4 +1,4 @@
-# the four local apps can share a relay. it only polls on demand.
+# the local apps can share a relay. it only polls on demand.
 air_pid=""
 start_air() {
   local status

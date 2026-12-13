@@ -65,7 +65,7 @@ export function roadIndex(data, height) {
   }
   for (const b of data.buildings) {
     const [x, z] = b;
-    if (gap(x, z) > 5 && !airside(x, z)) add(cell(x), cell(z)).blocks.push(b);
+    if (gap(x, z) > 5 && !airside(x, z) && !place.customBuilding?.(b)) add(cell(x), cell(z)).blocks.push(b);
   }
   function rise(r, k, t, x, z) {
     const deck = index.highways?.rise?.(r, k, t, x, z);

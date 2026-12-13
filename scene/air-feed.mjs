@@ -32,6 +32,16 @@ const regions = {
     west: 92350,
     limits: [33.0, 34.78, 35.0, 36.72],
   },
+  sf: {
+    port: 8805,
+    path: "/flights/sf",
+    area: "37.78/lon/-122.36/dist/17",
+    latitude: 37.794,
+    longitude: -122.397,
+    south: 111000,
+    west: 88080,
+    limits: [37.588, 37.956, -122.6, -122.136],
+  },
   dubai: {
     port: 8795,
     path: "/flights/dubai",

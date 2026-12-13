@@ -8,8 +8,9 @@ Run a launcher from the repository root. Each game has its own app identity, map
 | New York | `./play-new-york` | 8775 | `midtown-drive` |
 | Beirut and Lebanon | `./play-city beirut` | 8785 | `beirut-drive` |
 | Dubai | `./play-city dubai` | 8795 | `dubai-drive` |
+| San Francisco Bay Area | `./play-city sf` | 8805 | `sf-drive` |
 
-The guide below covers New York, Beirut and Dubai. [Toronto](../../README.md) has its own map, transit tours and flight controls.
+The guide below covers New York, Beirut, Dubai and San Francisco. [Toronto](../../README.md) has its own map, transit tours and flight controls.
 
 ## Play
 
@@ -26,6 +27,11 @@ In the regional atlas, select a destination or drop a pin. **Route** gives turn 
 | Midtown Manhattan | Brooklyn Bridge or Newark | Subway and regional trains | JFK, LGA, EWR |
 | Beirut | Tripoli or Cedars of God | Buses | BEY |
 | Downtown Dubai | Dubai Marina or Palm Jumeirah | Metro, tram and monorail | DXB, DWC |
+| San Francisco Embarcadero | Golden Gate Bridge, Oakland or Berkeley | BART, F line and cable car routes | SFO, OAK |
+
+Press **O** in San Francisco and choose **Golden Gate Bridge** for the drive north to Marin, or **Bay Bridge** for the lower deck toward Oakland. **Golden Gate south** and **Bay Bridge west** start on the return carriageways. Treasure Island and Yerba Buena Island have road access. The island menu offers flyovers of Alcatraz and Angel Island. See the [city survey](../sf/README-sources.md) and [regional sources](../sf/region/README-sources.md).
+
+In Dubai, open **O**, select **E11 · Marina interchange** and choose **Drive here**. **D67 · Three-level flyover** and **Hessa · Loop ramp** put you on elevated approaches. In Manhattan, head south through Times Square or walk from Radio City along West 50th Street to the rink.
 
 **B** opens the nearest stop. Choose **Go to stop** if prompted, then select a departure and a destination. **Ride** advances the simulated timetable and places you on foot near the destination. Pick another departure to transfer, or press **Escape** to leave. Only selected services are modeled. The game skips the journey between stops.
 
@@ -45,31 +51,34 @@ The detailed district and the wider road network share one world. You can drive 
 
 [Staging](game.mjs) packages the current shared source and the selected city’s assets. [Regional geography](region.mjs) prepares the elevation grid, runway coordinates and building collision index for the renderer and Exact simulation. The game loads one compressed road and building dataset per region and draws nearby streets and buildings in chunks. Outlying buildings use simplified boxes. Terrain is leveled under the detailed district and airfields. The imagery, roads, bridges, tunnels, storefronts and terminals are approximate. These maps are for gameplay only.
 
-New York’s daily traffic and pedestrian patterns use 2024 NYC DOT samples. Beirut and Dubai use modeled patterns. See the [activity notes](activity/README.md), [New York](../nyc/region/README.md), [Lebanon roads](../beirut/region/README-sources.md), [terrain](../lebanon/README-sources.md) and [Dubai](../dubai/region/README-sources.md) for data sources. Each regional build also includes its own credits in `deck/map-sources.txt`.
+New York’s daily traffic and pedestrian patterns use 2024 NYC DOT samples. Beirut, San Francisco and Dubai use modeled patterns. See the [activity notes](activity/README.md), [New York](../nyc/region/README.md), [Lebanon roads](../beirut/region/README-sources.md), [terrain](../lebanon/README-sources.md) and [Dubai](../dubai/region/README-sources.md) for data sources. Each regional build also includes its own credits in `deck/map-sources.txt`.
 
 ## Build and test
 
-Use Bun, uv and the Exact checkout with its Rust toolchain. On the SSD, regional builds live in `/Volumes/Exact/cache/build`. Elsewhere set `EXACT` to the engine checkout. The launchers default to `target/cache/build` under the project when `EXACT_ROOT` is unset. Override `DRIVE_BUILDS` for Beirut and Dubai or `MIDTOWN_OUTPUT` for New York, including the final `/midtown-drive` directory. Map assets are checked in. Uncached dependencies need internet access.
+Use Bun, uv and the Exact checkout with its Rust toolchain. On the SSD, regional builds live in `/Volumes/Exact/cache/build`. Elsewhere set `EXACT` to the engine checkout. The launchers default to `target/cache/build` under the project when `EXACT_ROOT` is unset. Override `DRIVE_BUILDS` for Beirut, Dubai and San Francisco or `MIDTOWN_OUTPUT` for New York, including the final `/midtown-drive` directory. Map assets are checked in. Uncached dependencies need internet access.
 
 Use `--refresh` to repackage code and regional data with existing district geometry, or `--rebuild` to regenerate that geometry too. Add `--build-only` to skip serving or `--no-open` to serve without opening a browser. Each city produces its own `target/web-dist`. Avoid concurrent builds of the same city.
 
-Run the source checks from the repository root. Set `MIDTOWN_OUTPUT`, `BEIRUT_OUTPUT` or `DUBAI_OUTPUT` to the respective build directory to check routes against its final collision map.
+Run the source checks from the repository root. Set `MIDTOWN_OUTPUT`, `BEIRUT_OUTPUT` `DUBAI_OUTPUT` or `SF_OUTPUT` to the respective build directory to check routes against its final collision map.
 
 ```sh
-bun test scene/nyc/courses.test.mjs scene/beirut/courses.test.mjs scene/dubai/courses.test.mjs
+bun test scene/nyc/courses.test.mjs scene/beirut/courses.test.mjs scene/dubai/courses.test.mjs scene/sf/
 bun test scene/editions/activity/profile.test.mjs scene/editions/trial.test.mjs
 ```
 
-Run `bun exact.mjs test-rust` from a staged regional build directory for the [airport and journey tests](tests.rs). For browser checks, start the relevant launcher and use Playwright Chromium. Run these from the repository root. Substitute `beirut` or `dubai` for `nyc` in the visit and journey checks. Set `SHOTS` to a directory for screenshots.
+Run `bun exact.mjs test-rust` from a staged regional build directory for the [airport and journey tests](tests.rs). For browser checks, start the relevant launcher and use Playwright Chromium. Run these from the repository root. Substitute `beirut`, `sf` or `dubai` for `nyc` in the visit and journey checks. Set `SHOTS` to a directory for screenshots.
 
 ```sh
 bun scene/nyc/check.mjs
 bun scene/editions/check.mjs beirut
 bun scene/editions/check.mjs dubai
-bun scene/check-map.mjs                 # road picks across all four local games
+bun scene/editions/check.mjs sf
+bun scene/dubai/check-highways.mjs
+bun scene/sf/check-bridges.mjs
+bun scene/check-map.mjs                 # road picks across all five local games
 bun scene/editions/visit.mjs nyc         # garage, roof, transit and a complete time trial
 bun scene/editions/journey.mjs nyc full  # boarding, takeoff, landing and regional travel
 bun scene/editions/journey.mjs nyc phone # touch controls and regional travel
-bun scene/editions/isolated.mjs          # requires all four games running
+bun scene/editions/isolated.mjs          # requires all five games running
 bun scene/editions/pins.mjs /Volumes/Exact/cache/build/beirut-drive/target/web-dist
 ```

@@ -110,7 +110,7 @@ test("each city can pair on loopback, while other ports and LAN pages cannot hos
   ]) {
     await expect(open(endpoint, origin)).rejects.toThrow("rejected");
   }
-  for (const port of [8765, 8775, 8785, 8795]) {
+  for (const port of [8765, 8775, 8785, 8795, 8805]) {
     for (const hostname of ["127.0.0.1", "localhost"]) {
       const host = await open(endpoint, "http://" + hostname + ":" + port);
       host.send("invite");
