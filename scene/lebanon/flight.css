@@ -163,7 +163,7 @@
     display: flex;
   }
   .lb-stats {
-    left: 16px;
+    left: 10px;
     bottom: 100px;
     font-size: 11px;
     padding: 8px 12px;
@@ -187,8 +187,8 @@
 }
 @media (max-width: 760px) {
   [data-testid="world"] .fly-lebanon {
-    top: 72px;
-    left: 16px;
+    top: 60px;
+    left: 10px;
     height: 36px;
     padding: 0 12px;
     font-size: 12px;
@@ -203,5 +203,16 @@
   }
   .lb-compass span {
     display: none;
+  }
+}
+[data-testid="world"] .event-map .fly-lebanon {
+  display: none;
+}
+@media (min-width: 761px) and (max-width: 1030px) and (pointer: coarse) {
+  [data-testid="world"] .fly-lebanon {
+    top: 12px;
+    left: 144px;
+    height: 38px;
+    font-size: 12px;
   }
 }

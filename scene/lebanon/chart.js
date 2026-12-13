@@ -7,9 +7,9 @@ const destinations = [
   ["Sidon", 33.56423, 35.37532, -1, 25],
   ["Byblos", 34.1237, 35.64936, -1, 135],
   ["Zahle", 33.84771, 35.9025, 1, 310],
+  ["Qurnat as Sawda", 34.30046, 36.11577, 1, 232],
   ["Hermel", 34.39733, 36.38896, 1, 215],
   ["Qaraoun", 33.56324, 35.72039, 1, 355],
-  ["Qurnat as Sawda", 34.30046, 36.11577, 1, 232],
   ["Nabatieh", 33.3812, 35.48253, 1, 315],
   ["Batroun", 34.25489, 35.65886, -1, 95],
   ["Jounieh", 33.97415, 35.62006, -1, 130],
@@ -93,7 +93,7 @@ export function flightChart(container, terrain, teleport, signal) {
     const pin = document.createElement("button");
     pin.type = "button";
     pin.className = "lb-chart-pin";
-    pin.textContent = d.name;
+    pin.setAttribute("aria-label", d.name);
     pin.addEventListener("click", () => jump(d), { signal });
     el(".lb-chart-points").append(pin);
     return { ...d, pin };
@@ -172,7 +172,9 @@ export function flightChart(container, terrain, teleport, signal) {
     for (const { pin, side, x, z, name } of markers) {
       const px = cx(z),
         py = cy(x);
-      const width = Math.ceil(pen.measureText(name).width) + 25;
+      const label = w < 357 && name === "Qurnat as Sawda" ? "Qurnat" : name;
+      pin.textContent = label;
+      const width = Math.ceil(pen.measureText(label).width) + 25;
       pin.hidden = true;
       for (const dir of [side, -side]) {
         const left = dir < 0 ? px - width + 9 : px - 9,
