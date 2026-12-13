@@ -1,0 +1,69 @@
+#!/bin/bash
+set -euo pipefail
+cd -P "$(dirname "$0")"
+case "${1:-}" in
+  beirut) port=8785 ;;
+  dubai) port=8795 ;;
+  *) echo "usage: ./play-city beirut|dubai [--rebuild|--refresh] [--no-open|--build-only]" >&2; exit 1 ;;
+esac
+city=$1
+shift
+build=auto
+launch=yes
+for flag in "$@"; do
+  case "$flag" in
+    --rebuild) build=full ;;
+    --refresh) build=code ;;
+    --no-open) launch=no ;;
+    --build-only) launch=build ;;
+    *) echo "unknown option: $flag" >&2; exit 1 ;;
+  esac
+done
+if [[ -f /Volumes/Exact/env.sh ]]; then
+  source /Volumes/Exact/env.sh
+  export EXACT="$EXACT2" UV_CACHE_DIR=/Volumes/Exact/cache/uv
+fi
+unset EXACT_APP_DIR EXACT_WEB_DIST MIDTOWN_OUTPUT
+export DRIVE_BUILDS="${DRIVE_BUILDS:-${EXACT_ROOT:-$PWD/target}/cache/build}"
+export CARGO_INCREMENTAL=0
+dir="$DRIVE_BUILDS/$city-drive"
+site="$dir/target/web-dist"
+for path in "$dir" "$dir/target" "$site" "$dir/deck" "$dir/.shells"; do
+  if [[ -L "$path" ]]; then
+    echo "Expected an independent city directory at $path" >&2
+    exit 1
+  fi
+done
+if [[ "$build" != auto || ! -f "$site/index.html" || ! -f "$site/deck/bremner.glb" ]]; then
+  if [[ "$build" != code || ! -f "$dir/deck/footways.json" || ! -f "$dir/deck/bremner.glb" ]]; then
+    bun scene/editions/stage.mjs "$city" geometry
+    (cd "$dir" && uv run scene/build.py && uv run scene/footways.py)
+  fi
+  bun scene/editions/stage.mjs "$city" app
+  (cd "$dir" && bun scene/collisions.mjs && bun exact.mjs web-build)
+fi
+bun -e '
+  const [path, city] = process.argv.slice(1);
+  const { app } = await Bun.file(path).json();
+  if (app.id !== "com.exact." + city + "-drive") throw Error("Unexpected city in " + path);
+' "$site/exact.json" "$city"
+if [[ "$launch" == build ]]; then exit 0; fi
+cd "$dir"
+url="http://127.0.0.1:$port/"
+ready() {
+  curl -fsS --max-time 2 "${url}deck/location.js" 2>/dev/null | cmp -s - target/web-dist/deck/location.js
+}
+if ready; then
+  echo "Already running at $url"
+  if [[ "$launch" == yes ]]; then open "$url"; fi
+  exit 0
+fi
+if [[ "$launch" == yes ]]; then
+  (
+    for attempt in {1..80}; do
+      if ready; then open "$url"; exit 0; fi
+      sleep .25
+    done
+  ) &
+fi
+exec bun .exact/checkout/host/web/serve.mjs "$PWD/target/web-dist" --port "$port" --loopback
