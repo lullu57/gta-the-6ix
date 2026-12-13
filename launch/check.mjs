@@ -233,8 +233,13 @@ async function visit(width, height, mobile) {
   await page.locator('#controls').waitFor();
   await shot('controls');
   await page.locator('#controls .dismiss').click();
+  const repo = 'https://github.com/rami-maalouf/gta-the-6ix';
+  assert.equal(await page.locator('footer .source').getAttribute('href'), repo);
   await page.locator('footer button').click();
   await page.locator('#credits').waitFor();
+  for (const path of ['', '/blob/main/LICENSE', '/blob/main/NOTICES.md', '#data-and-assets']) {
+    assert.equal(await page.locator('#credits a[href="' + repo + path + '"]').count(), 1);
+  }
   await shot('credits');
   await page.keyboard.press('Escape');
   if (!mobile) {
