@@ -1,4 +1,5 @@
 import { expect, mock, test } from "bun:test";
+import { Database } from "bun:sqlite";
 import { session } from "./session.js";
 
 // exercise the sign-in page and worker without requiring a staged game.
@@ -152,4 +153,94 @@ test("account handlers reject foreign origins and omit internal auth endpoints",
   expect((await post("sign-out", "https://example.invalid", {})).status).toBe(403);
   expect((await post("admin/list-users", origin, {})).status).toBe(404);
   expect((await post("email-otp/send-verification-otp", origin, { email: "a@example.invalid", type: "sign-in" })).status).toBe(404);
+});
+
+const signup = { email: "River+NY@EXAMPLE.invalid", city: "New York", consent: true, website: "" };
+
+function requestCity(bindings, input = signup, extra = {}, query = "") {
+  const body = typeof input === "string" ? input : JSON.stringify(input);
+  return worker.fetch(new Request(origin + "/api/cities" + query, {
+    method: "POST", body, headers: {
+      Origin: origin, "Content-Type": "application/json; charset=utf-8",
+      "Content-Length": String(Buffer.byteLength(body)), "CF-Connecting-IP": "192.0.2.1", ...extra,
+    },
+  }), bindings);
+}
+
+const allowCities = { limit: async ({ key }) => ({ success: key === "192.0.2.1" }) };
+
+test("city consent is private, independent of sign-in and unique per normalized email and city", async () => {
+  using db = new Database(":memory:");
+  db.exec(await Bun.file(import.meta.dir + "/migrations/0004_city_waitlist.sql").text());
+  const bindings = {
+    CITY_REQUESTS: allowCities,
+    PLAYERS: { prepare: sql => ({ bind: (...args) => ({ run() {
+      db.run(sql, ...args);
+      return { success: true };
+    } }) }) },
+  };
+  const first = await requestCity(bindings);
+  expect(first.status).toBe(204);
+  expect(first.headers.get("Cache-Control")).toContain("no-store");
+  expect(first.headers.has("Set-Cookie")).toBe(false);
+  expect(await first.text()).toBe("");
+  const rows = db.query("SELECT * FROM city_waitlist ORDER BY rowid");
+  const [record] = rows.all();
+  expect(record).toEqual({
+    email: "river+ny@example.invalid", city: "New York", city_key: "new york",
+    consent_version: 1, consented_at: expect.any(Number),
+  });
+  expect(record.consented_at).toBeWithin(Date.now() / 1000 - 10, Date.now() / 1000 + 1);
+  db.run("UPDATE city_waitlist SET consented_at = 1");
+  const duplicates = await Promise.all([" new  YORK ", "NYC", "New York City"].map(city =>
+    requestCity(bindings, { ...signup, city, email: " river+ny@example.invalid ", consent_version: 10 })));
+  for (const response of duplicates) {
+    expect(response.status).toBe(first.status);
+    expect([...response.headers]).toEqual([...first.headers]);
+    expect(await response.text()).toBe("");
+  }
+  expect(rows.all()).toEqual([{ ...record, consented_at: 1 }]);
+  for (const city of ["SF", "San Francisco", "dubai", "BEIRUT", "Sa\u0303o Paulo", "SÃO PAULO", "St. John’s", "St. John's", "دبي", "東京"]) {
+    expect((await requestCity(bindings, { ...signup, city })).status).toBe(204);
+  }
+  expect(rows.all().map(row => row.city)).toEqual([
+    "New York", "San Francisco", "Dubai", "Beirut", "São Paulo", "St. John's", "دبي", "東京",
+  ]);
+  expect((await requestCity(bindings, { ...signup, email: "another@example.invalid" })).status).toBe(204);
+  expect(rows.all()).toHaveLength(9);
+});
+
+test("city submissions reject missing consent, bad fields, honeypots and malformed bodies before storage", async () => {
+  const bindings = { CITY_REQUESTS: allowCities };
+  for (const [field, values] of Object.entries({
+    city: [undefined, null, true, "", "  ", "x".repeat(81), "123", "..", "A\nB", "A\u0000B", "<b>City</b>"],
+    email: [undefined, null, 3, "not-an-email", "a@@b.test", "a..b@example.test", "a@-bad.domain", "a@b.test\r\n"],
+    consent: [undefined, 1, false, "true", null],
+    website: [undefined, true, "https://example.invalid"],
+  })) {
+    for (const value of values) {
+      const response = await requestCity(bindings, { ...signup, [field]: value });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ field: field === "website" ? "form" : field });
+    }
+  }
+  for (const body of ["{", null, [], 1]) expect((await requestCity(bindings, body)).status).toBe(400);
+});
+
+test("city waitlist rejects reads and cross-origin requests and fails closed on limiter or write errors", async () => {
+  expect((await visit("/api/cities")).status).toBe(405);
+  expect((await requestCity({}, signup, { Origin: "https://another.example.test" })).status).toBe(403);
+  expect((await requestCity({}, signup, {}, "?city=Dubai")).status).toBe(403);
+  expect((await requestCity({}, signup, { "Content-Type": "text/plain" })).status).toBe(415);
+  expect((await requestCity({}, "x".repeat(1025))).status).toBe(413);
+  const bindings = { CITY_REQUESTS: allowCities };
+  const limited = await requestCity(bindings, signup, { "CF-Connecting-IP": "192.0.2.2" });
+  expect(limited.status).toBe(429);
+  expect(limited.headers.get("Retry-After")).toBe("60");
+  for (const env of [{}, bindings, { ...bindings, PLAYERS: { prepare() { throw Error(signup.email); } } }]) {
+    const failed = await requestCity(env);
+    expect(failed.status).toBe(503);
+    expect(failed.headers.get("Cache-Control")).toContain("no-store");
+    expect(await failed.text()).toBe("");
+  }
 });

@@ -1,0 +1,167 @@
+.cities-link{
+  position:absolute;right:4.6%;top:max(5%,env(safe-area-inset-top));
+  display:flex;align-items:center;gap:.5em;min-height:46px;padding:.62em .93em;
+  font-size:clamp(16px,1.22vw,23px);font-weight:820;letter-spacing:-.025em;line-height:1.2;
+  color:var(--ink);background:var(--paper);border-radius:.38em;
+  box-shadow:0 4px var(--ink),0 6px 16px #061d4059;transform:rotate(2deg);
+}
+.cities-link svg:first-child{color:#cc2917;width:1.26em;height:1.26em;stroke-width:2.6}
+.cities-link svg:last-child{width:1em;height:1em;stroke-width:2.6;margin-left:.24em}
+.cities-link:hover{transform:translateY(-3px) rotate(-1deg);background:var(--gold)}
+@media(max-aspect-ratio:1/1){
+  .cities-link{
+    top:calc(max(3%,env(safe-area-inset-top)) + min(37vw,20svh) + 1.5%);left:max(11%,50% - 21svh);right:auto;
+    font-size:clamp(14px,3.6vw,19px);white-space:nowrap;min-height:44px;
+  }
+}
+@media(min-aspect-ratio:13/20) and (max-aspect-ratio:1/1){
+  .cities-link{top:calc(max(3%,env(safe-area-inset-top)) + min(33vw,23svh) + 1.5%);left:max(14%,50% - 24svh)}
+}
+
+#city-waitlist{
+  --red:#c52d1d;--line:#b8bdba;color-scheme:light;
+  width:min(950px,94vw);max-width:none;max-height:94dvh;border-radius:18px;
+  background:var(--paper);color:var(--ink);box-shadow:0 22px 100px #0011259c;
+}
+#city-waitlist::backdrop{background:#001630ad;backdrop-filter:blur(7px)}
+#city-waitlist [hidden]{display:none}
+#city-waitlist .dismiss{
+  position:absolute;right:14px;top:14px;z-index:1;margin:0;
+  background:var(--paper);color:var(--ink);border-color:#08234238;
+}
+#city-waitlist .dismiss:hover{background:var(--accent)}
+.city-card{display:grid;grid-template-columns:45% 55%;min-height:585px}
+.city-postcard{
+  position:relative;overflow:hidden;isolation:isolate;container-type:size;
+  background:#0b3355;color:white;
+}
+/* one painted sheet, four postcards. overscan the cut edges by a pixel. */
+.city-art{
+  position:absolute;left:50%;top:50%;translate:-50% -50%;z-index:-2;
+  width:max(101cqw,81cqh);height:max(101cqh,126cqw);
+  background:url(media/cities.webp) 0 0 / 200% 200% no-repeat;
+}
+[data-city="San Francisco"] .city-art{background-position:100% 0}
+[data-city="Dubai"] .city-art{background-position:0 100%}
+[data-city="Beirut"] .city-art{background-position:100% 100%}
+[data-city="other"] .city-art{background:url(media/driver-river.webp) 54% 50% / cover}
+.city-postcard::before{
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(180deg,#00214347,transparent 22% 67%,#001738ce);
+}
+.city-postcard img{
+  position:absolute;left:6%;top:4%;width:28%;height:auto;
+  filter:drop-shadow(0 3px #062042) drop-shadow(0 3px 8px #00254080);
+}
+.city-postcard span{
+  position:absolute;left:50%;bottom:7.2%;translate:-50% 0;transform:rotate(-6deg);
+  font:400 18cqw/1 "Mr Dafoe",cursive;white-space:nowrap;text-shadow:0 3px 4px #001736;
+}
+[data-city="San Francisco"] span{font-size:13.6cqw}
+.city-postcard span::after{
+  content:"";position:absolute;bottom:-.13em;left:7%;width:94%;height:.16em;background:#ffcf46;
+  clip-path:polygon(0 64%,20% 25%,55% 0,86% 13%,100% 38%,68% 37%,38% 54%,3% 100%);
+}
+.city-panel{min-width:0;align-self:center;padding:38px clamp(28px,4vw,48px) 42px}
+.city-panel .eyebrow{color:var(--red);font-size:12px;font-weight:830;letter-spacing:.14em;gap:6px}
+.city-panel .eyebrow svg{width:17px;height:17px;stroke-width:2.5}
+.city-panel h2{font-size:clamp(38px,4.5vw,51px);font-weight:850;letter-spacing:-.062em;margin:.2em 0 .22em -.04em}
+.city-panel em{
+  display:inline-block;color:var(--red);font:400 1.22em/.89 "Mr Dafoe",cursive;
+  transform:rotate(-5deg);letter-spacing:0;
+}
+.city-panel p{font-weight:510;color:#415268;line-height:1.4;font-size:16px;overflow-wrap:anywhere;text-wrap:pretty}
+.city-panel fieldset{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:0;
+  border:0;min-inline-size:0;margin:22px 0 0;
+}
+.city-panel legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.city-panel fieldset label{
+  display:flex;align-items:center;gap:10px;min-height:46px;cursor:pointer;
+  padding:8px 13px;line-height:1.15;font-size:16px;font-weight:710;letter-spacing:-.021em;
+  border:1px solid var(--line);border-radius:8px;background:#fffdf7;
+}
+.city-panel fieldset label:last-child{grid-column:1/-1}
+.city-panel fieldset label:hover{border-color:var(--ink)}
+.city-panel fieldset label:has(:checked){color:var(--paper);background:var(--ink);border-color:var(--ink)}
+.city-panel input[type=radio]{
+  appearance:none;border-radius:50%;margin:0;width:18px;height:18px;flex:none;
+  border:1.5px solid #82909a;
+}
+.city-panel input[type=radio]:checked{background:var(--accent);border-color:var(--accent);box-shadow:inset 0 0 0 3px var(--ink)}
+.city-panel fieldset label:has(:focus-visible),#city-waitlist :is(a,button,input:not([type=radio])):focus-visible{
+  outline:3px solid #047c9a;outline-offset:3px;
+}
+.city-panel input[type=radio]:focus-visible{outline:none}
+.city-field{display:block;margin-top:17px;font-size:14px;font-weight:740}
+.city-field input{
+  display:block;width:100%;margin-top:5px;padding:10px 14px;min-height:48px;
+  border:1px solid #929da4;border-radius:8px;background:white;color:var(--ink);
+  font:500 16px/1.35 Archivo,sans-serif;
+}
+.city-field input::placeholder{color:#667485}
+.city-consent{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:540;line-height:1.35;margin:6px 0 10px}
+.city-consent label{display:flex;align-items:center;gap:9px;min-height:44px;cursor:pointer}
+.city-consent input{margin:0;flex:none;accent-color:var(--ink);width:19px;height:19px}
+.city-consent a,.city-again{text-decoration:underline;text-underline-offset:3px;font-weight:680}
+.city-consent a{padding:11px 0;margin-left:auto}
+.city-panel .btn{width:100%;gap:14px;font-size:18px;font-weight:810;letter-spacing:-.03em;scroll-margin-bottom:16px}
+.city-panel .btn:hover{background:#ffdf68;transform:translateY(-2px)}
+.city-panel .btn:disabled{opacity:.7;cursor:wait}
+.city-panel .city-error{color:#ad2515;font-size:14px;font-weight:630;margin-bottom:14px}
+.city-error:empty{display:none}
+.city-panel [aria-invalid]{border-color:var(--red)}
+.city-success h2{outline:0;line-height:1.14}
+.city-success p{margin:18px 0 28px}
+.city-again{display:block;margin:20px auto 0;min-height:44px}
+@media(max-width:830px){
+  .city-card{grid-template-columns:41% 59%}
+  .city-panel fieldset label{font-size:15px}
+}
+@media(max-width:710px){
+  #city-waitlist{width:min(94vw,470px);max-height:96dvh;border-radius:15px}
+  #city-waitlist .dismiss{top:10px;right:10px;box-shadow:0 2px 6px #00214342}
+  .city-card{grid-template-columns:100%;min-height:0}
+  .city-postcard{height:clamp(120px,24dvh,218px)}
+  .city-art{top:47%;translate:-50% -47%}
+  .city-postcard img{display:none}
+  .city-postcard::before{background:linear-gradient(20deg,#001631db,transparent 64%)}
+  .city-postcard span{font-size:13cqw;left:6%;bottom:12%;translate:0}
+  [data-city="San Francisco"] span{font-size:10.5cqw}
+  .city-panel{padding:22px clamp(16px,5.8vw,32px) 27px}
+  .city-panel h2{font-size:clamp(32px,10vw,44px)}
+  .city-panel p{font-size:15px}
+  .city-panel fieldset{margin-top:16px;gap:7px}
+  .city-panel fieldset label{font-size:clamp(13px,3.8vw,16px);gap:7px;padding:6px 9px;min-height:44px}
+  .city-panel input[type=radio]{width:16px;height:16px}
+  .city-field{margin-top:12px}
+  .city-consent{font-size:13px;margin:4px 0 8px}
+  .city-panel .btn{min-height:48px}
+}
+@media(max-width:710px) and (max-height:760px){
+  .city-postcard{height:clamp(94px,17dvh,126px)}
+  .city-panel{padding-block:16px 23px}
+  .city-panel .eyebrow{font-size:11px}
+}
+@media(max-width:350px){
+  .city-panel fieldset label{padding-inline:6px;gap:5px}
+}
+@media(max-width:380px) and (max-aspect-ratio:13/20){
+  .cities-link{left:10%}
+  .cities-link svg:last-child{display:none}
+}
+@media(max-width:710px) and (max-height:625px){
+  .city-postcard{height:88px}
+  .city-panel{padding-block:12px 19px}
+  .city-panel .eyebrow{display:none}
+  .city-panel h2{font-size:32px;margin-top:0}
+  .city-panel p{font-size:14px;line-height:1.32}
+  .city-panel fieldset{margin-top:10px;row-gap:6px}
+  .city-field{margin-top:8px}
+  .city-field input{margin-top:2px;min-height:44px}
+  .city-consent{margin:1px 0 4px}
+  .city-panel .btn{min-height:44px}
+}
+@media(forced-colors:active){
+  .city-panel input[type=radio]{appearance:auto}
+}

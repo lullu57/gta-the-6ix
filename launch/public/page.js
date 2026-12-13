@@ -1,4 +1,5 @@
 import { parallax } from './parallax.js';
+import { setupCities } from './cities.js';
 
 const select = (selector) => document.querySelector(selector);
 // old beta bookmarks carried an invitation in the fragment. it is no longer used.
@@ -268,6 +269,8 @@ for (const dialog of document.querySelectorAll('dialog')) {
     syncMedia();
   });
 }
+
+setupCities(syncMedia);
 
 const claim = select('#username');
 const handle = select('#handle');

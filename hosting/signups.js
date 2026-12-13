@@ -4,7 +4,7 @@ const windowMs = 10 * 60 * 1000;
 const retentionMs = 365 * 24 * 60 * 60 * 1000;
 const attemptsPerWindow = 20;
 
-function normalizeEmail(input) {
+export function normalizeEmail(input) {
   if (typeof input !== "string" || input.length > 254 || /[\r\n]/.test(input)) return null;
   const email = input.trim();
   const [local, domain, extra] = email.split("@");

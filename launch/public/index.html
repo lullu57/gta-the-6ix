@@ -15,6 +15,7 @@
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="tour.css">
+  <link rel="stylesheet" href="cities.css">
   <script type="module" src="page.js"></script>
 </head>
 <body>
@@ -50,6 +51,9 @@
             <button class="watch" data-open="cinema"><b><svg><use href="#play"/></svg></b>Watch trailer</button>
           </div>
         </div>
+        <a class="cities-link" href="#cities" aria-haspopup="dialog" aria-controls="city-waitlist">
+          <svg aria-hidden="true"><use href="#pin"/></svg>City waitlist<svg aria-hidden="true"><use href="#go"/></svg>
+        </a>
         <nav class="menu" aria-label="Game">
           <button class="sound" aria-pressed="false" aria-label="Background sound">
               <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
@@ -196,11 +200,56 @@
       <a class="source" href="https://github.com/rami-maalouf/gta-the-6ix" target="_blank" rel="noopener noreferrer">Source code</a>
       <a href="https://www.linkedin.com/in/rami-m" target="_blank" rel="noopener noreferrer">Rami on LinkedIn</a>
       <a href="/account/">Driver account</a>
+      <a href="#cities" aria-haspopup="dialog" aria-controls="city-waitlist">City waitlist</a>
       <a href="./privacy.html">Privacy</a>
       <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
       <button data-open="credits">Credits</button>
     </nav>
   </footer>
+  <dialog id="city-waitlist" aria-label="City waitlist">
+    <button class="dismiss" aria-label="Close city waitlist"><svg aria-hidden="true"><use href="#close"/></svg></button>
+    <div class="city-card">
+      <div class="city-postcard" aria-hidden="true" data-city="New York">
+        <div class="city-art"></div>
+        <img src="wordmark.svg" width="114" height="51" alt="">
+        <span>New York</span>
+      </div>
+      <div class="city-panel">
+        <div class="eyebrow"><svg aria-hidden="true"><use href="#pin"/></svg>City waitlist</div>
+        <form method="post" action="/api/cities" novalidate>
+          <h2>Where to <em>next?</em></h2>
+          <p>All four cities are built and still in development. Pick one or suggest another.</p>
+          <fieldset>
+            <legend>Choose a city</legend>
+            <label><input type="radio" name="destination" value="New York" checked autofocus>New York</label>
+            <label><input type="radio" name="destination" value="San Francisco">San Francisco</label>
+            <label><input type="radio" name="destination" value="Dubai">Dubai</label>
+            <label><input type="radio" name="destination" value="Beirut">Beirut</label>
+            <label><input type="radio" name="destination" value="other">Request another city</label>
+          </fieldset>
+          <label class="city-field" hidden>City and country
+            <input name="city" type="text" placeholder="Lisbon, Portugal" maxlength="80" autocomplete="off" disabled required>
+          </label>
+          <label class="city-field">Email address
+            <input name="email" type="email" placeholder="you@example.com" maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false" required>
+          </label>
+          <input hidden tabindex="-1" name="website" autocomplete="off">
+          <div class="city-consent">
+            <label><input name="consent" type="checkbox" required>Email me if this city launches.</label>
+            <a href="./privacy.html#cities" target="_blank" rel="noopener noreferrer">Privacy</a>
+          </div>
+          <p class="city-error" role="alert" id="city-error"></p>
+          <button class="btn" type="submit"><span>Join the waitlist</span><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+        </form>
+        <div class="city-success" hidden>
+          <h2 tabindex="-1">You’re on <em>the list!</em></h2>
+          <p></p>
+          <button class="btn" type="button">Back to Toronto <svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          <button class="city-again" type="button">Choose another city</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
   <dialog id="username" aria-labelledby="claim-title" aria-describedby="claim-info">
     <button class="dismiss" aria-label="Close username check"><svg><use href="#close"/></svg></button>
     <h2 id="claim-title">Secure your <span>6ix username</span></h2>
@@ -258,7 +307,7 @@
     <p>The 6ix is an independent game set in Toronto, built with Exact. The trailer and postcards use in-engine cinematics and staged traffic. The Distillery race is a film sequence. In the game, you start on a nearby street and can explore the pedestrian lanes on foot.</p>
     <p>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. The <a href="https://github.com/rami-maalouf/gta-the-6ix#data-and-assets" target="_blank" rel="noopener noreferrer">map extracts</a> are available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License</a>. Contains information licensed under the <a href="https://open.toronto.ca/open-data-licence/">Open Government Licence – Toronto</a>.</p>
     <p>Vector GT and Vector R adapt <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept">Car Concept</a> by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. The game changes the branding, finish, lights, plates and wheel rigging.</p>
-    <p>Additional cars from Mint. Environments and textures from Poly Haven. Original hand-lettered title. Cover, multiplayer and sticker illustrations made with OpenAI ImageGen. Type set in <a href="fonts/archivo-license.txt">Archivo</a> and <a href="fonts/mr-dafoe-license.txt">Mr Dafoe</a>.</p>
+    <p>Additional cars from Mint. Environments and textures from Poly Haven. Original hand-lettered title. Cover, city postcard, multiplayer and sticker illustrations made with OpenAI ImageGen. Type set in <a href="fonts/archivo-license.txt">Archivo</a> and <a href="fonts/mr-dafoe-license.txt">Mr Dafoe</a>.</p>
   </dialog>
   <audio preload="none" loop src="media/ambience.m4a"></audio>
 </body>

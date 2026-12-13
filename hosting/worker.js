@@ -4,6 +4,7 @@ import media from "./.build/media.json";
 import { serveMedia } from "./media.js";
 import { session } from "./session.js";
 import { accountOrigin, authenticate, currentPlayer, joinDrive, publicPlayer, usernameRequest } from "./accounts.js";
+import { cityWaitlist } from "./city-waitlist.js";
 import { providers } from "./auth-config.js";
 import { place } from "../deck/location.js";
 import { driverReward } from "../deck/driver-rewards.js";
@@ -114,6 +115,13 @@ export default {
       if (path === "/") url.pathname = "/index.html";
       if (path === "/privacy") url.pathname = "/privacy.html";
       if (publicAssets.has(url.pathname)) return assets(request, env, url, true);
+    }
+    if (path === "/api/cities") {
+      try {
+        return await cityWaitlist(request, env, privateHeaders);
+      } catch {
+        return deny(503);
+      }
     }
     if (!env.SESSION_KEY || env.SESSION_KEY.length < 32) return deny(503);
     if (path === "/api/username/check" || path === "/api/username/claim") {

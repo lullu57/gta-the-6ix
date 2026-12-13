@@ -16,6 +16,14 @@ When stopped, open **Garage** or press **V** to pick a car and paint. Nearby pla
 
 Map links use `/play/?start=` with one of `flight`, `yonge`, `union` or `drift`. Both sign-in methods preserve the selected start. The mode links append `online=0` or `online=1`. The Worker checks the verified session before serving either game page. A ten-minute signed cookie tied to that session speeds up asset requests. The Worker rechecks the session when the cookie expires.
 
+## City waitlist
+
+Share [playthe6ix.com/#cities](https://playthe6ix.com/#cities) to open the form directly. Visitors can choose New York, San Francisco, Dubai or Beirut, or request another city. Each submission requires explicit consent to launch updates for that city. No sign-in is required. The form sends no email and does not verify addresses or create accounts.
+
+The Worker accepts same-origin JSON at `POST /api/cities`. The private `city_waitlist` table in `PLAYERS` D1 stores the normalized email, city, city key, consent timestamp and consent version. Duplicate email and city pairs keep the original consent record. Both new and repeated submissions return an empty `204`. There is no public lookup. `CITY_REQUESTS` limits submissions to eight per minute per IP at each Cloudflare location. The waitlist stores no IP addresses.
+
+The static `launch/serve.mjs` preview cannot save submissions. From `hosting/`, `bun run dev` applies local D1 migrations, including `0004_city_waitlist.sql`. Test with a synthetic address at [127.0.0.1:9180/#cities](http://127.0.0.1:9180/#cities). Before deploying the Worker to production, apply the migration separately with `bun run wrangler d1 migrations apply PLAYERS --remote`.
+
 ## Historical signup records
 
 The previous solo form is retired. The Worker no longer accepts `/signup` requests or guest cookies. New sign-ins go to Better Auth. They do not enroll players in marketing.
