@@ -173,7 +173,7 @@ export function controllers(world, view, { signal, focus, read, move, glance, ac
   });
 
   function enabled() {
-    return !panel.open && !document.hidden && document.hasFocus();
+    return !world.hasAttribute("data-paused") && !panel.open && !document.hidden && document.hasFocus();
   }
   function apply(value, glanceBack) {
     if (value !== last) {
@@ -251,7 +251,7 @@ export function controllers(world, view, { signal, focus, read, move, glance, ac
       lastSend = now;
       const state = snapshot(pose, flight, mode, world, view);
       state.map = chart(now);
-      state.menu = menuLabel;
+      state.menu = world.hasAttribute("data-paused") ? "Paused" : menuLabel;
       panel.send(state);
     }
   }
@@ -259,7 +259,7 @@ export function controllers(world, view, { signal, focus, read, move, glance, ac
   window.addEventListener(
     "keydown",
     (event) => {
-      if (event.repeat || event.metaKey || event.altKey || event.ctrlKey) return;
+      if (event.repeat || event.metaKey || event.altKey || event.ctrlKey || world.hasAttribute("data-paused")) return;
       if (event.code === "KeyK") panel.toggle();
       else if (event.code === "KeyH" && !panel.open) act("hud");
       else if (event.key === "Escape") world.removeAttribute("data-clean");

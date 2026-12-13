@@ -1,0 +1,161 @@
+.road-view .tools .pause-game {
+  width: 42px;
+  padding: 0 !important;
+  flex: none;
+}
+.game-pause {
+  width: min(380px, calc(100vw - 36px));
+  max-width: none;
+  max-height: calc(100dvh - 30px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid #aacafa44;
+  border-radius: 22px;
+  color: #f5faff;
+  background: #0c192b;
+  box-shadow: 0 24px 80px #020c1c77;
+  font: 16px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  overscroll-behavior: contain;
+  user-select: none;
+  -webkit-user-select: none;
+  color-scheme: dark;
+}
+.game-pause::backdrop {
+  background: #020c1d8c;
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+.game-pause header {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 24px 24px 16px;
+  background: radial-gradient(ellipse at 80% 60%, #ad5c65 0%, #304468 34%, transparent 68%),
+    linear-gradient(#142741, #0c192b);
+}
+.game-pause .pause-skyline {
+  position: absolute;
+  height: 100%;
+  right: 0;
+  bottom: 0;
+  z-index: -2;
+}
+.game-pause header::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(0deg,#0c192b 0%,transparent 30%),
+    linear-gradient(90deg,#0c192b 1%,#0c192bac 34%,transparent 68%);
+}
+.game-pause .pause-city {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+.game-pause .pause-city::before {
+  content: "";
+  width: 20px;
+  height: 3px;
+  background: #ff6350;
+  transform: skew(-23deg);
+}
+.game-pause h2 {
+  margin: 8px 0 3px;
+  font-size: 39px;
+  line-height: 1.1;
+  font-weight: 740;
+  letter-spacing: -.04em;
+}
+.game-pause p {
+  margin: 0;
+  font-size: 14px;
+  color: #c4d5ea;
+}
+.game-pause .pause-location {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 70%;
+  text-shadow: 0 1px 5px #091326;
+}
+.game-pause .pause-actions {
+  display: grid;
+  gap: 8px;
+  padding: 8px 18px 18px;
+}
+.game-pause .pause-online {
+  margin: 0 6px 8px;
+}
+.game-pause :is(button,a) {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  box-sizing: border-box;
+  height: 50px;
+  padding: 0 16px;
+  color: inherit;
+  background: #192a40;
+  border: 1px solid #acc9ed1a;
+  border-radius: 12px;
+  text-decoration: none;
+  font: inherit;
+  font-weight: 590;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.game-pause [hidden] {
+  display: none;
+}
+.game-pause .pause-actions svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.game-pause .pause-resume {
+  background: #84f5d5;
+  color: #052631;
+  font-weight: 700;
+}
+.game-pause kbd {
+  margin-left: auto;
+  color: #134337;
+  border: 1px solid #082f3952;
+  border-radius: 5px;
+  padding: 2px 6px;
+  font: 600 12px system-ui;
+}
+.game-pause :is(button,a):hover {
+  filter: brightness(1.15);
+}
+.game-pause :is(button,a):focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+@media (pointer: coarse), (max-width: 800px), (max-height: 520px) {
+  .road-view .tools .pause-game { width: 38px; }
+}
+@media (pointer: coarse) {
+  .game-pause kbd { display: none; }
+}
+@media (max-width: 357px) {
+  [data-testid="world"]:not([data-flight="true"], [data-transit]) .tools .sound {
+    position: fixed;
+    right: 53px;
+    top: 59px;
+  }
+}
+@media (max-height: 410px) {
+  .game-pause header { padding-block: 14px 9px; }
+  .game-pause h2 { font-size: 30px; margin-top: 4px; }
+  .game-pause :is(button,a) { height: 44px; }
+  .game-pause .pause-actions { padding: 4px 14px 14px; gap: 6px; }
+}

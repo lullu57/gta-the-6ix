@@ -16,7 +16,7 @@
   background: #7dffe2;
   box-shadow: 0 0 0 2px #0e2135;
 }
-@media (max-width: 1430px), (pointer: coarse) {
+@media (max-width: 1540px), (pointer: coarse) {
   .tools .connect-pad span {
     display: none;
   }

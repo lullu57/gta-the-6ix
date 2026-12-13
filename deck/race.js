@@ -221,7 +221,7 @@ export function createRaces(view, scene, car, district, controls) {
     challenge = target = lastPoint = lastReroute = pending = null;
     route = course.route;
     along = off = oldPassed = lastTick = 0;
-    gridTime = performance.now();
+    gridTime = controls.gameTime();
     if (course.type === "race") rivals.start(course);
     controls.grid(course.grid);
     controls.schedule();

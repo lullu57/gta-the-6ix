@@ -39,6 +39,7 @@ All four games use the same map controls. Use the crosshair to find your positio
 
 | Control | What it does |
 | --- | --- |
+| Esc / Shift+P / pause button | Pause or resume. Esc first closes an active panel or recenters a free camera. Shift+P pauses directly. Online, you disappear from the road while other players continue. Exit to main menu returns to the game's website. |
 | W / S or up / down | Accelerate or brake. Keep holding the opposite direction to reverse. |
 | A / D or left / right | Steer. You control the car through curves and intersections. |
 | Space | Hold the handbrake. Steer while braking to slide. |

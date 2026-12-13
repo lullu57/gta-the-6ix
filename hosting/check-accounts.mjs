@@ -68,6 +68,21 @@ try {
     assert(batch.some(m => m.type === "welcome"));
   }
   assert(frames[1].some(m => m.type === "pose" && m.pose.speed > 0));
+  step = "pause and return to the same public drive";
+  await car.keyboard.press("Escape");
+  await car.locator(".game-pause[open] .pause-online").waitFor();
+  const stopped = await car.getByTestId("city-pose").textContent();
+  const away = () => frames[1].findLastIndex(m => m.type === "away");
+  for (let i = 0; i < 50 && away() < 0; i++) await car.waitForTimeout(100);
+  assert(away() >= 0);
+  await car.waitForTimeout(250);
+  assert.equal(await car.getByTestId("city-pose").textContent(), stopped);
+  const returned = () => frames[1].slice(away() + 1).some(m => m.type === "pose");
+  assert(!returned());
+  await car.keyboard.press("Escape");
+  for (let i = 0; i < 50 && !returned(); i++) await car.waitForTimeout(100);
+  assert(returned());
+  assert.equal(frames[0].filter(m => m.type === "welcome").length, 1);
   step = "sign-out and immediate disconnect";
   const account = await mobile.context().newPage();
   await account.goto(origin + "/account/");

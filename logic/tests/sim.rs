@@ -32,6 +32,33 @@ fn interact(game: &mut Game) {
 }
 
 #[test]
+fn pause_preserves_motion_without_advancing_the_clock_or_replaying_input() {
+    let mut game = game();
+    game.key_down("KeyW");
+    game.run(1300.);
+    let driving = pose(&game);
+    assert!(driving[7] > 5.);
+    let tick = game.world().tick();
+    let mut options = Options {
+        paused: true,
+        ..Options::default()
+    };
+    game.bind(&options.values(), None).unwrap();
+    game.key_up("KeyW");
+    game.run(5000.);
+    assert_eq!(game.world().tick(), tick);
+    assert_eq!(pose(&game), driving);
+    options.paused = false;
+    game.bind(&options.values(), None).unwrap();
+    game.run(100.);
+    assert_eq!(game.world().tick(), tick + 6);
+    let resumed = pose(&game);
+    assert_ne!(resumed[0..2], driving[0..2]);
+    assert!(resumed[7] > 0. && resumed[7] < driving[7]);
+    assert_eq!(resumed[13], 0.);
+}
+
+#[test]
 fn grid_hold_accepts_throttle_only_after_release_and_retry_resets_the_car() {
     let mut game = game();
     let mut options = Options {

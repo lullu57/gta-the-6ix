@@ -271,11 +271,12 @@ export function sixOnline({ scene, camera, renderer, cars, view, signal, schedul
   }
   const send = connect(signal, packet, clear);
   function publish(local, now) {
-    if (!me || now - lastSent < 70) return;
+    if (!me) return;
     if (!local) {
       if (sent !== null && send({ type: "away" })) sent = null;
       return;
     }
+    if (now - lastSent < 70) return;
     // allowlist positional fields. no account or garage data goes on the wire.
     const { x, z, heading, carX, carZ, carHeading, walking, speed, steering, slip,
       impact, rpm, gear, throttle, brake, roadY, roadPitch } = local;

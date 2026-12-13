@@ -19,6 +19,7 @@ component TorontoDrive
   state again = false
   state grid = ""
   state holding = false
+  state paused = false
   state weather = "clear"
   state controller = ""
   state vehicle = ""
@@ -46,6 +47,8 @@ component TorontoDrive
     again = not again
   action holdGrid(locked: bool)
     holding = locked
+  action setPaused(value: bool)
+    paused = value
   action setWeather(kind: string)
     weather = kind
   action setVehicle(code: string)
@@ -70,7 +73,8 @@ component TorontoDrive
         input testId="race-grid" value=grid input=startGrid(false) display="none"
         input testId="race-grid-held" value=grid input=startGrid(true) display="none"
         input testId="grid-hold" type="checkbox" checked=holding change=holdGrid display="none"
-      canvas surface=world(restart=again, grid=grid, holding=holding, weather=weather, controller=controller, visit=visit, journey=journey, vehicle=vehicle, traffic=traffic) testId="world" width="100%" height="100%" position="relative"
+        input testId="game-pause" type="checkbox" checked=paused change=setPaused display="none"
+      canvas surface=world(restart=again, grid=grid, holding=holding, paused=paused, weather=weather, controller=controller, visit=visit, journey=journey, vehicle=vehicle, traffic=traffic) testId="world" width="100%" height="100%" position="relative"
         text hud.pose testId="city-pose" aria-hidden=true font-size=0
         text `${hud.damage}` testId="damage" aria-hidden=true font-size=0
         text hud.room testId="room" aria-hidden=true font-size=0

@@ -43,7 +43,7 @@ const day =
   '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4L19 5"/></svg>';
 const night =
   '<svg viewBox="0 0 24 24"><path d="M21 13.7a9 9 0 0 1-10.7-10.7 9.1 9.1 0 1 0 10.7 10.7Z"/></svg>';
-export function cityClock(view, { schedule, focus, signal }) {
+export function cityClock(view, { schedule, focus, signal, gameTime }) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "daylight";
@@ -71,7 +71,7 @@ export function cityClock(view, { schedule, focus, signal }) {
   const names = ["fixed", "cycle", "local"];
   const help = panel.querySelector("small");
   let setting = readSetting(),
-    origin = performance.now(),
+    origin = gameTime(),
     hour = simulationTime(setting, 0, Date.now()),
     lastText,
     lastWall = -1,
@@ -122,7 +122,7 @@ export function cityClock(view, { schedule, focus, signal }) {
   }
   function select(mode, value = hour) {
     setting = { mode, hour: value };
-    origin = performance.now();
+    origin = gameTime();
     lastText = null;
     update(origin);
     try {

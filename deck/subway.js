@@ -259,6 +259,7 @@ export function createSubway(scene, data) {
     cycle,
     drag,
     render,
+    mute: audio.mute,
     dispose,
     nearby: (pose) => nearestStation(stops, pose),
     get active() {

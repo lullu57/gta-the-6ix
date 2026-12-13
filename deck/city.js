@@ -12,6 +12,7 @@ import { districtArrivals } from "./road-arrival.js";
 import { carriageways } from "./carriageways.js";
 import { journey, startGrid } from "./drive-controls.js";
 import { controllers } from "./controllers.js";
+import { pauseMenu } from "./pause.js";
 import * as T from "./three.js";
 import { applyMaterials, textures } from "./surfaces.js";
 import { loadCars, parkCars } from "./parking.js";
@@ -100,9 +101,41 @@ function mount(world) {
     ready = false,
     driveMode = "chase";
 
-  const clock = cityClock(view, { schedule, focus, signal });
+  // only local time stops. peer interpolation and live feeds use wall time.
+  let pausedAt = null, pausedMs = 0;
+  const gameTime = (time = performance.now()) => (pausedAt ?? time) - pausedMs;
+  const clock = cityClock(view, { schedule, focus, signal, gameTime });
+  const pause = pauseMenu(world, view, {
+    signal,
+    focus,
+    ready: () => ready && !status.isConnected,
+    info: () => ({
+      online: Boolean(online),
+      flight: Boolean(flight),
+      location: flight ? flight.airline.model : transit.active ? "Transit" : el(".street").textContent,
+      canRestart: !transit.active && !races.replay.active && !races.open && !garage?.open && !pose.room,
+    }),
+    change(paused) {
+      const now = performance.now();
+      sound.setPaused(paused);
+      if (paused) {
+        pausedAt = now;
+        clearTimeout(timer);
+        cancelAnimationFrame(frame);
+        frame = 0;
+        if (drag && world.hasPointerCapture(drag.id)) world.releasePointerCapture(drag.id);
+        drag = null;
+        transit.mute?.();
+        online?.(null, now);
+      } else {
+        pausedMs += now - pausedAt;
+        pausedAt = lastTime = null;
+        resize();
+      }
+    },
+  });
   const conditions = cityConditions(view, { schedule, signal });
-  for (const file of ["conditions", "events", "controllers", "garage", "flight-speed", "map-explorer"]) {
+  for (const file of ["conditions", "events", "controllers", "garage", "flight-speed", "map-explorer", "pause"]) {
     const css = document.createElement("link");
     css.rel = "stylesheet";
     css.href = new URL(file + ".css", import.meta.url).href;
@@ -113,14 +146,15 @@ function mount(world) {
   }
   function schedule() {
     clearTimeout(timer);
-    if (ready && !frame) frame = requestAnimationFrame(draw);
+    if (ready && pausedAt === null && !frame) frame = requestAnimationFrame(draw);
   }
   function label(element, text) {
     if (element.textContent !== text) element.textContent = text;
   }
-  function draw(now) {
+  function draw(timestamp) {
     frame = 0;
-    if (!pose || !ready) return;
+    if (!pose || !ready || pausedAt !== null) return;
+    const now = gameTime(timestamp);
     // cached assets can finish before exact publishes its initial pose. the
     // first frame with both is the first safe time to send a journey command.
     if (initialTrip) {
@@ -132,12 +166,12 @@ function mount(world) {
     const dt = lastTime ? Math.min(0.05, Math.max(0, (now - lastTime) / 1000)) : 1 / 60;
     lastTime = now;
     if (transit.underground(dt)) {
-      online?.(null, now);
+      online?.(null, timestamp);
       schedule();
       return;
     }
     const replay = races.replay.frame(now);
-    online?.(flight || transit.active || pose.room || replay ? null : pose, now);
+    online?.(flight || transit.active || pose.room || replay ? null : pose, timestamp);
     garage?.update(pose, flight || transit.active || replay);
     const driver = replay ? { ...replay.pose, replay: true } : pose;
     const damage = replay?.broken ?? broken;
@@ -239,7 +273,7 @@ function mount(world) {
     else if (clock.active) timer = setTimeout(schedule, 500);
   }
   function resize() {
-    if (!renderer) return;
+    if (!renderer || pausedAt !== null) return;
     const { clientWidth: w, clientHeight: h } = view;
     if (!w || !h) return;
     camera.aspect = w / h;
@@ -508,7 +542,13 @@ function mount(world) {
       }
       if (e.key === "Escape") {
         if (map.ariaExpanded === "true") toggleMap();
-        else setMode(driveMode);
+        else if (world.hasAttribute("data-clean")) world.removeAttribute("data-clean");
+        else if (rig.mode === "free" || rig.mode === "tower") setMode(driveMode);
+        else {
+          e.preventDefault();
+          pause();
+        }
+        return;
       }
       if (e.code === "Enter" && e.target === world && !flight && races.board.approachKey()) return;
       if (e.code === "KeyG" && !place.regional && place.flight && !flight && !transit.active && !pose?.room) {
@@ -682,6 +722,7 @@ function mount(world) {
     races = createRaces(view, scene, cars[0], district, {
       positions,
       pace,
+      gameTime,
       focus,
       schedule,
       beep: sound.beep,

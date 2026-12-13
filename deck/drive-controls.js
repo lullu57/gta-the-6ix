@@ -31,6 +31,10 @@ export function setGridHold(hold) {
   input("grid-hold", hold);
 }
 
+export function setPaused(paused) {
+  input("game-pause", paused);
+}
+
 export function selectVehicle(model) {
   input("vehicle-input", model);
 }

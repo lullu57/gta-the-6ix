@@ -18,6 +18,8 @@ pub struct Options {
     #[live]
     pub holding: bool,
     #[live]
+    pub paused: bool,
+    #[live]
     pub weather: String,
     #[live]
     pub controller: String,
@@ -192,6 +194,10 @@ impl Game for TorontoDrive {
             ),
         );
         publish_position(w, 0);
+    }
+
+    fn paused(options: &Options) -> bool {
+        options.paused
     }
 
     fn tick(w: &mut World, input: &Input, options: &Options) {

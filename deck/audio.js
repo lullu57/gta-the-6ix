@@ -18,6 +18,7 @@ export function createAudio(button, signal) {
     rolling,
     lastImpact = 0;
   let enabled = true;
+  let paused = false;
   function init() {
     audio = new AudioContext();
     output = audio.createGain();
@@ -127,7 +128,7 @@ export function createAudio(button, signal) {
     lastImpact = p.impact;
   }
   function activate(pose) {
-    if (!enabled || !window.AudioContext || document.hidden) return;
+    if (!enabled || paused || !window.AudioContext || document.hidden) return;
     if (!audio) init();
     if (audio.state === "suspended") audio.resume().catch(() => {});
     output.gain.setTargetAtTime(0.78, audio.currentTime, 0.03);
@@ -140,15 +141,16 @@ export function createAudio(button, signal) {
     if (enabled) activate(pose);
     else if (audio) output.gain.setTargetAtTime(0, audio.currentTime, 0.016);
   }
-  document.addEventListener(
-    "visibilitychange",
-    () => {
-      if (!audio) return;
-      if (document.hidden) audio.suspend().catch(() => {});
-      else if (enabled) audio.resume().catch(() => {});
-    },
-    { signal },
-  );
+  function syncAudio() {
+    if (!audio) return;
+    if (paused || document.hidden) audio.suspend().catch(() => {});
+    else if (enabled) audio.resume().catch(() => {});
+  }
+  function setPaused(value) {
+    paused = value;
+    syncAudio();
+  }
+  document.addEventListener("visibilitychange", syncAudio, { signal });
   signal.addEventListener("abort", () => audio?.close());
   function tone(frequency, level, start, duration, kind = "sine") {
     const gain = audio.createGain();
@@ -213,5 +215,5 @@ export function createAudio(button, signal) {
     hum.gain.setTargetAtTime(proximity * (0.002 + speed * 0.0014), now, 0.13);
     rolling.setTargetAtTime(proximity * speed * 0.009, now, 0.16);
   }
-  return { activate, update, toggle, crash, beep, countdown, bell, rail };
+  return { activate, update, toggle, crash, beep, countdown, bell, rail, setPaused };
 }

@@ -181,7 +181,7 @@ export function cityTransit(view, scene, renderer, cars, district, assets, contr
   window.addEventListener(
     "keydown",
     (e) => {
-      if (!mode || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (!mode || e.ctrlKey || e.altKey || e.metaKey || !world.contains(e.target)) return;
       if (e.target === select && !["Escape", "KeyB"].includes(e.code)) {
         e.stopPropagation();
         return;
@@ -260,6 +260,7 @@ export function cityTransit(view, scene, renderer, cars, district, assets, contr
     },
     update,
     underground,
+    mute: subway.mute,
     openStation: (station) => open("metro", station),
     toggle,
     close,
