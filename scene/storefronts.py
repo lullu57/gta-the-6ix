@@ -5,7 +5,9 @@ from collections import defaultdict
 from shapely import LineString, Point, STRtree, prepare
 
 
-def build(g, city):
+def build(g, city, *, exclude=None):
+    if exclude is None:
+        exclude = set(g.landmark_bases) | {4321312, 14744491}
     sites = city.data.get("retail", [])
     index = STRtree([Point(x, y) for x, y, _ in sites])
     prepare(city.structures)
@@ -13,7 +15,7 @@ def build(g, city):
     # the survey has overlapping footprints for a tower and its podium.
     matches = {}
     for shape, height, key in city.buildings:
-        if height < 4.6 or key in g.landmark_bases or key in (4321312, 14744491):
+        if height < 4.6 or key in exclude:
             continue
         nearby = index.query(shape, predicate="dwithin", distance=1.6)
         if not len(nearby):
