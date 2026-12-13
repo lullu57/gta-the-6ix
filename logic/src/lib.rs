@@ -193,11 +193,12 @@ impl Game for TorontoDrive {
         let changed = {
             let mut driver = w.resource_mut::<Driver>();
             let moved = location::FLIGHT && driver.enter(&options.visit);
-            driver.set_weather(if driver.visit.room.is_empty() {
+            let weather = if driver.visit.room.is_empty() {
                 &options.weather
             } else {
                 "clear"
-            });
+            };
+            driver.set_weather(weather);
             moved
                 || driver.step(
                     controls.axes(input.stick("drive")),
