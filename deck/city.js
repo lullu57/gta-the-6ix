@@ -327,7 +327,7 @@ function mount(world) {
     ] = values;
     const highway = world.querySelector("[data-testid=highway]")?.textContent;
     const [carriageway, roadY, roadPitch] = highway ? highway.split(",").map(Number) : [];
-    if (carriageway && !pose?.carriageway && races) races.navigate(null, "");
+    if (!place.regional && carriageway && !pose?.carriageway && races) races.navigate(null, "");
     const walking = Boolean(onFoot);
     if (pose?.walking !== walking) {
       world.dataset.walking = String(walking);

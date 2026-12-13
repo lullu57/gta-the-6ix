@@ -59,6 +59,18 @@ export async function stageGame(repo, root, city) {
   for (const name of await readdir(join(import.meta.dir, "world")))
     if (/\.(js|css)$/.test(name)) await copy(join(import.meta.dir, "world", name), "deck/" + name);
   for (const name of ["location.js", "courses.js", "signs.js"]) await copy(source(name), "deck/" + name);
+  // a city may supply a raised road simulation. the renderer and rust read
+  // the same sampled cross sections so the tyres stay on the visible deck.
+  if (await Bun.file(source("gardiner.rs")).exists())
+    await copy(source("gardiner.rs"), "logic/src/gardiner.rs");
+  const extras = await readdir(source("deck")).catch((error) => {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  });
+  for (const name of extras) {
+    if (/\.(js|bin)$/.test(name)) await copy(source("deck/" + name), "deck/" + name);
+    if (name.endsWith(".bin")) await copy(source("deck/" + name), "logic/src/" + name);
+  }
   await copy(join(import.meta.dir, "../lebanon/terrain.js"), "deck/terrain.js");
   const credits = [
     join(import.meta.dir, "activity/README.md"),

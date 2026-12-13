@@ -134,7 +134,7 @@ export function navigation(button, district, region) {
     }
   }
   function street(pose) {
-    if (pose.carriageway) return approaches[pose.carriageway - 1].name;
+    if (pose.carriageway && !place.regional) return approaches[pose.carriageway - 1].name;
     let best = Infinity,
       label = place.district;
     for (const { x, z, dx, dz, square, name } of nearby.at(pose.x, pose.z)) {

@@ -361,16 +361,18 @@ impl Driver {
                 (engine.abs() * 0.5).min(rolling)
             };
             let loss = resistance + drag * along * along;
-            let gravity = if super::location::REGIONAL && self.visit.room.is_empty() {
-                let p = self.position;
-                let a = p + facing * 3.;
-                let b = p - facing * 3.;
-                let grade =
-                    (super::location::terrain(a.x, a.y) - super::location::terrain(b.x, b.y)) / 6.;
-                9.81 * grade.clamp(-0.26, 0.26)
-            } else {
-                0.
-            };
+            let gravity =
+                if super::location::REGIONAL && self.highway == 0 && self.visit.room.is_empty() {
+                    let p = self.position;
+                    let a = p + facing * 3.;
+                    let b = p - facing * 3.;
+                    let grade = (super::location::terrain(a.x, a.y)
+                        - super::location::terrain(b.x, b.y))
+                        / 6.;
+                    9.81 * grade.clamp(-0.26, 0.26)
+                } else {
+                    0.
+                };
             approach(along + (engine - gravity) * dt, 0., loss * dt).clamp(-9., 54. * tune.gearing)
         };
 
