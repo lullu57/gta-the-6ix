@@ -92,7 +92,10 @@ export async function loadWorld(signal) {
     const life = createRoadLife({ ...options, roads });
     const fields = createAirports(options);
     const atlas = createAtlas(options);
-    const transit = createTransitLines(options);
+    const transit = createTransitLines({
+      ...options,
+      available: () => !view.classList.contains("event-map") && available(),
+    });
     const boarding = terminal(options);
     const inset = miniMap(view, data, terrain.image, roads);
     const outside = (p) => p && !p.room && roads.gap(p.x, p.z) >= 0;

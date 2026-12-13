@@ -22,12 +22,16 @@ const targets = {
 
 // verify the expected road and direction from the served survey, independently
 // of the game's nearest-road, lane-selection and collision code.
-async function survey(base, [name, x, z], regional) {
+async function mapData(base, regional) {
   const response = await fetch(base + (regional ? "deck/world.json.gz" : "deck/district.json"));
   assert.ok(response.ok, response.url);
   const bytes = new Uint8Array(await response.arrayBuffer());
   const json = bytes[0] === 31 && bytes[1] === 139 ? Bun.gunzipSync(bytes) : bytes;
-  const data = JSON.parse(new TextDecoder().decode(json));
+  return JSON.parse(new TextDecoder().decode(json));
+}
+
+async function survey(base, [name, x, z], regional) {
+  const data = await mapData(base, regional);
   for (const road of data.roads) {
     if ((regional ? road[0] : road.name) !== name) continue;
     const [width, one, line] = regional
@@ -103,6 +107,7 @@ async function dropPin(page, road, regional) {
   await page.mouse.click(cx + u, cy + v);
   const title = page.locator(regional ? ".journey-info strong" : ".map-selection strong");
   await title.waitFor();
+  assert.equal(await page.locator(".metro-near").isVisible(), false, "station prompt overlays map");
   assert.equal(await title.innerText(), road.name, "selected the wrong road");
   const teleport = control(regional ? "drive" : "teleport");
   assert.equal(await teleport.innerText(), "Teleport");
@@ -110,9 +115,80 @@ async function dropPin(page, road, regional) {
   return { open, teleport };
 }
 
-async function check(browser, port) {
+// exercise both the country map and the road preview on a touch viewport.
+// the country is large enough that an unintentional tap can be kilometres off.
+async function touchTripoli(page, base, shot) {
+  const {
+    bounds: [north, east, south, west],
+    places,
+  } = await mapData(base, true);
+  const [, x, z] = places.find(([name]) => name === "Tripoli");
+  const before = await pose(page);
+  await page.locator(".atlas").tap();
+  await page.locator('[data-map="region"]').tap();
+  await painted(page);
+  await shot("lebanon");
+  const map = page.locator(".atlas canvas");
+  const { w, h, cx, cy } = await map.evaluate((canvas) => {
+    const { left, top } = canvas.getBoundingClientRect();
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight;
+    return { w, h, cx: left + w / 2, cy: top + h / 2 };
+  });
+  const fit = Math.min((w - 20) / (west - east), (h - 20) / (south - north));
+  await page.touchscreen.tap(cx + ((west + east) / 2 - z) * fit, cy + (x - (north + south) / 2) * fit);
+  await painted(page);
+
+  // dispatch native simultaneous touches so browser capture and cancellation run.
+  const session = await page.context().newCDPSession(page);
+  const touch = (type, ...points) =>
+    session.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: points.map(([x, y], id) => ({ x, y, id })),
+    });
+  await touch("touchStart", [cx - 35, cy], [cx + 35, cy]);
+  for (let i = 1; i <= 7; i++)
+    await touch("touchMove", [cx - 35 - i * 12, cy + i * 2], [cx + 35 + i * 12, cy + i * 2]);
+  await touch("touchEnd");
+  await touch("touchStart", [cx, cy]);
+  for (let i = 1; i <= 6; i++) await touch("touchMove", [cx + 8 * i, cy - 4 * i]);
+  await touch("touchEnd");
+  await session.detach();
+  await painted(page);
+  assert.equal(await page.locator(".map-selection").isVisible(), false);
+  assert.equal(await page.locator(".atlas").getAttribute("aria-expanded"), "true");
+  await page.touchscreen.tap(cx, cy);
+  const name = page.locator(".map-selection strong");
+  await name.waitFor();
+  assert.equal(await name.innerText(), "Riad El Solh Street");
+  await shot("tripoli-pin");
+  assert.deepEqual((await pose(page)).slice(0, 3), before.slice(0, 3));
+  await page.locator('[data-map="teleport"]').tap();
+  await page.waitForFunction(
+    ([x, z]) => {
+      const [u, v] = document.querySelector('[data-testid="city-pose"]').textContent.split(",").map(Number);
+      return Math.hypot(x - u, z - v) < 120;
+    },
+    [x, z],
+  );
+  await shot("tripoli-arrival");
+  const [events, sound] = await Promise.all([".events", ".sound"].map((s) => page.locator(s).boundingBox()));
+  assert.ok(events.x + events.width <= sound.x, "events and audio buttons overlap");
+  await page.locator(".atlas").tap();
+  await page.locator(".journey-map canvas").tap({ position: { x: 25, y: 210 } });
+  assert.ok(await page.locator('[data-do="drive"]').isDisabled());
+  assert.ok(await page.locator('[data-do="route"]').isDisabled());
+  await shot("invalid-pin");
+  console.log("beirut-drive touch", (await pose(page)).slice(0, 3));
+}
+
+async function check(browser, port, mobile = false) {
   const base = "http://127.0.0.1:" + port + "/";
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const page = await browser.newPage(
+    mobile
+      ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }
+      : { viewport: { width: 1440, height: 900 } },
+  );
   const errors = [];
   page.setDefaultTimeout(12000);
   page.on("pageerror", (e) => errors.push(e.message));
@@ -133,6 +209,11 @@ async function check(browser, port) {
     await page.locator(".loading").waitFor({ state: "hidden", timeout: 90000 });
     const city = await page.getByTestId("world").getAttribute("data-city");
     assert.ok(targets[city], "unrecognized city at " + base);
+    if (mobile) {
+      await touchTripoli(page, base, shot);
+      assert.deepEqual(errors, []);
+      return;
+    }
     for (const [i, target] of targets[city].entries()) {
       const road = await survey(base, target, i === 1);
       const before = await pose(page);
@@ -166,6 +247,7 @@ async function check(browser, port) {
       console.log(city, i ? "O" : "M", road.name, [x, z, heading]);
     }
     assert.deepEqual(errors, []);
+    return city;
   } catch (error) {
     await shot("error");
     console.error(base, errors);
@@ -184,7 +266,10 @@ const browser = await chromium.launch({
   args: ["--use-angle=metal", "--disable-background-timer-throttling", "--disable-renderer-backgrounding"],
 });
 try {
-  for (const port of ports.length ? ports : [8765, 8775, 8785, 8795]) await check(browser, port);
+  for (const port of ports.length ? ports : [8765, 8775, 8785, 8795]) {
+    const city = await check(browser, port);
+    if (city === "beirut-drive") await check(browser, port, true);
+  }
 } finally {
   await browser.close();
 }
