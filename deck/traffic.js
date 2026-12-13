@@ -1,3 +1,5 @@
+import { transfer } from "./traffic-contact.js";
+import { trafficImpact } from "./drive-controls.js";
 import * as T from "./three.js";
 import { place } from "./location.js";
 import { canvasMap } from "./surfaces.js";
@@ -315,12 +317,17 @@ export function createTraffic(scene, district, cars, trafficData, services) {
     if (tint) mesh.setColorAt(mesh.count, tint);
     mesh.count++;
   }
+  let contacts = 0;
   let seconds = 0,
     count = 0,
     lastSignal = -1;
   function update(pose, dt, flight, hour, people, trams, closedRoad) {
     seconds += dt;
     const fleet = closedRoad ? [] : flow.update(pose, dt, flight, hour, people, trams);
+    if (dt > 0)
+      transfer(flight || pose.spectating || pose.replay ? null : pose, fleet, dt, (hit) =>
+        trafficImpact([++contacts, ...hit.map((n) => n.toFixed(5))].join(",")),
+      );
     const { lights } = sunlight(hour);
     frontColor.setRGB(0.35 + 0.85 * lights, 0.4 + 0.82 * lights, 0.46 + 0.72 * lights);
     spill.material.opacity = lights;

@@ -22,3 +22,11 @@ export function startGrid(pose, hold = false) {
 export function setGridHold(hold) {
   input("grid-hold", hold);
 }
+
+export function selectVehicle(model) {
+  input("vehicle-input", model);
+}
+
+export function trafficImpact(contact) {
+  input("traffic-input", contact);
+}

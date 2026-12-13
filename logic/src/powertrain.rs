@@ -14,11 +14,21 @@ pub(super) struct Tune {
     pub grip: f32,
     pub response: f32,
     pub mass: f32,
+    pub shift_time: f32,
 }
 
 impl Powertrain {
     pub fn tune(&self) -> Tune {
         match self.selection.split(',').next() {
+            Some("track") => Tune {
+                torque: 1.39,
+                gearing: 1.24,
+                brakes: 1.16,
+                grip: 1.14,
+                response: 1.11,
+                mass: 0.89,
+                shift_time: 0.075,
+            },
             Some("gt") => Tune {
                 torque: 1.24,
                 gearing: 1.14,
@@ -26,6 +36,7 @@ impl Powertrain {
                 grip: 1.07,
                 response: 1.06,
                 mass: 0.93,
+                shift_time: 0.10,
             },
             Some("trail") => Tune {
                 torque: 0.87,
@@ -34,6 +45,7 @@ impl Powertrain {
                 grip: 0.94,
                 response: 0.87,
                 mass: 1.29,
+                shift_time: 0.18,
             },
             _ => Tune {
                 torque: 1.,
@@ -42,6 +54,7 @@ impl Powertrain {
                 grip: 1.,
                 response: 1.,
                 mass: 1.,
+                shift_time: 0.13,
             },
         }
     }

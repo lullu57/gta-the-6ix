@@ -513,7 +513,7 @@ export function trafficFlow(roads, sites, heads = [], capacity = 32, services = 
     lights.step(seconds);
     obstacles.length = 0;
     const focus = flight || pose,
-      driver = flight || pose.spectating ? null : pose;
+      driver = flight || pose.spectating || pose.roadY != null ? null : pose;
     const fresh = square(focus.x - lastX, focus.z - lastZ) > 120 ** 2;
     lastX = focus.x;
     lastZ = focus.z;

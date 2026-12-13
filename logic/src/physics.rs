@@ -256,7 +256,7 @@ impl Driver {
                 self.gear -= 1;
             } else if i + 1 < RATIOS.len() && along > RATIOS[i].0 * 0.95 {
                 self.gear += 1;
-                self.shift = 0.13;
+                self.shift = self.motor.tune().shift_time;
             }
         }
     }
