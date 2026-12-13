@@ -1,9 +1,55 @@
 // on-demand local cache for https://www.adsb.lol/docs/open-data/free-adsb-api (odbl).
-const endpoint = "https://api.adsb.lol/v2/lat/43.66/lon/-79.5/dist/22";
-const origins = new Set(["http://localhost:8765", "http://127.0.0.1:8765"]);
+// each edition has one fixed query and coordinate transform. clients send no
+// player location or arbitrary upstream parameters.
+const regions = {
+  toronto: {
+    port: 8765,
+    path: "/flights",
+    area: "43.66/lon/-79.5/dist/22",
+    latitude: 43.6407061,
+    longitude: -79.3915229,
+    south: 111100,
+    west: 80500,
+    limits: [43.22, 44.1, -80.09, -78.91],
+  },
+  nyc: {
+    port: 8775,
+    path: "/flights/nyc",
+    area: "40.72/lon/-73.99/dist/22",
+    latitude: 40.7579,
+    longitude: -73.9855,
+    south: 111100,
+    west: 84440,
+    limits: [40.32, 41.12, -74.51, -73.46],
+  },
+  beirut: {
+    port: 8785,
+    path: "/flights/beirut",
+    area: "33.9/lon/35.65/dist/70",
+    latitude: 33.8938,
+    longitude: 35.5018,
+    south: 111100,
+    west: 92350,
+    limits: [33.0, 34.78, 35.0, 36.72],
+  },
+  dubai: {
+    port: 8795,
+    path: "/flights/dubai",
+    area: "25.1/lon/55.27/dist/22",
+    latitude: 25.1972,
+    longitude: 55.2744,
+    south: 110780,
+    west: 100800,
+    limits: [24.7, 25.51, 54.84, 55.72],
+  },
+};
+const origins = new Map();
+for (const [region, { port }] of Object.entries(regions)) {
+  for (const host of ["localhost", "127.0.0.1"]) origins.set("http://" + host + ":" + port, region);
+}
 const interval = 45000;
 const airlines = new Set(
-  "ACA POE WJA JZA TSC FLE ROU WEN POZ DAL EDV SKW UAL ASH RPA JIA AAL ENY PDT ASA BAW VIR DLH KLM AFR EIN TAP AIC UAE QTR ETD CPA CCA KAL SIA THY LOT SWR ICE SAS GFA".split(
+  "ACA POE WJA JZA TSC FLE ROU WEN POZ DAL EDV SKW UAL ASH RPA JIA AAL ENY PDT ASA BAW VIR DLH KLM AFR EIN TAP AIC UAE QTR ETD CPA CCA KAL SIA THY LOT SWR ICE SAS GFA JBU FFT NKS SCX AAY FDB ABY MEA RJA SVA KAC MSR OMA ANZ PGT IGO AXB QFA FIN AUA ARG IBE ITY ANA RAM KQA ETH AEE".split(
     " ",
   ),
 );
@@ -12,7 +58,9 @@ const airliner =
 const between = (n, lo, hi) => Number.isFinite(n) && n >= lo && n <= hi;
 const round = (n) => Math.round(n * 100) / 100;
 
-export function commercialFlights(data, now = Date.now()) {
+export function commercialFlights(data, now = Date.now(), region = "toronto") {
+  const profile = regions[region];
+  const [south, north, west, east] = profile.limits;
   const at = data?.now;
   if (!Array.isArray(data?.ac) || !between(at, now - 20000, now + 5000)) throw Error("stale aircraft data");
   const planes = new Map();
@@ -28,19 +76,19 @@ export function commercialFlights(data, now = Date.now()) {
       continue;
     if (
       !between(row.seen_pos, 0, 12) ||
-      !between(row.lat, 43.22, 44.1) ||
-      !between(row.lon, -80.09, -78.91) ||
+      !between(row.lat, south, north) ||
+      !between(row.lon, west, east) ||
       !between(row.gs, 70, 540) ||
       !between(row.track, 0, 360) ||
       !between(row.alt_baro, 100, 17500) ||
       (row.alt_geom != null && !between(row.alt_geom, 100, 17500))
     )
       continue;
-    const x = Math.round((43.6407061 - row.lat) * 111100),
-      z = Math.round((-79.3915229 - row.lon) * 80500);
+    const x = Math.round((profile.latitude - row.lat) * profile.south),
+      z = Math.round((profile.longitude - row.lon) * profile.west);
     // approximate the game's shared airport datum. readsb geometric heights are
     // in feet above the ellipsoid. the terrain rises westward toward pearson.
-    const base = 45 + 93 * Math.min(1, Math.max(0, (z - 1000) / 14000));
+    const base = region === "toronto" ? 45 + 93 * Math.min(1, Math.max(0, (z - 1000) / 14000)) : 0;
     const y = Math.round((row.alt_geom ?? row.alt_baro) * 0.3048 - base);
     const vertical = row.geom_rate ?? row.baro_rate ?? 0;
     if (!between(y, 25, 4800) || !between(vertical, -6000, 6000)) continue;
@@ -70,34 +118,32 @@ function cooldown(header, now) {
 }
 
 export function flightRelay(request = fetch, clock = Date.now) {
-  let next = 0,
-    cache = null,
-    status = 503,
-    pending;
-  async function refresh() {
-    cache = null;
-    status = 503;
+  const feeds = new Map();
+  let blockedUntil = 0;
+  async function refresh(region, feed) {
+    feed.cache = null;
     try {
-      const response = await request(endpoint, { signal: AbortSignal.timeout(6000), redirect: "error" });
+      const url = "https://api.adsb.lol/v2/lat/" + regions[region].area;
+      const response = await request(url, { signal: AbortSignal.timeout(6000), redirect: "error" });
       if (response.status === 429) {
-        status = 429;
-        next = clock() + cooldown(response.headers.get("Retry-After"), clock());
+        const now = clock();
+        // the upstream quota belongs to the public ip, across all editions.
+        blockedUntil = Math.max(blockedUntil, now + cooldown(response.headers.get("Retry-After"), now));
         return;
       }
-      if (!response.ok) return;
-      cache = commercialFlights(await response.json(), clock());
-      status = 200;
+      if (response.ok) feed.cache = commercialFlights(await response.json(), clock(), region);
     } catch {
       // leave the game on simulated traffic until the next permitted request.
     } finally {
-      next = Math.max(next, clock() + interval);
+      feed.next = clock() + interval;
     }
   }
   return async (req) => {
     const origin = req.headers.get("Origin");
+    const region = origins.get(origin);
     const url = new URL(req.url);
-    if (!origins.has(origin) || url.host !== "127.0.0.1:8766") return new Response(null, { status: 403 });
-    if (url.pathname !== "/flights" || url.search) return new Response(null, { status: 404 });
+    if (!region || url.origin !== "http://127.0.0.1:8766") return new Response(null, { status: 403 });
+    if (url.pathname !== regions[region].path || url.search) return new Response(null, { status: 404 });
     const headers = {
       "Access-Control-Allow-Origin": origin,
       "Cache-Control": "no-store",
@@ -110,10 +156,22 @@ export function flightRelay(request = fetch, clock = Date.now) {
         headers: { ...headers, "Access-Control-Allow-Methods": "GET" },
       });
     if (req.method !== "GET") return new Response(null, { status: 405, headers });
-    if (clock() >= next) pending ??= refresh().finally(() => (pending = null));
-    if (pending) await pending;
-    if (status === 429) headers["Retry-After"] = String(Math.ceil((next - clock()) / 1000));
-    return Response.json(cache ? { ...cache, refreshAt: next } : {}, { status, headers });
+    if (!feeds.has(region)) feeds.set(region, { cache: null, pending: null, next: 0 });
+    const feed = feeds.get(region);
+    if (clock() >= Math.max(feed.next, blockedUntil)) {
+      feed.pending ??= refresh(region, feed).finally(() => {
+        feed.pending = null;
+      });
+    }
+    if (feed.pending) await feed.pending;
+    const now = clock();
+    if (now < blockedUntil) {
+      headers["Retry-After"] = String(Math.ceil((blockedUntil - now) / 1000));
+      return Response.json({}, { status: 429, headers });
+    }
+    return feed.cache
+      ? Response.json({ ...feed.cache, refreshAt: feed.next }, { headers })
+      : Response.json({}, { status: 503, headers });
   };
 }
 

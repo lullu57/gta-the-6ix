@@ -1,9 +1,16 @@
 import { createTrafficAircraft } from "./aircraft.js";
+import { place } from "./location.js";
 
-const endpoint = "http://127.0.0.1:8766/flights";
+const paths = new Map([
+  ["toronto-drive", "/flights"],
+  ["midtown-drive", "/flights/nyc"],
+  ["beirut-drive", "/flights/beirut"],
+  ["dubai-drive", "/flights/dubai"],
+]);
+const endpoint = paths.has(place.key) ? "http://127.0.0.1:8766" + paths.get(place.key) : null;
 const interval = 45000;
 const timestamp = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "America/Toronto",
+  timeZone: place.timeZone,
   hourCycle: "h23",
   hour: "2-digit",
   minute: "2-digit",
@@ -130,7 +137,7 @@ export function createLiveAir(scene, signal, notify) {
   }
   return (flight, dt, enabled) => {
     if (signal.aborted) return false;
-    if (!enabled || !flight || document.hidden) {
+    if (!enabled || !flight || document.hidden || !endpoint) {
       if (pending || feed || visible.size) stop();
       status(enabled ? "Fly to connect" : "Simulated");
       return false;

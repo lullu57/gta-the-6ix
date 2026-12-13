@@ -96,6 +96,44 @@ test("only the local game can request the fixed feed, and concurrent reads share
   expect(calls).toHaveLength(2);
 });
 
+test("regional feeds isolate game origins, caches and local metre projections", async () => {
+  const regions = [
+    ["nyc", 8775, "JBU123", 40.7579, -73.9855, 111100, 84440, "40.72/lon/-73.99/dist/22"],
+    ["beirut", 8785, "MEA703", 33.8938, 35.5018, 111100, 92350, "33.9/lon/35.65/dist/70"],
+    ["dubai", 8795, "FDB344", 25.1972, 55.2744, 110780, 100800, "25.1/lon/55.27/dist/22"],
+  ];
+  const calls = [];
+  const tracks = regions.flatMap(([, , flight, lat, lon, south, west]) => [
+    { ...sample, flight, lat, lon },
+    { ...sample, flight, lat: lat - 100 / south, lon: lon + 100 / west, seen_pos: 1 },
+  ]);
+  const relay = flightRelay(
+    async (link) => {
+      calls.push(link);
+      return Response.json({ now: at, ac: [sample, ...tracks] });
+    },
+    () => at,
+  );
+  for (const [region, port, id] of regions) {
+    const address = url + "/" + region;
+    const site = "http://localhost:" + port;
+    const other = "http://127.0.0.1:" + port;
+    expect((await relay(get(site))).status).toBe(404);
+    expect((await relay(get(origin, address))).status).toBe(404);
+    expect((await relay(get(site, address + "?area=outside"))).status).toBe(404);
+    expect((await relay(get(site, address, "OPTIONS"))).status).toBe(204);
+    const [a, b] = await Promise.all([relay(get(site, address)), relay(get(other, address))]);
+    expect(a.headers.get("Access-Control-Allow-Origin")).toBe(site);
+    expect(b.headers.get("Access-Control-Allow-Origin")).toBe(other);
+    const feed = await a.json();
+    expect(feed).toEqual(await b.json());
+    expect(feed.planes).toHaveLength(1);
+    expect(feed.planes[0]).toMatchObject({ id, x: 100, z: -100, y: 305, time: at - 1000 });
+    expect(await (await relay(get(site, address))).json()).toEqual(feed);
+  }
+  expect(calls).toEqual(regions.map((row) => "https://api.adsb.lol/v2/lat/" + row.at(-1)));
+});
+
 test("share rate limits and recover after a failed provider request without leaking its response", async () => {
   let clock = at,
     calls = 0;
@@ -115,6 +153,10 @@ test("share rate limits and recover after a failed provider request without leak
   expect(limited.headers.get("Retry-After")).toBe("123");
   clock += 120000;
   expect((await relay(get())).headers.get("Retry-After")).toBe("3");
+  const dubai = get("http://127.0.0.1:8795", url + "/dubai");
+  const denied = await relay(dubai);
+  expect(denied.status).toBe(429);
+  expect(denied.headers.get("Retry-After")).toBe("3");
   expect(calls).toBe(1);
   clock += 3000;
   expect((await relay(get())).status).toBe(503);
