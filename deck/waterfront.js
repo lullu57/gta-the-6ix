@@ -21,49 +21,59 @@ function signs(ctx) {
   });
 }
 
-function ripples(ctx, size) {
-  // integer frequencies make the slope field tile seamlessly across the harbour.
-  const pixels = ctx.createImageData(size, size);
-  const waves = [
-    [3, 7, 8],
-    [9, 5, 6],
-    [12, 21, 8],
-    [-5, 29, 8],
-    [14, 36, 11],
-    [31, 22, 7],
-    [27, 61, 9],
-  ];
-  for (let j = 0; j < size; j++)
-    for (let i = 0; i < size; i++) {
-      let x = 0,
-        y = 0;
-      for (const [a, b, weight] of waves) {
-        const phase = ((i * a + j * b) * Math.PI * 2) / size;
-        x += weight * Math.sin(phase);
-        y += weight * Math.cos(phase);
+function ripples(ctx, size, random) {
+  // form a wind-stretched wave field at three scales. take its gradient
+  // across the wrapped edges so the reflection has no visible tile seams.
+  const heights = new Float32Array(size * size);
+  for (const [w, h, strength] of [
+    [16, 33, 12],
+    [35, 74, 10],
+    [67, 163, 8],
+  ]) {
+    const noise = Float32Array.from({ length: w * h }, () => random() - 0.5);
+    for (let j = 0; j < size; j++) {
+      const y = (j * h) / size,
+        v = Math.floor(y),
+        a = v * w,
+        b = ((v + 1) % h) * w;
+      for (let i = 0; i < size; i++) {
+        const x = (i * w) / size,
+          u = Math.floor(x),
+          next = (u + 1) % w;
+        const top = noise[a + u] + (noise[a + next] - noise[a + u]) * (x - u);
+        const bottom = noise[b + u] + (noise[b + next] - noise[b + u]) * (x - u);
+        heights[j * size + i] += strength * (top + (bottom - top) * (y - v));
       }
-      const index = (j * size + i) * 4;
-      pixels.data[index] = 128 + x;
-      pixels.data[index + 1] = 128 + y;
-      pixels.data[index + 2] = 250;
-      pixels.data[index + 3] = 255;
     }
+  }
+  const pixels = ctx.createImageData(size, size);
+  for (let j = 0; j < size; j++) {
+    for (let i = 0; i < size; i++) {
+      const k = (j * size + i) * 4;
+      pixels.data[k] =
+        128 + (heights[j * size + ((i + 1) % size)] - heights[j * size + ((i + size - 1) % size)]) * 5;
+      pixels.data[k + 1] =
+        128 + (heights[((j + 1) % size) * size + i] - heights[((j + size - 1) % size) * size + i]) * 5;
+      pixels.data[k + 2] = 254;
+      pixels.data[k + 3] = 255;
+    }
+  }
   ctx.putImageData(pixels, 0, 0);
 }
 
 export function waterfrontMaterials(canvasMap, randomStream) {
   const panels = canvasMap(1024, 1024, signs);
-  const wave = canvasMap(256, 256, ripples);
+  const wave = canvasMap(256, 256, (ctx, size) => ripples(ctx, size, randomStream(3009)));
   wave.colorSpace = "";
-  wave.repeat.set(0.41, 0.29);
+  wave.repeat.set(0.094, 0.125);
   const grains = canvasMap(256, 256, (ctx, w, h) => {
     const pixels = ctx.createImageData(w, h);
     const rand = randomStream(4407);
     for (let i = 0; i < pixels.data.length; i += 4) {
       const delta = rand() * 44 - 22;
-      pixels.data[i] = 234 + delta;
-      pixels.data[i + 1] = 209 + delta;
-      pixels.data[i + 2] = 168 + delta;
+      pixels.data[i] = 215 + delta;
+      pixels.data[i + 1] = 187 + delta;
+      pixels.data[i + 2] = 145 + delta;
       pixels.data[i + 3] = 255;
     }
     ctx.putImageData(pixels, 0, 0);
@@ -85,7 +95,7 @@ export function waterfrontMaterials(canvasMap, randomStream) {
       envMapIntensity: 1.27,
       onBeforeRender() {
         const seconds = performance.now() * 0.001;
-        wave.offset.set(seconds * 0.014, seconds * 0.006);
+        wave.offset.set(seconds * 0.003, seconds * 0.0045);
       },
     },
     harbourPanels: {
@@ -96,7 +106,7 @@ export function waterfrontMaterials(canvasMap, randomStream) {
     },
     beach: { map: grains, roughness: 0.98 },
     parasolPink: { color: 0xff78ad, emissive: 0xfa3376, emissiveIntensity: 0.11 },
-    parasolYellow: { color: 0xffc12e, emissive: 0xff7605, emissiveIntensity: 0.08 },
+    parasolYellow: { color: 0xffb017, emissive: 0xff7605, emissiveIntensity: 0.08 },
     boatShadow: { map: shadow, transparent: true, depthWrite: false },
   };
 }

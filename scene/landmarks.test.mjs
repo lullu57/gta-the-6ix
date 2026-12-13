@@ -53,3 +53,47 @@ test("mapped shop windows and fascias stay batched at street level", () => {
   expect(shops.max[1]).toBeLessThan(4.5);
   expect(shops.min[1]).toBeGreaterThan(0);
 });
+
+test("both waterfront beaches have sand, shade and walkable gaps between chairs", async () => {
+  const { obstacles } = await Bun.file(new URL("../deck/district.json", import.meta.url)).json();
+  const sand = batch("beach");
+  expect(sand.min[2]).toBeLessThan(-1980);
+  expect(sand.max[2]).toBeGreaterThan(-234);
+  for (const [material, west, east, umbrellas, chairs] of [
+    ["parasolPink", 1870, 1985, 36, 150],
+    ["parasolYellow", 230, 342, 18, 72],
+  ]) {
+    const canopy = batch(material);
+    expect(canopy.max[1]).toBeGreaterThan(2.6);
+    const here = obstacles.filter(
+      ([x, z]) => -z > west && -z < east && (material === "parasolPink" ? x > -336 && x < -210 : x > 340),
+    );
+    const poles = here.filter(([, , radius]) => radius === 0.1);
+    const seats = here.filter(([, , radius]) => radius === 0.41);
+    expect(poles).toHaveLength(umbrellas);
+    expect(seats).toHaveLength(chairs);
+    for (const [x, z] of seats) {
+      const nearest = Math.min(...poles.map(([u, v]) => Math.hypot(u - x, v - z)));
+      expect(nearest).toBeGreaterThan(0.9);
+      expect(nearest).toBeLessThan(1.5);
+    }
+  }
+});
+
+test("the five ferry booths leave open boarding lanes and both harbours have boats", async () => {
+  const { obstacles } = await Bun.file(new URL("../deck/district.json", import.meta.url)).json();
+  const booths = obstacles.filter(
+    ([x, z, radius]) => x > 16 && x < 52 && z < -1250 && z > -1290 && radius === 1.32,
+  );
+  expect(booths).toHaveLength(5);
+  for (const [i, [x, z, r]] of booths.entries()) {
+    for (const [u, v, radius] of booths.slice(i + 1)) {
+      expect(Math.hypot(u - x, v - z) - r - radius).toBeGreaterThan(2);
+    }
+  }
+  const boats = batch("boatShadow");
+  expect(boats.min[2]).toBeLessThan(-1360);
+  expect(boats.max[2]).toBeGreaterThan(-580);
+  expect(boats.triangles).toBeGreaterThan(30);
+  expect(batch("harbourPanels").max[1]).toBeGreaterThan(11);
+});

@@ -1907,11 +1907,12 @@ else:
     import sankofa
     import storefronts
     import union_station
+    import waterfront as harbour
 
     builder = sys.modules[__name__]
     tower()
     stadium()
-    district({union_station.STATION, 1105572885, 1105572886, 366547307, 25822671})
+    district({union_station.STATION, 1105572885, 1105572886, 366547307, 25822671, *harbour.CUSTOM})
     union_station.build(builder, city)
     storefronts.build(builder, city)
     landmark_roofs()
@@ -1921,6 +1922,7 @@ else:
     waterfront()
     parking_lots()
     waterfront_details()
+    harbour.build(builder, city)
     railway()
     gardiner()
     streets()
