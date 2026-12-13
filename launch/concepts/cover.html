@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The 6ix | Toronto is yours</title>
+<link rel="stylesheet" href="common.css">
+<style>
+body{color:#fff9e9;background:#002850}
+main{position:relative;min-height:max(100svh,375px);overflow:hidden;isolation:isolate;--gold:#ffcf46;--ink:#092545}
+picture,picture img,main:after{position:absolute;inset:0;z-index:-1;width:100%;height:100%}
+picture img{object-fit:cover;object-position:60% 24%}
+picture{transform:scale(1.018) translate(var(--shift,0),var(--lift,0));transition:transform .45s ease-out}
+main:after{content:'';background:linear-gradient(90deg,#00183e56,transparent 49%),linear-gradient(10deg,#001638c7,transparent 27%)}
+.menu{display:flex;align-items:center;gap:clamp(18px,2.3vw,46px);position:absolute;bottom:3.2%;left:4.6%;font-size:clamp(13px,1.03vw,20px);letter-spacing:.012em;text-shadow:0 2px 7px #001024}
+.menu button{display:flex;align-items:center;gap:10px;min-height:42px;text-shadow:inherit}
+.menu button:hover{color:var(--gold)}
+.sound b{display:flex;align-items:center;gap:3px}
+.sound i{height:8px;width:2px;background:currentColor}
+.sound i:nth-child(2){height:19px;animation-delay:-.15s}
+.sound i:nth-child(3){height:13px;animation-delay:-.4s}
+.sound i:nth-child(4){height:17px;animation-delay:-.23s}
+.sound i:nth-child(5){height:6px;animation-delay:-.7s}
+[aria-pressed=true] i{animation:beat .54s ease-in-out infinite alternate}
+@keyframes beat{to{transform:scaleY(.28)}}
+.intro{position:absolute;left:3.6%;top:45%;transform:translateY(-50%);width:min(42vw,84svh)}
+h1 img{width:100%;filter:drop-shadow(0 5px 0 #082747) drop-shadow(0 10px 11px #00163945)}
+.intro p{margin:1.6% 0 7% 3%;font-size:clamp(16px,1.53vw,31px);line-height:1.27;font-weight:620;letter-spacing:-.023em;text-shadow:0 2px 8px #00254d}
+.actions{display:flex;align-items:center;gap:clamp(18px,2vw,38px);margin-left:3%}
+.actions>*{display:flex;align-items:center;justify-content:center}
+.actions a{color:var(--ink);background:var(--gold);font-size:clamp(17px,1.52vw,34px);letter-spacing:-.04em;font-weight:850;gap:1em;padding:.77em 1.38em;border-radius:.26em;box-shadow:0 5px var(--ink);transform:rotate(-2deg)}
+.actions a:hover{transform:translateY(-4px) rotate(-4deg);background:#ffdf68}
+.actions a:active{transform:translateY(3px)}
+.actions a svg{stroke-width:2.8;width:1em}
+.watch{gap:.68em;min-height:48px;font-size:clamp(14px,1.14vw,25px);font-weight:680;letter-spacing:-.015em;text-shadow:0 2px 9px #002544}
+.watch b{width:2.55em;height:2.55em;border:2px solid;border-radius:50%;display:grid;place-items:center;transition:.24s}
+.watch svg{width:.86em;margin-left:6%}
+.watch:hover b{color:#052344;background:var(--gold);border-color:var(--gold);transform:scale(1.12)}
+@media(min-aspect-ratio:19/10){picture img{object-fit:fill}.intro{left:5%;width:37vw}}
+@media(max-aspect-ratio:13/10){picture img{object-position:47% 50%}.intro{top:38%;width:50vw}.actions{gap:16px}.actions a{padding:.7em 1em;gap:.6em}}
+@media(max-aspect-ratio:1/1){
+  main{min-height:max(100svh,520px)}
+  picture img{object-position:50% 60%;object-fit:fill}
+  main:after{background:linear-gradient(0deg,#001a40df,transparent 27%)}
+  .intro{inset:0;transform:none;width:100%}
+  h1{position:absolute;top:3%;left:50%;transform:translateX(-50%);width:min(82%,44svh)}
+  .intro p{display:none}
+  .actions,.menu{margin:0;left:0;right:0;justify-content:center;position:absolute}
+  .actions{bottom:11%;gap:6vw}
+  .actions a{padding:.75em 1.25em;font-size:clamp(16px,4.9vw,27px)}
+  .watch{font-size:clamp(14px,3.6vw,20px)}
+  .menu{font-size:clamp(13px,2.7vw,18px);gap:7vw;bottom:max(1%,env(safe-area-inset-bottom))}
+}
+@media(min-aspect-ratio:13/20) and (max-aspect-ratio:1/1){picture img{object-fit:cover;object-position:50% 66%}h1{width:min(73%,51svh)}.actions{bottom:9%}}
+@media(max-height:490px) and (orientation:landscape){main{min-height:max(100svh,335px)}.intro{top:43%}.actions a{font-size:15px;padding:.7em 1em}.intro p{margin-bottom:4%}.menu{bottom:0}.watch{font-size:13px}}
+</style>
+<script defer src="common.js"></script>
+</head>
+<body>
+<main>
+  <picture>
+    <source media="(min-aspect-ratio: 13/20) and (max-aspect-ratio: 1/1)" srcset="toronto-pad.webp">
+    <source media="(max-aspect-ratio: 1/1)" srcset="toronto-phone.webp">
+    <img src="toronto-day.webp" alt="Illustration of a red coupe racing past a streetcar, Rogers Centre and the CN Tower">
+  </picture>
+  <div class="intro">
+    <h1><img src="wordmark.svg" alt="The 6ix"></h1>
+    <p>Race the streets. Fly the skyline.<br>Toronto is yours.</p>
+    <div class="actions">
+      <a href="./play/">Play now <svg><use href="#go"/></svg></a>
+      <button class="watch" data-open="cinema"><b><svg><use href="#play"/></svg></b> Watch trailer</button>
+    </div>
+  </div>
+  <nav class="menu" aria-label="Game">
+    <button class="sound" aria-pressed="false"><b aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></b><span>Sound off</span></button>
+    <button data-open="controls">How to play</button>
+    <button data-open="credits">Credits</button>
+  </nav>
+</main>
+<!-- shared -->
+<script>
+const backdrop = document.querySelector('picture');
+document.querySelector('main').onpointermove = event => {
+  if (event.pointerType !== 'mouse' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  backdrop.style.setProperty('--shift', (.5 - event.clientX / innerWidth) * 1.2 + '%');
+  backdrop.style.setProperty('--lift', (.5 - event.clientY / innerHeight) * 1.2 + '%');
+};
+</script>
+</body>
+</html>

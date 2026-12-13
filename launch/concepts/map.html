@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The 6ix | Choose your first stop</title>
+<link rel="stylesheet" href="common.css">
+<style>
+body{--ink:#102c40;--red:#c82a21;--paper:#f5efd9;color:var(--ink);background:var(--paper)}
+main{position:relative;height:max(100svh,490px);isolation:isolate;overflow:hidden}
+.city{position:absolute;inset:0 -15% 0 -5%;background:url(map.webp) center/100% 100%}
+.city:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,var(--paper) 0%,#f5efd9d9 18%,transparent 37%)}
+.city:after{content:'';position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply;background:linear-gradient(90deg,transparent 29%,#70552d0c 30%,#fff 30.2%,transparent 32%,transparent 58%,#987a430e 60%,#fff 60.25%,transparent 63%),linear-gradient(177deg,transparent 43%,#a47b350e 48%,#fff 48.2%,transparent 51%)}
+.trails{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;stroke:#203e50;stroke-dasharray:6 8;stroke-width:2.5;stroke-linecap:round}
+.trails path.active{stroke:var(--red);animation:flow 1s linear 3}
+@keyframes flow{to{stroke-dashoffset:-28}}
+.dot{position:absolute;width:1.15%;aspect-ratio:1;border-radius:50%;background:var(--ink);border:3px solid #fffdf1;box-shadow:0 1px 3px #411e0a77;transform:translate(-50%,-50%)}
+.dot.active{background:var(--red);outline:1px solid var(--red);outline-offset:.3vw}
+.pin{position:absolute;left:var(--x);top:var(--y);width:min(12%,23svh);aspect-ratio:1;translate:-50% -50%;z-index:1;filter:drop-shadow(0px 5px 2px #3d2a1547)}
+.pin b{position:absolute;inset:0;background:url(stickers.webp) no-repeat var(--pos)/200% 200%;transform:rotate(var(--angle));transition:transform .25s cubic-bezier(.2,.9,.3,1.6)}
+.pin span{position:absolute;top:89%;left:50%;transform:translateX(-50%) rotate(-3deg);background:var(--ink);color:#fffae9;border-radius:3px;padding:.41em .75em;white-space:nowrap;font-weight:730;font-size:clamp(13px,1.06vw,22px);letter-spacing:-.015em;transition:background .2s}
+.pin:hover,.pin[aria-pressed=true]{z-index:2}
+.pin:hover b,.pin[aria-pressed=true] b{transform:rotate(0) scale(1.13)}
+.pin[aria-pressed=true] span,.pin:hover span{background:var(--red)}
+[data-place=bremner] b{clip-path:inset(0 0 3% 0)}
+[data-place=dundas] b{clip-path:inset(0 0 4% 0)}
+[data-place=harbour] b{clip-path:polygon(0% 18%,100% 15%,100% 70%,92% 82%,0 82%)}
+[data-place=harbour] span{top:71%}
+[data-place=skyline] b{background-size:195% 195%;clip-path:polygon(20% 0,100% 0,100% 100%,0 100%,0 79%,10% 67%,10% 44%)}
+[data-place=skyline] span{top:96%}
+.guide{position:absolute;left:4%;top:48%;width:29%;transform:translateY(-50%);text-align:center;display:flex;flex-direction:column;align-items:center;gap:clamp(14px,3.9svh,60px)}
+h1{width:min(100%,46svh)}
+h1 img{width:100%}
+.invite{font:italic bold min(2.18vw,4.2svh)/1 Georgia,serif;position:relative;margin-top:-1svh;letter-spacing:-.05em}
+.invite svg{position:absolute;color:var(--red);left:108%;top:-45%;width:40%;height:145%;stroke-linecap:round;stroke-linejoin:round}
+.card{position:relative;isolation:isolate;transform:rotate(-3deg);width:min(100%,49svh);text-align:left;padding:min(1vw,1.6svh);background:#fffcf2;box-shadow:1px 3px 7px #60361136,1px 13px 28px #5a361526;margin:1svh 0}
+.card:before{content:'';width:42%;height:11%;top:-4%;position:absolute;background:#e6cd92d6;transform:rotate(7deg);clip-path:polygon(2% 0,100% 0,98% 30%,100% 35%,98% 64%,100% 80%,99% 100%,0 100%,1% 75%,0 47%,2% 42%,0 37%);z-index:1;left:29%}
+.frame{position:relative}
+.frame video{width:100%;display:block;aspect-ratio:16/9;object-fit:cover}
+.frame button{position:absolute;bottom:6px;right:6px;width:35px;height:35px;border-radius:50%;display:grid;place-items:center;background:#072336bd;color:white}
+.frame svg{width:16px}
+.details{display:flex;align-items:center;justify-content:space-between;padding:.8em .2em .2em;font-size:clamp(12px,min(1.06vw,2svh),22px);gap:.5em}
+.details h2{font-size:1.52em;letter-spacing:-.045em;line-height:1.25;font-weight:810}
+.details p{font-weight:500;margin-top:.32em}
+.details button{display:grid;width:2.7em;height:2.7em;place-items:center;border-radius:50%;border:1px solid}
+.details button:hover{background:var(--ink);color:white}
+.actions,.actions>*{display:flex;justify-content:center;align-items:center}
+.actions{gap:2vw;width:100%}
+.actions a{font-size:clamp(16px,min(1.38vw,2.8svh),27px);font-weight:780;color:#fff8e9;background:var(--red);gap:.77em;padding:.81em 1.45em;box-shadow:0 4px #721f17;border-radius:5px}
+.actions a:hover{transform:translateY(-3px)}
+.actions button{gap:.52em;font-size:clamp(14px,1.16vw,24px);min-height:44px}
+.actions button svg{border:2px solid;border-radius:50%;width:2.12em;height:2.12em;padding:.5em .42em .5em .55em}
+.actions button:hover,nav button:hover{color:var(--red)}
+nav,.credit{position:absolute;bottom:2%;font-size:clamp(12px,.98vw,18px)}
+nav{left:4%;width:29%;display:flex;gap:2vw;justify-content:center}
+nav button{min-height:35px}
+.credit{right:2%;font-size:clamp(11px,.84vw,17px);padding:.36em .56em;background:#fdf7deaa}
+.compass{position:absolute;bottom:11%;right:28%;width:5vw;height:auto;stroke:none;transform:rotate(12deg)}
+@media(max-aspect-ratio:13/10){
+  .guide{left:2.5%;width:34%}
+  .invite{font-size:3vw}
+  .pin{width:13%}
+  .actions a{padding:.8em 1em}
+  .details h2{font-size:1.33em}
+}
+@media(max-aspect-ratio:1/1){
+  main{height:max(100svh,540px)}
+  .city{inset:0 auto auto 50%;width:164%;height:56%;transform:translateX(-54%)}
+  .city:before{background:linear-gradient(0deg,var(--paper),transparent 12%)}
+  .pin{width:min(17.8%,14svh)}
+  .pin span{font-size:clamp(11px,2.7vw,17px)}
+  .dot{min-width:12px;border-width:2px}
+  .guide{display:contents}
+  h1{position:absolute;top:3.8%;left:4.5%;width:36%;filter:drop-shadow(0 1px 2px #fff9eb)}
+  .invite{display:none}
+  .card{transform:rotate(-2deg);position:absolute;top:56%;height:21.8%;left:6%;width:88%;margin:0;display:flex;gap:3%;padding:min(2vw,1.4svh)}
+  .card:before{width:28%;left:36%}
+  .frame{width:51%;flex-shrink:0}
+  .frame video{height:100%}
+  .details{display:flex;align-items:start;flex-direction:column;justify-content:center;gap:1em;font-size:clamp(12px,1.7svh,18px);line-height:1.23;padding:4px 0 0}
+  .details h2{font-size:1.34em}
+  .details button{height:2.4em;width:2.4em}
+  .actions{position:absolute;left:0;top:82.5%;gap:7vw}
+  .actions a{padding:.7em 1.5em;font-size:clamp(16px,2.5svh,22px)}
+  .actions button{font-size:16px}
+  nav{left:4%;bottom:1%;width:max-content;gap:4vw}
+  .credit{bottom:1.6%;font-size:10px}
+  .compass{display:none}
+  [data-place=bremner]{--x:37%!important}
+  [data-place=dundas]{--x:72%!important}
+  [data-place=harbour]{--x:50%!important;--y:74%!important}
+  [data-place=skyline]{--x:63%!important}
+}
+@media(max-height:650px) and (orientation:landscape){.guide{gap:2.9svh}.details{font-size:11px}nav{bottom:.4%}.pin span{font-size:11px}}
+@media(min-aspect-ratio:3/5) and (max-aspect-ratio:1/1){
+  h1{top:2%;width:min(35%,22svh)}
+  [data-place=bremner]{--y:39%!important;--x:39%!important}
+  [data-place=skyline]{--y:45%!important}
+  .details{font-size:min(2svh,2.15vw)}
+  .details h2{font-size:1.55em}
+}
+@media(max-width:360px){
+  .details{font-size:11px;gap:6px}
+  .details button{width:30px;height:30px}
+  .actions a{padding:.6em 1.25em}
+  .actions{top:81.5%}
+  .pin span{font-size:10.5px}
+  nav{gap:12px}
+  .credit{font-size:9px}
+}
+@media(max-height:490px) and (orientation:landscape){
+  main{height:max(100svh,332px)}
+  .guide{top:46%;gap:3svh;width:32%}
+  h1{width:41svh}
+  .invite{display:none}
+  .card{width:min(30vw,56svh)}
+  .details{font-size:11px;padding-top:4px}
+  .details h2{font-size:1.13em}
+  .details p{margin-top:2px}
+  .actions a{font-size:14px;padding:.58em .9em}
+  .actions button{font-size:13px}
+  .compass{display:none}
+  .pin span{font-size:10px}
+  nav{width:32%;gap:18px;font-size:11px}
+}
+</style>
+<script defer src="common.js"></script>
+</head>
+<body>
+<main>
+  <div class="city" role="group" aria-label="Explore Toronto">
+    <svg class="trails" viewBox="0 0 1560 800" preserveAspectRatio="none" aria-hidden="true">
+      <path class="active" d="M631 321 Q625 443 736 451"/>
+      <path d="M1014 311 Q1022 455 868 422"/>
+      <path d="M1067 70 Q1093 42 1130 111"/>
+      <path d="M662 699 Q774 742 800 619"/>
+    </svg>
+    <i class="dot active" style="left:47.18%;top:56.38%"></i>
+    <i class="dot" style="left:55.67%;top:52.7%"></i>
+    <i class="dot" style="left:68.41%;top:8.73%"></i>
+    <i class="dot" style="left:42.45%;top:87.35%"></i>
+    <button class="pin" data-place="bremner" style="--x:40%;--y:34%;--angle:-7deg;--pos:0 0" aria-pressed="true"><b></b><span>Bremner Blvd</span></button>
+    <button class="pin" data-place="skyline" style="--x:65%;--y:41%;--angle:5deg;--pos:100% 100%" aria-pressed="false"><b></b><span>CN Tower</span></button>
+    <button class="pin" data-place="dundas" style="--x:74%;--y:16%;--angle:7deg;--pos:100% 0" aria-pressed="false"><b></b><span>Yonge &amp; Dundas</span></button>
+    <button class="pin" data-place="harbour" style="--x:51%;--y:76%;--angle:-8deg;--pos:0 100%" aria-pressed="false"><b></b><span>Billy Bishop</span></button>
+  </div>
+  <section class="guide">
+    <h1><img src="ink.svg" alt="The 6ix"></h1>
+    <div class="invite">Where to first?
+      <svg viewBox="0 0 85 42" aria-hidden="true"><path d="M2 31 Q34 -8 77 24 M65 7 L78 25 L54 27" stroke-width="4"/></svg>
+    </div>
+    <div class="card">
+      <div class="frame">
+        <video data-preview playsinline muted loop poster="media/bremner.jpg" src="media/bremner.mp4" aria-label="Race outside Rogers Centre"></video>
+        <button class="toggle" aria-label="Play preview"><svg><use href="#play"/></svg></button>
+      </div>
+      <div class="details">
+        <div aria-live="polite"><h2>Bremner Breakaway</h2><p><kbd>R</kbd> City events</p></div>
+        <button class="next" aria-label="Next stop"><svg><use href="#arrow"/></svg></button>
+      </div>
+    </div>
+    <div class="actions">
+      <a href="./play/">Play now <svg><use href="#go"/></svg></a>
+      <button data-open="cinema"><svg><use href="#play"/></svg>Trailer</button>
+    </div>
+  </section>
+  <svg class="compass" viewBox="0 0 100 125" aria-hidden="true" fill="currentColor">
+    <text x="50" y="17" font-size="19" fill="currentColor" text-anchor="middle" font-family="Georgia">N</text>
+    <circle cx="50" cy="73" r="32" stroke="currentColor" stroke-width="1.5"/>
+    <path fill="#fdf7de" stroke="currentColor" stroke-width="1.5" d="M50 25 58 65 95 73 58 81 50 121 42 81 5 73 42 65Z"/>
+    <path fill="currentColor" d="M50 73 95 73 58 81Z M50 73 5 73 42 65Z M50 73 50 121 42 81Z"/>
+    <path fill="#ca3124" d="M50 73 50 25 58 65Z"/>
+  </svg>
+  <nav aria-label="Game"><button data-open="controls">How to play</button><button data-open="credits">Credits</button></nav>
+  <a class="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+</main>
+<!-- shared -->
+<script>
+const stops = {
+  bremner: ['Bremner Breakaway', 'R', 'City events', 'Race outside Rogers Centre'],
+  skyline: ['CN Tower', 'M', 'Open the city map', 'Aerial view of the CN Tower'],
+  dundas: ['Catch the 505', 'B', 'Explore transit', 'A streetcar passing the Eaton Centre'],
+  harbour: ['Island takeoff', 'F', 'Fly from Billy Bishop', 'A jet banking over Toronto Harbour']
+};
+const pins = [...document.querySelectorAll('.pin')];
+const clip = document.querySelector('.frame video');
+const toggle = document.querySelector('.toggle');
+function update() {
+  toggle.setAttribute('aria-label', clip.paused ? 'Play preview' : 'Pause preview');
+  toggle.querySelector('use').setAttribute('href', clip.paused ? '#play' : '#pause');
+}
+clip.addEventListener('play', update);
+clip.addEventListener('pause', update);
+toggle.onclick = () => {
+  if (clip.paused) { delete clip.dataset.stopped; clip.play(); }
+  else { clip.dataset.stopped = 'yes'; clip.pause(); }
+};
+function visit(pin) {
+  const place = pin.dataset.place;
+  const [name, key, hint, alt] = stops[place];
+  pins.forEach((item, index) => {
+    item.setAttribute('aria-pressed', item === pin);
+    document.querySelectorAll('.trails path')[index].classList.toggle('active', item === pin);
+    document.querySelectorAll('.dot')[index].classList.toggle('active', item === pin);
+  });
+  document.querySelector('.details h2').textContent = name;
+  document.querySelector('.details p').replaceChildren(Object.assign(document.createElement('kbd'), {textContent:key}), ' ' + hint);
+  clip.setAttribute('aria-label', alt);
+  clip.poster = 'media/' + place + '.jpg';
+  clip.src = 'media/' + place + '.mp4';
+  delete clip.dataset.stopped;
+  syncPlayback();
+  update();
+}
+pins.forEach(pin => pin.onclick = () => visit(pin));
+document.querySelector('.next').onclick = () => visit(pins[(pins.findIndex(pin => pin.matches('[aria-pressed=true]')) + 1) % pins.length]);
+</script>
+</body>
+</html>

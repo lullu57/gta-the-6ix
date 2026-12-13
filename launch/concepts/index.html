@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en-CA">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The 6ix | Launch concepts</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:580 14px/1.2 system-ui,sans-serif;background:#151519;color:white}
+nav{height:52px;display:flex;align-items:center;gap:4px;justify-content:center}
+a{padding:9px 15px;color:#c7c7cc;text-decoration:none;border-radius:8px}
+a:hover,a[aria-current]{background:#37373c;color:white}
+.full{position:absolute;right:1%;display:flex;align-items:center;gap:10px}
+svg{width:17px;height:17px}
+iframe{border:0;width:100%;height:calc(100dvh - 52px);display:block}
+@media(max-width:720px){nav{justify-content:flex-start;padding-left:4px}a{font-size:13px;padding:10px}.full span{display:none}}
+</style>
+<nav aria-label="Launch concepts">
+  <a href="#cover">Cover</a>
+  <a href="#garage">Garage</a>
+  <a href="#map">City map</a>
+  <a class="full" aria-label="Open full page in a new tab" target="_blank" rel="noopener"><span>Open full page</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5"/></svg></a>
+</nav>
+<iframe title="Landing page"></iframe>
+<script>
+const tabs = [...document.querySelectorAll('a[href^="#"]')];
+function select() {
+  const tab = tabs.find(link => link.hash === location.hash) || tabs[0];
+  for (const link of tabs) {
+    if (link === tab) link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  }
+  document.querySelector('iframe').src = document.querySelector('.full').href = tab.hash.slice(1) + '.html';
+}
+addEventListener('hashchange',select);
+addEventListener('keydown',e => {
+  if (!e.metaKey && !e.ctrlKey && !e.altKey && /^[123]$/.test(e.key)) location.hash = tabs[Number(e.key)-1].hash;
+});
+select();
+</script>
+</html>

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The 6ix | Garage</title>
+<link rel="stylesheet" href="common.css">
+<style>
+body{color:#181819;background:#f4f3ee}
+main{height:max(100svh,340px);position:relative;overflow:hidden;--margin:4vw;--red:#d8221d;background:linear-gradient(175deg,#f7f6f2 35%,#dfdfda 76%,#f5f4ee 90%)}
+header,footer,.studio,.rotation,.swatches,.watch,header a{display:flex;align-items:center}
+header,footer{position:absolute;inset:0 var(--margin) auto;height:13%;z-index:1;gap:clamp(22px,3vw,66px)}
+header button,footer button,.studio span{font-size:clamp(14px,1.12vw,22px);font-weight:630;letter-spacing:-.023em;min-height:40px}
+.studio{gap:1.2vw;margin-right:auto}
+.studio img{width:clamp(36px,3.8vw,83px);filter:brightness(.06)}
+.studio span{display:flex;align-items:center;line-height:1.03;font-weight:730;letter-spacing:-.04em}
+.watch{gap:.52em}
+.watch svg{width:.83em}
+header a{gap:1em;padding:.91em 1.56em;color:white;background:var(--red);border-radius:30em;font-weight:710;font-size:clamp(14px,1.18vw,24px)}
+header a:hover{background:#161616}
+header button:hover,.rotation button:hover{color:var(--red)}
+h1{position:absolute;top:14%;left:3.2%;width:93.6%;height:41.5%;color:#171717}
+h1 svg{width:100%;height:100%;stroke:none;fill:currentColor;display:block}
+h1 text{font:400 300px Anton,sans-serif;letter-spacing:-8px}
+.model img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+.model{position:absolute;left:50%;top:58.5%;transform:translate(-50%,-50%);width:min(79vw,132svh);aspect-ratio:2.31}
+footer{inset:auto var(--margin) 0;justify-content:space-between;height:15%;border-top:1px solid #17171750}
+.caption,.palette{flex:1}
+.label{margin-top:.4em;color:#575657;font-weight:520;font-size:clamp(13px,1.09vw,22px)}
+.caption h2{font-weight:860;line-height:1;letter-spacing:-.056em;font-size:clamp(26px,2.3vw,52px)}
+.caption h2 b{color:var(--red);font-weight:inherit;font-style:italic}
+.rotation{gap:1vw;font-size:clamp(14px,1.08vw,20px)}
+.rotation button{width:44px;display:grid;place-items:center}
+.rotation button:first-child svg{transform:scaleX(-1)}
+.palette{text-align:right}
+.swatches{justify-content:flex-end;gap:8px}
+.swatches button{border-radius:50%;padding:4px;min-height:0;display:grid;place-items:center;border:1.5px solid transparent}
+.swatches button:hover,.swatches button[aria-pressed=true]{border-color:currentColor}
+.swatches b{border-radius:50%;width:clamp(21px,1.93vw,48px);aspect-ratio:1;background:var(--paint);box-shadow:inset 0 0 0 1px #0001}
+@media(max-aspect-ratio:13/10){h1{height:36%;top:18%}.model{width:95vw;top:56%}}
+@media(max-aspect-ratio:1/1){
+  main{--margin:5vw;height:max(100svh,580px)}
+  header{height:10%;gap:4vw}
+  .studio span{display:none}
+  h1{top:14%;width:92%;left:4%;height:29%}
+  .model{width:100%;top:47%}
+  footer{height:auto;bottom:4%;flex-wrap:wrap;gap:3.5svh 0;padding-top:3svh}
+  .rotation{order:-1;justify-content:center;min-width:100%;gap:2vw;position:absolute;top:-8svh}
+  .swatches{gap:0}
+  .caption h2{font-size:clamp(23px,5.7vw,42px)}
+  .studio{margin-right:auto}
+  .palette{flex:0}
+}
+@media(max-aspect-ratio:3/4) {
+  header a{position:absolute;top:max(88svh,510px);width:100%;justify-content:center;padding:0;height:max(7svh,48px);font-size:18px}
+  header{gap:5vw}
+  footer{bottom:16%;padding-top:3.3svh}
+  h1{top:14%;height:28%}
+  .model{top:46.5%}
+  .rotation{top:-8.5svh}
+}
+@media(max-width:370px){.swatches b{width:18px}.label{font-size:12px}header{gap:4vw}header button{font-size:13px}}
+@media(max-height:530px) and (orientation:landscape){.studio span{display:none}header a{padding:9px 17px}.model{width:min(65vw,126svh)}.label{font-size:12px}.caption h2{font-size:21px}.swatches{gap:3px}.swatches b{width:17px}}
+@media(max-aspect-ratio:1/1) and (min-aspect-ratio:3/4){.rotation{top:-10svh}}
+@media(max-height:410px) and (orientation:landscape){
+  .label{font-size:11px;margin-top:.12em}
+  .model{width:min(68vw,119svh)}
+  .studio img{width:29px}
+  header{gap:3vw}
+  header a{padding:7px 13px}
+  .caption h2{font-size:19px}
+  .swatches button{padding:3px}
+}
+@media(max-width:600px) and (orientation:landscape){.rotation{display:none}header button,header a{font-size:12px}}
+</style>
+<script defer src="common.js"></script>
+<script defer src="garage.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <div class="studio"><img src="mark.svg" alt=""><span>Toronto<br>Open World</span></div>
+    <button class="watch" data-open="cinema"><svg><use href="#play"/></svg>Trailer</button>
+    <button data-open="controls">How to play</button>
+    <button data-open="credits">Credits</button>
+    <a href="./play/">Play now <svg><use href="#go"/></svg></a>
+  </header>
+  <h1 aria-label="The 6ix"><svg viewBox="0 0 1200 264" preserveAspectRatio="none" aria-hidden="true">
+    <text x="0" y="261" textLength="1196" lengthAdjust="spacingAndGlyphs">THE 6IX</text>
+  </svg></h1>
+  <div class="model"><img src="car.webp" width="2600" height="1080" alt="Red Vector GT"></div>
+  <footer>
+    <div class="caption"><h2>Vector <b>GT</b></h2><div class="label">Bremner Boulevard, Toronto</div></div>
+    <div class="rotation" hidden>
+      <button aria-label="Rotate left"><svg><use href="#arrow"/></svg></button> Drag to rotate
+      <button aria-label="Rotate right"><svg><use href="#arrow"/></svg></button>
+    </div>
+    <div class="palette" hidden>
+      <div class="swatches" role="group" aria-label="Preview paint">
+        <button style="--paint:#dc283a" aria-pressed="true" aria-label="Carmine"><b></b></button>
+        <button style="--paint:#1745ac" aria-pressed="false" aria-label="Cobalt"><b></b></button>
+        <button style="--paint:#ffa912" aria-pressed="false" aria-label="Marigold"><b></b></button>
+        <button style="--paint:#afb8bd" aria-pressed="false" aria-label="Silver"><b></b></button>
+        <button style="--paint:#222326" aria-pressed="false" aria-label="Graphite"><b></b></button>
+      </div>
+      <div class="label" aria-live="polite">Carmine</div>
+    </div>
+  </footer>
+</main>
+<!-- shared -->
+</body>
+</html>
