@@ -313,6 +313,7 @@ export function createTraffic(scene, district, cars, trafficData, services) {
     shift = new T.Matrix4();
   const frontColor = new T.Color(),
     backColor = new T.Color();
+  const centre = new T.Vector3();
   function add(mesh, tint, x, y, z, angle = 0, scale = 1) {
     local.position.set(x, y, z);
     local.rotation.x = angle;
@@ -327,7 +328,7 @@ export function createTraffic(scene, district, cars, trafficData, services) {
   let seconds = 0,
     count = 0,
     lastSignal = -1;
-  function update(pose, dt, flight, hour, people, trams, closedRoad) {
+  function update(pose, dt, flight, hour, people, trams, closedRoad, camera) {
     seconds += dt;
     const streets = closedRoad ? [] : flow.update(pose, dt, flight, hour, people, trams);
     if (dt > 0)
@@ -356,7 +357,26 @@ export function createTraffic(scene, district, cars, trafficData, services) {
         add(signalMesh, color === "red" ? red : off, 0, 0.86, 0);
       }
     }
+    // the traffic batches span the city and cannot be culled as a unit. only
+    // skip drawing, after movement and contacts. leave room for headlight spill.
+    let width, height, marginX, marginY;
+    const radius = lights > 0.01 ? 14.5 : 3.6;
+    if (camera) {
+      camera.updateMatrixWorld();
+      width = 1 / camera.projectionMatrix.elements[0];
+      height = 1 / camera.projectionMatrix.elements[5];
+      marginX = radius * Math.hypot(1, width);
+      marginY = radius * Math.hypot(1, height);
+    }
     for (const c of fleet) {
+      if (camera) {
+        centre.set(c.x, (c.roadY ?? 0) + 0.8, c.z).applyMatrix4(camera.matrixWorldInverse);
+        if (
+          centre.z > radius ||
+          Math.abs(centre.x) > marginX - centre.z * width ||
+          Math.abs(centre.y) > marginY - centre.z * height
+        ) continue;
+      }
       const suv = c.style % 4 === 3;
       const taxi = taxis && !suv && c.style % 3 === 0;
       const m = models[Number(suv)];

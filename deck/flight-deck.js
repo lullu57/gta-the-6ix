@@ -1,3 +1,4 @@
+import { mobile } from "./mobile.js";
 import { place } from "./location.js";
 import { tapKey } from "./drive-controls.js";
 import { createFlightSpeed, rates } from "./flight-speed.js";
@@ -211,10 +212,11 @@ export function flightChart(button, atlas, bounds, region) {
   const airWidth = airWest - airEast,
     airHeight = airSouth - airNorth;
   const map = document.createElement("canvas");
-  map.width = 3450;
-  map.height = 2300;
+  const density = mobile ? 0.04 : 0.1;
+  map.width = Math.round(airWidth * density);
+  map.height = Math.round(airHeight * density);
   const g = map.getContext("2d");
-  g.scale(0.1, 0.1);
+  g.scale(density, density);
   g.fillStyle = "#174968";
   g.fillRect(0, 0, airWidth, airHeight);
   const tileWidth = (region.width * region.step) / region.tiles.length;

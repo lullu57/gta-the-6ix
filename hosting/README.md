@@ -54,3 +54,7 @@ Staging builds the public allowlist only from `launch/public/`. Keep private fil
 From the repository root, run `bun test hosting/ scene/live-air.test.mjs scene/phone-relay.test.mjs`. With Chromium and WebKit installed for the Exact checkout, run `bun hosting/check.mjs http://127.0.0.1:9180` or supply the deployed HTTPS origin. Set `WEBKIT_ROOT` to the directory containing `pw_run.sh` only for a custom WebKit installation.
 
 The browser test registers the reserved address above. It checks the public preview, trailer, registration, returning access, guest QR pairing, acceleration and invitation replay. An optional second argument saves screenshots with the QR and pairing digits obscured.
+
+Run `bun hosting/check-flight.mjs http://127.0.0.1:9180` to exercise the game itself in a landscape WebKit touch viewport. It drives, switches between street and flight three times, visits both airports and checks the cockpit, approach and mobile asset requests. The optional second argument saves screenshots. The timings include input and two animation frames. Check separately on a physical iPhone for Safari reloads under memory pressure.
+
+After replacing car models, regional maps or material images, run `bun scene/mobile-assets.mjs` from the repository root before building. Commit the regenerated phone assets with their source changes.

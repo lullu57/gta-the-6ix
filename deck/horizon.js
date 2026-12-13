@@ -1,5 +1,6 @@
 // the flight surface and the chart share the same projected regional map.
 import * as T from "./three.js";
+import { mobile } from "./mobile.js";
 import { canvasMap, randomStream } from "./surfaces.js";
 import { createAerialLights } from "./aerial-lights.js";
 import { attachNightWindows } from "./night-windows.js";
@@ -15,7 +16,7 @@ export async function loadRegion(signal) {
     json("airports.json"),
     json("region.json"),
     ...[0, 1].map((i) =>
-      new T.TextureLoader().loadAsync(new URL("region-" + i + ".webp", import.meta.url).href),
+      new T.TextureLoader().loadAsync(new URL(`region-${i}${mobile ? "-mobile" : ""}.webp`, import.meta.url).href),
     ),
   ]);
   return { airports, ...region, tiles };

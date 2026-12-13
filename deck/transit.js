@@ -2,6 +2,7 @@ import { createTrams } from "./trams.js";
 import { createSubway } from "./subway.js";
 import { createTraffic } from "./traffic.js";
 import { corridors } from "./rail-service.js";
+import { mobile } from "./mobile.js";
 
 export function transitData(signal) {
   return Promise.all(
@@ -18,6 +19,8 @@ function label(el, value) {
   if (el.textContent !== value) el.textContent = value;
 }
 export function cityTransit(view, scene, renderer, cars, district, assets, controls) {
+  // the cockpit also renders the traffic behind us into the mirrors.
+  const trafficCamera = (camera) => (mobile && view.dataset.camera !== "driver" ? camera : null);
   if (!assets) {
     const traffic = createTraffic(scene, district, cars, { sites: [] }, []);
     return {
@@ -26,7 +29,7 @@ export function cityTransit(view, scene, renderer, cars, district, assets, contr
       dispose: () => traffic.dispose(),
       update(pose, dt, flight, hour, camera, walkers, closedRoad) {
         const moving = walkers.update(pose, dt, flight, hour, closedRoad);
-        const driving = traffic.update(pose, dt, flight, hour, walkers.people, [], closedRoad);
+        const driving = traffic.update(pose, dt, flight, hour, walkers.people, [], closedRoad, trafficCamera(camera));
         view.dataset.traffic = String(traffic.count);
         view.dataset.pedestrians = String(walkers.count);
         return { eye: pose, active: moving || driving };
@@ -223,11 +226,13 @@ export function cityTransit(view, scene, renderer, cars, district, assets, contr
     if (flight && mode) close();
     const eye = rail.update(pose, dt, flight, hour, traffic, walkers.people, closedRoad);
     const moving = walkers.update(eye, dt, flight, hour, closedRoad);
-    const driving = traffic.update(eye, dt, flight, hour, walkers.people, rail.obstacles, closedRoad);
     if (rail.focus) {
       rail.cameraView(camera);
       redraw();
     }
+    const driving = traffic.update(
+      eye, dt, flight, hour, walkers.people, rail.obstacles, closedRoad, trafficCamera(camera),
+    );
     if (!mode && !flight) {
       const location = pose.walking ? subway.nearby(pose) : null;
       if (location !== near) {

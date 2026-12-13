@@ -1,4 +1,5 @@
 import { place } from "./location.js";
+import { mobile } from "./mobile.js";
 import { surfaceHeight } from "./spatial.js";
 import * as T from "./three.js";
 import { canvasMap } from "./surfaces.js";
@@ -7,7 +8,8 @@ export function loadCars() {
   const loader = new T.GLTFLoader();
   return Promise.all(
     ["realistic-modern-car", "red-crossover-suv"].map(async (name) => {
-      const { scene } = await loader.loadAsync(new URL(name + ".glb", import.meta.url).href);
+      const path = (mobile ? "mobile/" : "") + name + ".glb";
+      const { scene } = await loader.loadAsync(new URL(path, import.meta.url).href);
       const mesh = scene.getObjectByName("Mesh");
       mesh.geometry.computeBoundingBox();
       mesh.material.roughness = 0.75;
@@ -176,8 +178,21 @@ export function parkCars(scene, cars, positions) {
       move(x, z, -angle);
     }
     restore();
-    return { move, restore };
+    return { group, move, restore };
   });
+
+  // render from the current position, including after a collision or during replay.
+  // the camera and simulation keep all obstacle discs even for distant cars.
+  function detail(eye) {
+    for (const { group } of fleet) {
+      const d2 = group.position.distanceToSquared(eye);
+      group.visible = d2 < 240 ** 2;
+      if (!group.visible) continue;
+      const [, shadow, plate, left, right] = group.children;
+      shadow.visible = d2 < 120 ** 2;
+      plate.visible = left.visible = right.visible = d2 < 55 ** 2;
+    }
+  }
 
   // the exported snapshot contains all displaced cars, including those at rest.
   let previous = "",
@@ -205,7 +220,7 @@ export function parkCars(scene, cars, positions) {
     );
     return { fixed, moving: circles };
   }
-  return { sync, cameraObstacles };
+  return { sync, detail, cameraObstacles };
 }
 
 // curved front panel in vehicle space so the reflections turn with the car

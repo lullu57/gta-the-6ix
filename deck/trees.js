@@ -1,4 +1,5 @@
 import * as T from "./three.js";
+import { mobile } from "./mobile.js";
 import { randomStream, canvasMap } from "./surfaces.js";
 
 // each crown is a collection of angled sprays built from a photographed branch
@@ -12,17 +13,19 @@ export function plantTrees(scene, positions, maps) {
     indices = [],
     normals = [];
   const limbs = [];
+  const forks = [];
   const origin = vector(0, 0, 0);
   const fork = vector(-0.08, 2.63, 0.12);
-  function branch(from, to, radius) {
+  function branch(from, to, radius, main = false) {
     const transform = new T.Object3D();
     transform.position.lerpVectors(from, to, 0.5);
     transform.quaternion.setFromUnitVectors(up, to.clone().sub(from).normalize());
     transform.scale.set(radius, to.distanceTo(from), radius);
     transform.updateMatrix();
     limbs.push(transform.matrix);
+    if (main) forks.push(transform.matrix);
   }
-  branch(origin, fork, 0.205);
+  branch(origin, fork, 0.205, true);
   for (let i = 0; i < 11; i++) {
     const a = i * 2.4,
       reach = 2.38 - i * 0.16;
@@ -30,7 +33,7 @@ export function plantTrees(scene, positions, maps) {
     const elbow = centre.clone().lerp(fork, 0.54).addScaledVector(up, 0.43);
     elbow.x += random() * 0.6 - 0.3;
     elbow.z += random() * 0.6 - 0.3;
-    branch(fork, elbow, 0.085 - i * 0.003);
+    branch(fork, elbow, 0.085 - i * 0.003, true);
     branch(elbow, centre, 0.041);
     branch(elbow, centre.clone().add(vector(0.7 * Math.sin(a + 1.6), -0.15, 0.7 * Math.cos(a + 1.6))), 0.032);
     for (let j = 0; j < 68; j++) {
@@ -79,7 +82,13 @@ export function plantTrees(scene, positions, maps) {
     emissive: 0x0b1005,
   });
   const bark = new T.MeshStandardMaterial({ map: maps.bark, color: 0x93816b });
-  const trunk = new T.CylinderGeometry(0.57, 1, 1, 7);
+  // bake the common branch transforms once on phones. each tree then needs
+  // just one instance matrix, including when the distant branches are swapped in.
+  const cylinder = new T.CylinderGeometry(0.57, 1, 1, 7);
+  const trunk = mobile ? T.mergeGeometries(limbs.map((m) => cylinder.clone().applyMatrix4(m))) : cylinder;
+  const distantTrunk = mobile
+    ? T.mergeGeometries(forks.map((m) => new T.CylinderGeometry(0.57, 1, 1, 5, 1, true).applyMatrix4(m)))
+    : trunk;
   const shade = canvasMap(128, 128, (ctx) => {
     const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
     gradient.addColorStop(0, "#000b");
@@ -136,14 +145,16 @@ export function plantTrees(scene, positions, maps) {
   for (const cell of cells.values()) {
     const n = cell.items.length;
     const leaves = new T.InstancedMesh(crown, foliage, n);
-    const trunks = new T.InstancedMesh(trunk, bark, n * limbs.length);
+    const trunks = new T.InstancedMesh(trunk, bark, mobile ? n : n * limbs.length);
     const shadows = new T.InstancedMesh(patch, shadow, n);
     cell.items.forEach(({ matrix, colour }, i) => {
       leaves.setMatrixAt(i, matrix);
       leaves.setColorAt(i, colour);
-      limbs.forEach((limb, j) =>
-        trunks.setMatrixAt(i * limbs.length + j, new T.Matrix4().multiplyMatrices(matrix, limb)),
-      );
+      if (mobile) trunks.setMatrixAt(i, matrix);
+      else
+        limbs.forEach((limb, j) =>
+          trunks.setMatrixAt(i * limbs.length + j, new T.Matrix4().multiplyMatrices(matrix, limb)),
+        );
       matrix.elements[13] = 0.166;
       shadows.setMatrixAt(i, matrix);
     });
@@ -162,7 +173,9 @@ export function plantTrees(scene, positions, maps) {
     for (const { u, v, leaves, trunks, shadows } of cells.values()) {
       const distance = Math.hypot(x - u, z - v);
       leaves.visible = distance < 570;
-      leaves.geometry = distance < 230 ? crown : sparse;
+      const close = distance < (mobile ? 132 : 230);
+      leaves.geometry = close ? crown : sparse;
+      trunks.geometry = close ? trunk : distantTrunk;
       trunks.visible = shadows.visible = distance < 320;
     }
   };

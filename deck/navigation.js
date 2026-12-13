@@ -1,6 +1,7 @@
 import { carriageways } from "./carriageways.js";
 import { approaches } from "./gardiner.js";
 import { place } from "./location.js";
+import { mobile } from "./mobile.js";
 // local x is south, local z is west. every view of the map faces north.
 import { eventColor } from "./events.js";
 import { spatialGrid } from "./spatial.js";
@@ -38,7 +39,7 @@ export function navigation(button, district, region) {
   const width = west - east,
     height = south - north;
   const atlas = document.createElement("canvas");
-  const density = Math.min(2, 3200 / Math.max(width, height));
+  const density = Math.min(2, (mobile ? 1920 : 3200) / Math.max(width, height));
   atlas.width = Math.ceil(width * density);
   atlas.height = Math.ceil(height * density);
   // the inset uses one bitmap. when pixels become visible, redraw only the

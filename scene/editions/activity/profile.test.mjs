@@ -25,6 +25,7 @@ for (const city of ["nyc", "beirut", "dubai", "sf"]) {
         "foot-traffic.js",
         "traffic-flow.js",
         "surfaces.js",
+        "mobile.js",
         "shopfronts.js",
         "union-station.js",
         "square-screens.js",

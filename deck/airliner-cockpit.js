@@ -1,5 +1,6 @@
 import * as T from "./three.js";
 import { canvasMap } from "./surfaces.js";
+import { mobile } from "./mobile.js";
 
 export function cockpit(plane) {
   const enclosure = new T.Object3D();
@@ -34,7 +35,14 @@ export function cockpit(plane) {
   bars.push(new T.BoxGeometry(2.61, 0.17, 2.41).translate(0, -1.29, -0.26));
   bars.push(new T.BoxGeometry(2.48, 0.059, 0.577).translate(0, -0.295, -1.159));
   enclosure.add(new T.Mesh(T.mergeGeometries(bars), dark));
-  const map = canvasMap(1920, 480, () => {});
+  const width = mobile ? 1280 : 1920;
+  const map = canvasMap(width, width / 4, () => {});
+  if (mobile) {
+    // the panel fills the foreground and is repainted twenty times a second.
+    map.generateMipmaps = false;
+    map.minFilter = T.LinearFilter;
+    map.anisotropy = 1;
+  }
   map.flipY = true;
   const panel = new T.Mesh(
     new T.PlaneGeometry(2.375, 0.594),
@@ -43,6 +51,7 @@ export function cockpit(plane) {
   panel.position.set(0, -0.613, -0.927);
   enclosure.add(panel);
   const c = map.image.getContext("2d");
+  c.scale(width / 1920, width / 1920);
   let since = 1;
   return (visible, pose, dt, spec) => {
     enclosure.visible = visible;

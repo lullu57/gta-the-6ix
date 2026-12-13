@@ -1,5 +1,6 @@
 import * as T from "./three.js";
 import { canvasMap, randomStream } from "./surfaces.js";
+import { mobile } from "./mobile.js";
 import { axis, layer } from "./airport-geometry.js";
 
 // reflections share the scene environment. each module covers eight curtain-wall bays.
@@ -177,9 +178,10 @@ function gates(group, airport, { box, light }, gold) {
 
   // a single atlas for every boarding stand, including shared domestic/international gates.
   const signs = major ? airport.bridges : airport.gates;
-  const map = canvasMap(1024, 1024, (ctx) => {
+  const rows = mobile ? Math.max(1, Math.ceil(signs.length / 8)) : 16;
+  const map = canvasMap(1024, rows * 64, (ctx, w, h) => {
     ctx.fillStyle = "#13212e";
-    ctx.fillRect(0, 0, 1024, 1024);
+    ctx.fillRect(0, 0, w, h);
     ctx.textAlign = "center";
     signs.forEach(({ name }, i) => {
       const x = (i % 8) * 128,
@@ -206,9 +208,9 @@ function gates(group, airport, { box, light }, gold) {
       h - 1.02,
       h + 1.02,
       1 / 8,
-      1 / 16,
+      1 / rows,
       (i % 8) / 8,
-      Math.floor(i / 8) / 16,
+      Math.floor(i / 8) / rows,
     );
   }
   for (const [i, { points }] of airport.bridges.entries()) {

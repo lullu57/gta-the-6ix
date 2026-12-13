@@ -21,6 +21,7 @@ import { createProps } from "./props.js";
 import { createRaces } from "./race.js";
 import { createAircraft } from "./aircraft.js";
 import { loadRegion } from "./horizon.js";
+import { mobile } from "./mobile.js";
 import { createAirTraffic } from "./air-traffic.js";
 import { createAirfield } from "./airfield.js";
 import { flightPose, createInstruments } from "./flight-deck.js";
@@ -181,6 +182,7 @@ function mount(world) {
     regional?.light(camera, hour, flight);
     const precipitation = weather.update(camera, dt, replay?.weather ?? conditions.kind, hour, flight, eye);
     trees?.(flight || eye);
+    if (mobile) parking.detail(camera.position);
     if (lastBroken !== damage) {
       if (lastBroken && !damage.startsWith(lastBroken)) props.sync("");
       const hits = props.sync(damage);
@@ -606,7 +608,7 @@ function mount(world) {
 
   async function start() {
     renderer = new T.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-    renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
+    renderer.setPixelRatio(Math.min(mobile ? 1.25 : 1.5, devicePixelRatio));
     view.prepend(renderer.domElement);
     const [region, asset, maps, sky, street, cars, district, activity, footways, transitAssets, pace, gt] =
       await Promise.all([
@@ -631,7 +633,7 @@ function mount(world) {
               .then((response) => response.json())
               .catch(() => ({}))
           : {},
-        new T.GLTFLoader().loadAsync(new URL("vector-gt.glb", import.meta.url).href),
+        new T.GLTFLoader().loadAsync(new URL(mobile ? "mobile/vector-gt.glb" : "vector-gt.glb", import.meta.url).href),
       ]);
     if (signal.aborted) return;
     scene.background = sky;
@@ -834,7 +836,8 @@ function mount(world) {
     });
     conditions.start();
     readFlight();
-    draw(performance.now());
+    // startup observers may already have queued the first frame.
+    schedule();
   }
   start().catch((error) => {
     if (signal.aborted) return;

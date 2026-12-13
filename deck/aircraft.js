@@ -2,6 +2,7 @@ import { place } from "./location.js";
 import * as T from "./three.js";
 import { makeAirframe } from "./airframe.js";
 import { cockpit } from "./airliner-cockpit.js";
+import { mobile } from "./mobile.js";
 export { createTrafficAircraft } from "./airframe.js";
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -9,7 +10,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 export function createAircraft(scene, camera) {
   const airframe = makeAirframe(scene);
-  const panel = cockpit(airframe.plane);
+  let panel = mobile ? null : cockpit(airframe.plane);
   const seat = new T.Vector3(),
     look = new T.Object3D();
   let mode = "chase",
@@ -69,7 +70,8 @@ export function createAircraft(scene, camera) {
     const portrait = clamp((1.21 - aspect) / 0.76, 0, 1);
     const fast = clamp(speed / 119, 0, 1);
     const spec = airframe.update(pose, dt, inside);
-    panel(inside, pose, dt, spec);
+    if (inside) panel ??= cockpit(airframe.plane);
+    panel?.(inside, pose, dt, spec);
     if (terminal && mode === "tower" && !glance) {
       // from the apron, frame terminal 1 or the island gates against the waterfront.
       orbit += dt * 0.078;

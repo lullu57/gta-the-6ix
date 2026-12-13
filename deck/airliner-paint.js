@@ -1,5 +1,15 @@
 import { place } from "./location.js";
 import { canvasMap } from "./surfaces.js";
+import { mobile } from "./mobile.js";
+
+// keep the artwork in its original coordinates while drawing directly into a smaller texture.
+function paintMap(width, height, draw) {
+  if (!mobile) return canvasMap(width, height, draw);
+  return canvasMap(width / 2, height / 2, (c) => {
+    c.scale(0.5, 0.5);
+    draw(c, width, height);
+  });
+}
 
 const ink = "#14181c",
   navy = "#0b1d45",
@@ -86,7 +96,7 @@ function rounded(c, x, y, w, h, r, fill, outline, lw = 0.018) {
 export function fuselagePaint(jet, length) {
   const radius = jet ? 1.85 : 1.35,
     girth = tau * radius;
-  return canvasMap(4096, 1024, (c, w, h) => {
+  return paintMap(4096, 1024, (c, w, h) => {
     c.fillStyle = white;
     c.fillRect(0, 0, w, h);
     for (const side of [-1, 1]) {
@@ -216,7 +226,7 @@ export function fuselagePaint(jet, length) {
 }
 
 export function finPaint(jet) {
-  return canvasMap(768, 640, (c, w, h) => {
+  return paintMap(768, 640, (c, w, h) => {
     c.fillStyle = jet ? ink : navy;
     c.fillRect(0, 0, w, h);
     if (jet) maple(c, 499, 342, 151, ink);
@@ -250,7 +260,7 @@ export function finPaint(jet) {
 }
 
 export function wingPaint(jet) {
-  return canvasMap(1536, 512, (c, w, h) => {
+  return paintMap(1536, 512, (c, w, h) => {
     const g = c.createLinearGradient(0, 0, 0, h);
     for (const [t, color] of [
       [0, "#768693"],
@@ -285,7 +295,7 @@ export function wingPaint(jet) {
 }
 
 export function nacellePaint() {
-  return canvasMap(1024, 512, (c, w, h) => {
+  return paintMap(1024, 512, (c, w, h) => {
     c.fillStyle = white;
     c.fillRect(0, 0, w, h);
     for (const side of [-1, 1]) {

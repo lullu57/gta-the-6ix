@@ -3,6 +3,7 @@ import { attachTowerLighting } from "./cn-tower.js";
 import { attachNightWindows } from "./night-windows.js";
 import { playerLenses } from "./lenses.js";
 import { place } from "./location.js";
+import { mobile } from "./mobile.js";
 import * as T from "./three.js";
 import { canvasMap, randomStream } from "./surfaces.js";
 
@@ -237,9 +238,10 @@ function streetLamps(scene, district) {
   const lamps = lampLocations(district.props || []);
   if (place.key === "toronto-drive") lamps.push(...deckLamps());
   const [north, east, south, west] = district.bounds;
-  const scale = 2048 / (Math.max(west - east, south - north) + 64);
+  const size = mobile ? 1024 : 2048;
+  const scale = size / (Math.max(west - east, south - north) + 64);
   const shift = new T.Vector2(north - 32, east - 32);
-  const map = canvasMap(2048, 2048, () => {});
+  const map = canvasMap(size, size, () => {});
   map.colorSpace = "";
   map.anisotropy = 1;
   map.generateMipmaps = false;
@@ -331,7 +333,7 @@ function streetLamps(scene, district) {
     const dark = new Set(raw ? raw.split(";").map((row) => Number(row.split(",")[0])) : []);
     ctx.globalCompositeOperation = "source-over";
     ctx.fillStyle = "black";
-    ctx.fillRect(0, 0, 2048, 2048);
+    ctx.fillRect(0, 0, size, size);
     ctx.globalCompositeOperation = "lighter";
     halo.count = 0;
     for (const { id, x, z, y } of lamps) {
@@ -355,7 +357,7 @@ function streetLamps(scene, district) {
   return {
     map,
     shift,
-    scale: scale / 2048,
+    scale: scale / size,
     update(brightness, broken) {
       if (brightness > 0) sync(broken);
       halo.count = brightness > 0 ? intact : 0;
@@ -548,7 +550,7 @@ function cityLights(scene, district) {
 export function createTime(scene, renderer, sky, street, district) {
   const sun = new T.DirectionalLight(0xffe8c7, 4.2);
   sun.castShadow = true;
-  const resolution = innerWidth < 700 ? 2048 : 4096;
+  const resolution = mobile ? 1536 : innerWidth < 700 ? 2048 : 4096;
   sun.shadow.mapSize.set(resolution, resolution);
   Object.assign(sun.shadow.camera, { left: -213, right: 213, bottom: -191, top: 191, near: 1, far: 1000 });
   sun.shadow.normalBias = 0.044;

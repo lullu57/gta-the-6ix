@@ -4,6 +4,7 @@ import { horizon } from "./horizon.js";
 import { sunlight } from "./time.js";
 import { axis, equipment, layer } from "./airport-geometry.js";
 import { buildTerminals } from "./airport-terminals.js";
+import { mobile } from "./mobile.js";
 
 function markingAtlas(names) {
   const random = randomStream(61);
@@ -321,10 +322,7 @@ function wind(group, { box }, points) {
   };
 }
 
-function airportScene(parent, scene, airport, makeLabels) {
-  const group = new T.Object3D();
-  group.name = airport.code;
-  parent.add(group);
+function buildAirport(group, scene, airport, makeLabels) {
   const parts = equipment(group);
   const labels = makeLabels(group);
   const ground = pavement(group, scene, airport, parts, labels.label);
@@ -333,14 +331,27 @@ function airportScene(parent, scene, airport, makeLabels) {
   labels.finish();
   ground.finish();
   const beacons = parts.finish();
-  const center = airport.tower;
-  const radius = Math.max(...airport.outline.map(([x, z]) => Math.hypot(x - center[0], z - center[1])));
-  return (p, dt, dark) => {
-    group.visible = Math.hypot(p.x - center[0], p.z - center[1]) < radius + 7800;
-    if (!group.visible) return;
+  return (dt, dark) => {
     flutter(dt);
     windows(dark);
     beacons(dark);
+  };
+}
+
+function airportScene(parent, scene, airport, makeLabels) {
+  const group = new T.Object3D();
+  group.name = airport.code;
+  parent.add(group);
+  const center = airport.tower;
+  const radius = Math.max(...airport.outline.map(([x, z]) => Math.hypot(x - center[0], z - center[1])));
+  // on phones, defer the distant airport until the same approach distance used for visibility.
+  const build = () => buildAirport(group, scene, airport, makeLabels);
+  let animate = mobile ? null : build();
+  return (p, dt, dark) => {
+    group.visible = Math.hypot(p.x - center[0], p.z - center[1]) < radius + 7800;
+    if (!group.visible) return;
+    animate ??= build();
+    animate(dt, dark);
   };
 }
 

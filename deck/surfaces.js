@@ -1,3 +1,4 @@
+import { mobile } from "./mobile.js";
 import * as T from "./three.js";
 import { shopfronts } from "./shopfronts.js";
 import { unionStation } from "./union-station.js";
@@ -75,6 +76,7 @@ for (const [name, label] of Object.entries({
 for (let i = 5; i <= 9; i++) signs["gate" + i] = ["GATE   " + i, "#fff", "#0d326c", 4.6];
 
 function lettering([text, ink, background, ratio], height = 256) {
+  if (mobile) height = Math.round(height / 2);
   return canvasMap(Math.round(height * ratio), height, (ctx, w, h) => {
     ctx.fillStyle = background;
     ctx.fillRect(0, 0, w, h);
@@ -400,7 +402,7 @@ export async function textures() {
   const pending = [];
   function add(name, file, colour) {
     pending.push(
-      loader.loadAsync(new URL("materials/" + file + ".jpg", import.meta.url).href).then((map) => {
+      loader.loadAsync(new URL(`materials/${mobile ? "mobile/" : ""}${file}.jpg`, import.meta.url).href).then((map) => {
         map.wrapS = map.wrapT = T.RepeatWrapping;
         map.flipY = false;
         map.anisotropy = 8;
