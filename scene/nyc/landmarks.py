@@ -2,7 +2,10 @@
 
 import math
 
+import storefronts
 from shapely import Polygon
+
+from . import districts
 
 EMPIRE = 34633854
 CHRYSLER = 42500770
@@ -17,7 +20,15 @@ GRID = -0.502
 
 
 def custom_ids(data):
-    return {EMPIRE, CHRYSLER, VANDERBILT, TERMINAL, ROCK, ONE_TIMES, STEPS}
+    return {
+        EMPIRE,
+        CHRYSLER,
+        VANDERBILT,
+        TERMINAL,
+        ROCK,
+        ONE_TIMES,
+        STEPS,
+    } | districts.SPECIAL
 
 
 def build(b, city):
@@ -225,6 +236,24 @@ def build(b, city):
 
     grand_central(b, p, block, podium)
     times_square(b, p, block, podium, south, east)
+    districts.market_site(b, p, block)
+    districts.concert_hall(b, p, block, podium, ribs, south, east)
+    districts.garden(b, p, block)
+    districts.rockefeller(b, city, p, block)
+    # these theatres and screen podiums have their own ground-floor entrances.
+    fitted = {
+        86121620,
+        137716320,
+        157835453,
+        163474780,
+        163629929,
+        266149373,
+        266170615,
+        266170839,
+        266170843,
+        266170795,
+    }
+    storefronts.build(b, city, exclude=custom_ids(city.data) | fitted)
     plaza(b, city, p, block)
 
 
@@ -357,11 +386,35 @@ def times_square(b, p, block, podium, south, east):
         b.tube("steel", p(-135.7, e, 1.2), p(-153, end, 6.2), 0.06)
     for i in range(8):
         block("rim", -153.22, -20 - i * 1.78, 0, 5.1, 0.12, 0.16)
+    districts.panel(b, 11, p(-153.31, -19.14), p(-153.31, -32.95), 2.5, 5.04)
+    for j in range(12):
+        e = -19 - j * 1.29
+        block("steel", -153.25, e, 0.1, 2.45, 0.21, 0.15)
+    for i in range(3):
+        e = -19.3 - i * 4.56
+        for j in range(7):
+            s = -135.9 - 2.59 * j
+            h = 0.19 + j * 0.744
+            b.tube(
+                "rim",
+                p(s, e - 0.33 * j * i, h),
+                p(s, e - 0.33 * j * i, h + 1.09),
+                0.052,
+                5,
+            )
     # the narrowest side of one times square faces the square.
     podium(ONE_TIMES, 80, "slate")
     block("lift", 196.9, 11.84, 79, 108, 25.7, 8)
     block("rim", 196, 12, 108, 109.5, 26, 8.6)
     block("dark", 198, 12, 109.5, 116, 20, 7.8)
+    # skywalk deck and the annual illuminated numerals under the ball.
+    block("rim", 201, 12, 92.1, 93.2, 36.1, 17)
+    block("skylight", 201, 12, 93.2, 95, 36.1, 17)
+    block("dark", 193, 12, 115.3, 119.4, 4, 14)
+    districts.panel(b, 6, p(190.91, 19), p(190.91, 5), 115.38, 119.35)
+    for j in range(6):
+        e = 6.2 + j * 2.34
+        block("steel", 194, e, 108, 116, 0.34, 0.3)
     b.tube("steel", p(215.8, 14.8, 80), p(215.8, 14.8, 134), 0.4)
     b.revolved(
         p(215.8, 14.8),
@@ -377,7 +430,7 @@ def times_square(b, p, block, podium, south, east):
 
     # panels are measured against block frontages in the street grid. one texture
     # atlas batches the lit faces together even on multistory displays.
-    def screen(slot, a, d, bottom, top, face, depth=0.54):
+    def screen(slot, a, d, bottom, top, face, depth=0.54, shops=()):
         start, end = p(*a), p(*d)
         axis = (end - start).normalized()
         normal = axis.cross(b.up)
@@ -399,67 +452,92 @@ def times_square(b, p, block, podium, south, east):
                 "steel", (start + end) * 0.5 + b.up * h, width + 0.32, 0.16, 0.11, angle
             )
         # invert the row index once here since blender exports top-left gltf uvs.
-        u, v = (slot % 4) / 4, 1 - (slot // 4 + 1) / 4
-        x, y = u + 0.2485, v + 0.2485
+        cols = 2 if 16 <= slot < 24 else 4
+        tile = slot - 24 if slot >= 24 else slot - 16 if slot >= 16 else slot
+        u, v = (tile % cols) / cols, 1 - (tile // cols + 1) / 4
+        x, y = u + 1 / cols - 0.0015, v + 0.2485
         u, v = u + 0.0015, v + 0.0015
         a = start + normal * 0.11
         d = end + normal * 0.11
         b.quad(
-            "midtownled",
+            "nydisplay" if slot >= 24 else "nycampaign" if slot >= 16 else "midtownled",
             a + b.up * bottom,
             d + b.up * bottom,
             d + b.up * top,
             a + b.up * top,
             uv=[(u, v), (x, v), (x, y), (u, y)],
         )
+        if shops:
+            bay = width / len(shops)
+            # close the gap back to the wall behind overhanging displays.
+            b.box(
+                "glass",
+                (start + end) / 2 - normal * (depth / 2 + 0.16) + b.up * (bottom / 2),
+                width,
+                depth,
+                bottom,
+                angle,
+            )
+            for i, tile in enumerate(shops):
+                pos = start + axis * ((i + 0.5) * bay) - normal * 0.16
+                storefronts.front(b, pos, normal, bay - 0.21, tile)
+            for h, mat in ((4.43, "steel"), (bottom - 0.46, "marblelight")):
+                b.box(
+                    mat,
+                    (start + end) / 2 + normal * 0.45 + b.up * h,
+                    width,
+                    0.34,
+                    0.12,
+                    angle,
+                )
 
     # duffy square and the wall of screens along the east side of seventh avenue.
-    screen(10, (-201, 8.5), (-173.4, 8.4), 8, 25, -east)
+    screen(16, (-201, 8.5), (-173.4, 8.4), 8, 25, -east, shops=(2, 11, 14))
     screen(12, (-171.2, 10), (-171.1, 41), 8, 25, south)
-    screen(7, (-154.2, 6.6), (-125.1, 6.6), 9, 22, -east)
-    screen(2, (-124.4, 7.3), (-111, 7.4), 6.8, 39, -east)
+    screen(20, (-154.2, 6.6), (-125.1, 6.6), 9, 22, -east, shops=(12, 1, 10))
+    screen(2, (-124.4, 7.3), (-111, 7.4), 6.8, 39, -east, shops=(7,))
     screen(11, (-110.4, 7.4), (-93.3, 7.5), 4.1, 6.7, -east)
     screen(15, (-78.1, 7), (-78.1, 38), 6, 15.9, -south, 3.5)
     screen(0, (-76.8, 8.3), (-76.8, 28.6), 16.6, 48, -south, 10.3)
     screen(4, (-76.8, 29.2), (-76.8, 52), 16.6, 34, -south, 10.3)
     screen(7, (-76.8, 29.2), (-76.8, 52), 34.6, 43.4, -south, 10.3)
-    screen(6, (-75.4, 7.1), (-48.6, 7.25), 7.9, 32.4, -east)
-    screen(3, (-48, 7.25), (-15, 7.6), 7.9, 23, -east)
-    screen(1, (-48, 7.25), (-15, 7.6), 23.6, 42, -east)
+    screen(6, (-75.4, 7.1), (-48.6, 7.25), 7.9, 32.4, -east, shops=(13, 6, 2))
+    screen(17, (-48, 7.25), (-15, 7.6), 7.9, 23, -east, shops=(0, 8, 15))
+    screen(3, (-48, 7.25), (-15, 7.6), 23.6, 42, -east)
     screen(13, (-11.55, 9.7), (-11.5, 39), 8, 21, south)
 
     # marriott marquis, one astor plaza and the theatres on the west side.
     screen(9, (-75.6, -44), (-75.6, -71), 8.5, 29.8, -south, 2.5)
     screen(2, (-74.6, -41.5), (-67.5, -38), 7.4, 42, east, 4)
-    screen(5, (-66.9, -34.9), (-16.2, -23.9), 8, 29.6, east, 8)
+    screen(19, (-66.9, -34.9), (-16.2, -23.9), 8, 29.6, east, 8, (14, 5, 12, 9, 11))
     screen(15, (-66.9, -34.9), (-16.2, -23.9), 30.2, 39.2, east, 8)
     screen(8, (-13.9, -35), (-13.9, -61.6), 9.5, 31, south, 4)
     screen(6, (3.4, -31), (3.4, -55.1), 7.4, 37, -south, 5)
     screen(4, (3.1, -29.5), (14, -24.1), 6.5, 25, east, 6)
-    screen(11, (14.8, -21.4), (30, -21.4), 7.5, 39, east)
-    screen(12, (30.7, -21.4), (61.5, -21.4), 7.5, 20.3, east)
-    screen(8, (30.7, -21.4), (61.5, -21.4), 21, 41.6, east)
+    screen(37, (14.8, -21.4), (30, -21.4), 7.5, 39, east, shops=(1, 12))
+    screen(12, (30.7, -21.4), (61.5, -21.4), 7.5, 20.3, east, shops=(6, 14, 4))
+    screen(23, (30.7, -21.4), (61.5, -21.4), 21, 41.6, east)
     screen(7, (83, -25.7), (83, -62), 8, 24, -south, 3.2)
-    screen(9, (85, -21.3), (108.4, -21.3), 8, 35, east)
-    screen(1, (109.2, -21.3), (142.7, -21.1), 8, 25, east)
+    screen(9, (85, -21.3), (108.4, -21.3), 8, 35, east, shops=(12, 7))
+    screen(1, (109.2, -21.3), (142.7, -21.1), 8, 25, east, shops=(10, 5, 3))
     screen(10, (163, -23), (163, -59), 7, 24, -south, 3.7)
 
     # east-side broadway frontage, then the narrow screens on the flatiron.
     screen(10, (2.9, 12), (2.9, 44.6), 7.6, 18, -south)
-    screen(13, (4.8, 10.1), (54.9, 18.7), 7.2, 18.4, -east)
+    screen(13, (4.8, 10.1), (54.9, 18.7), 7.2, 18.4, -east, shops=(3, 13, 10, 11, 7))
     screen(2, (83.4, 24.5), (83.4, 41.5), 7, 34, -south)
-    screen(3, (85.5, 20), (145.9, 33.4), 7, 27, -east)
+    screen(16, (85.5, 20), (145.9, 33.4), 7, 27, -east, shops=(8, 0, 6, 15, 1, 9))
     screen(4, (161.8, 47.3), (161.8, 72.4), 7, 24, -south)
-    screen(5, (171.6, 36.6), (215.2, 48.1), 6.8, 39, -east)
+    screen(5, (175.6, 37.7), (215.2, 48.1), 6.8, 39, -east, shops=(3, 11, 5, 8))
     for slot, bottom, top in [
-        (6, 7, 26),
-        (11, 26.7, 51),
-        (2, 51.7, 88),
-        (0, 88.7, 108),
+        (11, 7, 16),
+        (29, 16.7, 71),
+        (36, 71.6, 96),
+        (10, 96.4, 108),
     ]:
         screen(slot, (182, 5), (182, 17.3), bottom, top, -south, 3)
     screen(1, (183.7, 6), (208, 5.9), 7, 23, -east, 2)
     screen(9, (183.7, 6), (208, 5.9), 23.6, 58, -east, 2)
     screen(0, (183.7, 6), (208, 5.9), 58.6, 89, -east, 2)
-    screen(7, (227.5, 7), (227.5, 25.4), 7, 22, south, 2)
+    screen(29, (227.5, 7), (227.5, 25.4), 8, 49, south, 2)
     screen(14, (230.3, 875.2), (230.3, 901.4), 28, 30.55, south)

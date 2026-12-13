@@ -116,7 +116,7 @@ def connected(roads):
 def collect(path):
     roads, buildings, parts = [], [], []
     parks, trees, paths = [], [], []
-    pedestrian, plazas, pois = [], [], []
+    pedestrian, plazas, pois, retail = [], [], [], []
     source = osmium.FileProcessor(path).with_locations("flex_mem").with_areas()
     source = source.with_filter(
         osmium.filter.KeyFilter(
@@ -129,11 +129,31 @@ def collect(path):
             "tourism",
             "place",
             "area:highway",
+            "shop",
+            "amenity",
         )
     )
     for obj in source:
         if obj.is_node():
             if inside(obj.location):
+                tags = obj.tags
+                food = tags.get("amenity") in (
+                    "cafe",
+                    "restaurant",
+                    "fast_food",
+                    "bar",
+                    "pub",
+                    "ice_cream",
+                )
+                shop = tags.get("shop") not in (None, "no", "vacant", "mall", "closed")
+                if (
+                    (food or shop)
+                    and tags.get("level", "0") == "0"
+                    and tags.get("location") != "underground"
+                ):
+                    x, y = position(obj.location)
+                    if NORTH <= x <= SOUTH and WEST <= y <= EAST:
+                        retail.append([x, y, "food" if food else "shop"])
                 if obj.tags.get("natural") == "tree":
                     trees.append(position(obj.location))
                 elif obj.tags.get("name") and obj.tags.get("tourism") in (
@@ -275,6 +295,7 @@ def collect(path):
         "pedestrian": pedestrian,
         "plazas": plazas,
         "pois": pois,
+        "retail": retail,
         "parts": parts,
     }
 

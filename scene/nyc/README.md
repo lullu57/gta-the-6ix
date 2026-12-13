@@ -10,6 +10,14 @@ To update the extract, run `uv run scene/nyc/collect.py /path/to/NewYork.osm.pbf
 
 The extract includes a 320 m buffer for the skyline. The playable area intersects 5,874 source building outlines. The exporter trims buildings away from drivable space and writes 5,823 building shapes to the collision map. Building and part tags supply most heights. Remaining heights use storeys or estimates. The 116.6 km of street centerlines count divided carriageways separately. Street widths use lane counts, and the ground is flat. Pavement details, interiors behind glass, custom landmarks and billboards are artistic reconstructions.
 
+## Street tour
+
+Start on Seventh Avenue by the red steps. Head south past the cafe tables to West 43rd Street, then turn toward the blue wrap on [Nasdaq MarketSite](https://www.nasdaq.com/marketsite/welcome-to-times-square). Look up at [One Times Square](https://onetimessquare.com/new-years-eve-ball) for the ball above the observation deck. The illuminated numerals use the year when the game starts. The posters are original, static artwork.
+
+At the Radio City map pin, follow Sixth Avenue to the [Music Hall marquee](https://www.rockefellercenter.com/documents/film-and-photo-opportunities.pdf#page=31) on West 50th Street. Walk east to the flags around [the rink](https://www.rockefellercenter.com/plan-your-day/skating/). The plaza stays in its winter configuration, with the ice raised to street level for the flat driving surface. At the Penn Station pin, look north along Eighth Avenue for Madison Square Garden.
+
+The extract includes 3,873 mapped retail and food points at ground level or with no specified floor. The street builder fits 2,233 of these to available road-facing bays. Shop names, displays and interiors are fictional. Landmark buildings with custom entrances are excluded from this pass.
+
 ## Build and play
 
 Run these from the project root after mounting the SSD. The first build needs Bun, uv and the same Exact toolchain as Toronto. The default output is `/Volumes/Exact/cache/build/midtown-drive`. On other machines, set `EXACT` to the engine checkout and `MIDTOWN_OUTPUT` to an absolute directory ending in `/midtown-drive`.
@@ -30,9 +38,9 @@ The district map (**M**) has six races, six jobs and ten landmark destinations. 
 ## Verify
 
 ```sh
-bun test scene/nyc/courses.test.mjs
-MIDTOWN_OUTPUT=/Volumes/Exact/cache/build/midtown-drive bun test scene/nyc/courses.test.mjs
+bun test scene/nyc/{courses,landmarks}.test.mjs
+MIDTOWN_OUTPUT=/Volumes/Exact/cache/build/midtown-drive bun test scene/nyc/{courses,landmarks}.test.mjs
 bun scene/nyc/check.mjs
 ```
 
-The first command tests the source street graph. The second uses the built collision map. The last command exercises the running game on port 8775 in Chromium. Set `SHOTS` to a screenshot directory to record desktop and mobile views.
+The first command tests the source street graph and landmark data. The second checks the built collision map and scene meshes. The last command exercises the running game on port 8775 in Chromium. Set `SHOTS` to a screenshot directory to record desktop and mobile views.

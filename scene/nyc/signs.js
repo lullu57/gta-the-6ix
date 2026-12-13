@@ -1,4 +1,6 @@
 import { canvasMap } from "./surfaces.js";
+import { shopfronts } from "./shopfronts.js";
+import { squareScreens } from "./square-screens.js";
 
 // one shared led atlas. artwork is original, not a snapshot of current tenants.
 const posters = [
@@ -128,6 +130,247 @@ function artwork(ctx, [bg, end, fg, top, line, second, base], i) {
   for (let y = 0; y < 512; y += 4) ctx.fillRect(0, y, 512, 1);
 }
 
+// one tile per sign. the two marquees turn through 90 and 105 degrees in the mesh.
+function landmarkSigns() {
+  return canvasMap(2048, 2048, (c) => {
+    function tile(i, draw) {
+      c.save();
+      c.translate(512 * (i % 4), 512 * Math.floor(i / 4));
+      c.beginPath();
+      c.rect(0, 0, 512, 512);
+      c.clip();
+      c.textAlign = "center";
+      draw();
+      c.restore();
+    }
+    function box(ink, x = 0, y = 0, w = 512, h = 512) {
+      c.fillStyle = ink;
+      c.fillRect(x, y, w, h);
+    }
+    function label(text, y, size, ink = "#fff", face = "bold", family = "Arial", width = 478) {
+      c.font = face + " " + size + "px " + family;
+      c.fillStyle = ink;
+      c.fillText(text, 256, y, width);
+    }
+    function gradient(...colors) {
+      const fill = c.createLinearGradient(0, 0, 0, 512);
+      colors.forEach((v, j) => fill.addColorStop(j / (colors.length - 1), v));
+      return fill;
+    }
+    function neon(text, y, size, width = 476) {
+      c.font = "bold " + size + "px Arial";
+      c.lineWidth = 3;
+      c.shadowBlur = 12;
+      c.shadowColor = "#ff1717";
+      c.fillStyle = "#de260d";
+      c.fillText(text, 256, y, width);
+      c.strokeStyle = "#ffcd71";
+      c.strokeText(text, 256, y, width);
+      c.shadowBlur = 0;
+    }
+
+    // vertical fluted silver blades, chased blue edges and warm tube letters.
+    tile(0, () => {
+      box(gradient("#736772", "#30374b", "#56433b"));
+      for (const x of [10, 27, 44, 460, 477, 494]) box("#acc1cf", x, 0, 7, 512);
+      for (const x of [60, 445]) box("#3c63fe", x, 0, 8, 512);
+      c.save();
+      c.scale(4.15, 1);
+      c.translate(256 / 4.15 - 256, 0);
+      [..."RADIOCITY"].forEach((ch, i) => neon(ch, 54 + i * 42 + (i > 4 ? 21 : 0), 40, 61));
+      label("Music", 453, 40, "#ffed75", "italic", "Georgia", 77);
+      label("Hall", 493, 40, "#ffed75", "italic", "Georgia", 77);
+      c.restore();
+    });
+    for (const i of [1, 2])
+      tile(i, () => {
+        box(gradient("#706967", "#362d27", "#1a171e"));
+        for (const y of [8, 23, 38, 321, 336, 351, 473, 488, 503]) box("#3368ff", 0, y, 512, 8);
+        if (i === 1) label("Music Hall", 251, 175, "#fff477", "italic", "Georgia");
+        else neon("R A D I O     C I T Y", 264, 210);
+        label(
+          i === 1 ? "NEW YORK" : "ON STAGE    •    MUSIC    /    DANCE    /    LIVE    •    TONIGHT    8 PM",
+          446,
+          81,
+          "#fff1b5",
+          "normal",
+        );
+      });
+
+    tile(3, () => {
+      // transom, recessed lobby lights, double glass doors and brass handles.
+      box(gradient("#17181d", "#46271c", "#28151c", "#a2633d", "#211923"));
+      for (const [y, width] of [
+        [46, 393],
+        [102, 292],
+        [139, 220],
+        [168, 152],
+      ]) {
+        c.shadowBlur = 22;
+        c.shadowColor = "#ffac41";
+        box("#ffeba8", 256 - width / 2, y, width, 4);
+      }
+      c.shadowBlur = 0;
+      for (let j = 0; j < 16; j++) box("#32191dbb", 16 + j * 31, 223 - (j % 4) * 13, 19, 147 + (j % 4) * 13);
+      for (const x of [0, 246, 492]) {
+        box("#211f24", x, 0, 20, 512);
+        box("#bc874d", x + 3, 0, 5, 512);
+      }
+      for (const y of [177, 344, 470]) {
+        box("#221c1f", 0, y, 512, 14);
+        box("#d2af7c", 0, y + 1, 512, 3);
+      }
+      for (const x of [204, 296]) {
+        box("#39241a", x - 3, 311, 17, 96);
+        box("#fad297", x, 311, 7, 96);
+      }
+      box("#5d69842b", 10, 15, 489, 461);
+    });
+
+    // market tower: blue wrap, luminous price ribbon and a band of windows.
+    tile(4, () => {
+      box(gradient("#00badd", "#003082", "#080c31", "#022962", "#041226"));
+      for (let i = 0; i < 22; i++) {
+        c.beginPath();
+        c.ellipse(216, 101 + i * 7, 180 + i * 8, 48 + i * 6, -0.61, 0, Math.PI * 2);
+        c.lineWidth = 4;
+        c.strokeStyle = "#81faff70";
+        c.stroke();
+      }
+      for (let i = 0; i < 54; i++) {
+        const y = 278 + Math.cos(i * 0.37) * 19 + Math.sin(i * 1.15) * 31 - i * 0.84;
+        box(i % 3 === 0 ? "#02ceda" : "#2e6ddd", i * 10, y, 6, 370 - y);
+      }
+      box("#08205f", 0, 373, 512, 44);
+      label("NEW YORK   /   MARKET SITE", 403, 25, "#d7f9ff");
+      label("Nasdaq", 487, 77, "#56eeff");
+    });
+    tile(5, () => {
+      box(gradient("#000313", "#090f44", "#041020"));
+      c.save();
+      c.translate(256, 135);
+      c.scale(1, 0.42);
+      const colors = ["#03a7fa", "#3efed7", "#153878", "#1591d3", "#7a4dff"];
+      for (let y = -6; y <= 6; y++)
+        for (let x = -7; x <= 7; x++) {
+          if (x * x + y * y > 36) continue;
+          const a = x * 30,
+            b = y * 30;
+          c.beginPath();
+          c.moveTo(a - 14, b);
+          c.lineTo(a, b - 14);
+          c.lineTo(a + 14, b);
+          c.lineTo(a, b + 14);
+          c.fillStyle = colors[(x * x + 3 * y * y) % 5];
+          c.fill();
+        }
+      c.restore();
+      label("Home of", 303, 61, "#eef6ff", "normal");
+      label("the New", 357, 61);
+      label("Year’s Ball", 411, 61);
+      label("ONE TIMES SQUARE", 482, 24, "#89e8ff");
+    });
+    tile(6, () => {
+      box("#15171c");
+      label(String(new Date().getFullYear()), 422, 446, "#fff6c4");
+    });
+    tile(7, () => {
+      box("#fffdf0");
+      for (let i = 0; i < 13; i += 2) box("#dc0027", 0, (i * 512) / 13, 512, 512 / 13);
+      box("#12357a", 0, 0, 214, 276);
+      for (let j = 0; j < 9; j++)
+        for (let i = 0; i < 6 - (j % 2); i++) box("#fff", 13 + i * 34 + (j % 2) * 17, 10 + j * 30, 12, 13);
+    });
+    tile(8, () => {
+      box("#1c1d21");
+      label("M A D I S O N    S Q U A R E    G A R D E N", 385, 365, "#fffbe9");
+    });
+    tile(9, () => {
+      box(gradient("#043b8a", "#050e31", "#031122"));
+      c.save();
+      c.translate(256, 172);
+      c.scale(1, 0.65);
+      c.rotate(-0.32);
+      const ball = c.createRadialGradient(-88, -98, 0, -50, -61, 265);
+      ball.addColorStop(0, "#fff69c");
+      ball.addColorStop(0.52, "#ff7900");
+      ball.addColorStop(1, "#981902");
+      c.beginPath();
+      c.arc(0, 0, 208, 0, 2 * Math.PI);
+      c.fillStyle = ball;
+      c.fill();
+      c.clip();
+      c.strokeStyle = "#25122a";
+      c.lineWidth = 10;
+      c.beginPath();
+      c.moveTo(0, -214);
+      c.lineTo(0, 214);
+      c.moveTo(-214, 0);
+      c.bezierCurveTo(-100, -77, 100, -77, 214, 0);
+      for (const side of [-1, 1]) {
+        c.moveTo(side * 200, -169);
+        c.bezierCurveTo(side * 72, -118, side * 72, 126, side * 184, 160);
+      }
+      c.stroke();
+      c.restore();
+      label("GAME NIGHT", 399, 90);
+      label("AT THE GARDEN", 460, 40, "#ffad41");
+    });
+    tile(10, () => {
+      box(gradient("#191132", "#e52c63", "#10112b"));
+      for (let k = 0; k < 54; k++) {
+        const h = 80 * Math.sin(k * 0.2) ** 2 + 40 * Math.sin(k * 1.5) ** 2;
+        box("#fffabda9", k * 10, 174 - h, 6, h * 2);
+      }
+      label("LIVE", 392, 160);
+      label("AT THE GARDEN", 454, 39);
+    });
+    tile(11, () => {
+      box("#c70024");
+      label("tkts   •   TIMES SQUARE", 393, 361, "#fff");
+    });
+    for (let i = 0; i < 3; i++)
+      tile(12 + i, () => {
+        const [a, b, name, sub] = [
+          ["#171126", "#af2240", "LIVE", "RADIO CITY"],
+          ["#001b40", "#00acc2", "BLUE", "NIGHTS"],
+          ["#8a370d", "#f89f45", "JAZZ", "NEW YORK"],
+        ][i];
+        box(gradient(a, b));
+        for (let k = 0; k < 18; k++) {
+          c.save();
+          c.translate(256, 153);
+          c.rotate((k * Math.PI) / 9);
+          box("#fff9a888", -16, -164, 32, 109);
+          c.restore();
+        }
+        label(name, 374, 139);
+        label(sub, 451, 52, "#fffba9");
+      });
+    tile(15, () => {
+      const colors = [
+        ["#164ea3", "#fff", "#e33030"],
+        ["#087953", "#fff", "#ec4934"],
+        ["#1a191a", "#d91909", "#ffe022"],
+        ["#aa1b2e", "#fff", "#aa1b2e"],
+        ["#fff", "#1465af", "#fff"],
+        ["#ffcc02", "#0066ba", "#e82136"],
+        ["#ff9837", "#fff", "#0d8031"],
+        ["#2098d9", "#fff", "#2098d9"],
+      ];
+      colors.forEach((stripes, i) =>
+        stripes.forEach((ink, j) => {
+          const x = Math.floor(i / 4) * 256,
+            y = (3 - (i % 4)) * 128;
+          if (i < 2 || i === 3) box(ink, x + (j * 256) / 3, y, 86, 128);
+          else box(ink, x, y + (j * 128) / 3, 256, 43);
+        }),
+      );
+    });
+    for (let y = 0; y < 2048; y += 4) box("#00000019", 0, y, 2048, 1);
+  });
+}
+
 export function citySigns(settings) {
   const map = canvasMap(2048, 2048, (ctx) => {
     posters.forEach((ad, i) => {
@@ -149,6 +392,36 @@ export function citySigns(settings) {
     color: 0x484848,
     toneMapped: false,
   };
+  for (const [name, texture, intensity] of [
+    ["nycampaign", squareScreens(canvasMap), 1.15],
+    ["nydisplay", landmarkSigns(), 1.04],
+    ["shopfront", shopfronts(canvasMap), 0.63],
+  ]) {
+    settings[name] = {
+      map: texture,
+      emissiveMap: texture,
+      emissive: 0xffffff,
+      emissiveIntensity: intensity,
+      roughness: 0.38,
+      color: name === "shopfront" ? 0xc8c8c8 : 0x616161,
+    };
+  }
+  settings.rink = {
+    color: 0xc3e4ee,
+    metalness: 0.22,
+    roughness: 0.21,
+    envMapIntensity: 1.21,
+    emissive: 0x344b57,
+  };
+  settings.fir = { color: 0x134637, roughness: 0.97 };
+  settings.nygold = {
+    color: 0xf7b048,
+    metalness: 0.47,
+    roughness: 0.21,
+    emissive: 0xff9c16,
+    emissiveIntensity: 1.32,
+  };
+  settings.nyblue = { color: 0x0c53fb, emissive: 0x197dff, emissiveIntensity: 2 };
   settings.marblelight = {
     color: 0xebebe4,
     emissive: 0xffecce,
