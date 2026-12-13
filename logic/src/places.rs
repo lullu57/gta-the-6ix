@@ -11,6 +11,7 @@ pub(crate) struct Visit {
     car: Vec2,
     car_heading: f32,
     walking: bool,
+    lift: Vec2,
 }
 
 const GARAGE: Vec2 = Vec2::new(-8000., 0.);
@@ -33,13 +34,13 @@ impl Driver {
         let target = match (origin, room) {
             ("", "garage") if here.distance(START) < 31. => GARAGE + Vec2::Y * 15.,
             ("", "lobby") if self.walking && here.distance(START) < 31. => LOBBY + Vec2::Y * 5.,
-            ("", "island") if self.walking && here.distance(Vec2::new(80., -925.)) < 65. => {
+            ("", "island") if self.walking && here.distance(Vec2::new(-53.11, -1179.74)) < 65. => {
                 ISLAND + Vec2::Y * 24.
             }
             ("garage", "lobby") if self.walking => LOBBY + Vec2::Y * 5.,
             ("lobby", "roof") => ROOF + Vec2::Y * 7.,
             ("roof", "lobby") => LOBBY + Vec2::Y * 5.,
-            ("lobby", "garage") => GARAGE + Vec2::new(0., -16.),
+            ("lobby", "garage") => self.visit.lift,
             (_, "street") if !origin.is_empty() => self.visit.entry,
             _ => return false,
         };
@@ -49,6 +50,9 @@ impl Driver {
             self.visit.car = self.car;
             self.visit.car_heading = self.car_heading;
             self.visit.walking = self.walking;
+            self.visit.lift = GARAGE + Vec2::new(0., -16.);
+        } else if origin == "garage" && room == "lobby" {
+            self.visit.lift = self.position;
         }
         self.position = target;
         if room == "street" {
@@ -94,6 +98,42 @@ impl Driver {
                 },
             );
         }
+        // keep solid props aligned with the rows and columns in places-models.js.
+        match self.visit.room.as_str() {
+            "garage" => {
+                for side in [-1., 1.] {
+                    for z in [-14.4, -4.8, 4.8, 14.4] {
+                        circle(&mut hit, point - Vec2::new(8. * side, z), radius + 0.52);
+                    }
+                }
+                for (side, slots) in [
+                    (-1., [-5., -4., -2., 1., 2., 5.]),
+                    (1., [-4., -1., 0., 2., 4., 5.]),
+                ] {
+                    for slot in slots {
+                        let offset = point - Vec2::new(12.85 * side, slot * 3.2);
+                        circle(
+                            &mut hit,
+                            offset - Vec2::X * offset.x.clamp(-AXLE, AXLE),
+                            radius + CAR_RADIUS,
+                        );
+                    }
+                }
+            }
+            "island" => {
+                for side in [-1., 1.] {
+                    circle(&mut hit, point - Vec2::new(5. * side, -22.), radius + 0.2);
+                    for i in 0..8 {
+                        circle(
+                            &mut hit,
+                            point - Vec2::new(7. * side, -17. + i as f32 * 7.5),
+                            radius + 0.24,
+                        );
+                    }
+                }
+            }
+            _ => {}
+        }
         if self.walking {
             let axle = forward(self.car_heading) * AXLE;
             for offset in [-axle, Vec2::ZERO, axle] {
@@ -101,5 +141,87 @@ impl Driver {
             }
         }
         hit
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn garage_keeps_the_parked_car_and_pedestrian_when_they_ride_the_lift() {
+        let mut d = Driver::default();
+        assert!(d.enter("garage,1"));
+        assert!(!d.enter("lobby,2"));
+        for _ in 0..30 {
+            d.step(Vec2::Y, false, false, 1. / 60.);
+        }
+        assert!(d.position.y < 14.5);
+        d.stop();
+        let parked = d.car;
+        assert!(d.change_mode());
+        let walk = d.position;
+        assert!(d.enter("lobby,3"));
+        assert!(d.enter("roof,4"));
+        assert!(!d.change_mode());
+        for _ in 0..480 {
+            d.step(Vec2::Y, false, false, 1. / 60.);
+        }
+        assert!((-9.66..-9.6).contains(&d.position.y));
+        assert!(d.enter("lobby,5"));
+        assert!(d.enter("garage,6"));
+        assert_eq!(d.position, walk);
+        assert!(d.change_mode());
+        assert_eq!(d.position, parked);
+        assert!(d.enter("street,7"));
+        assert_eq!(d.position, START);
+        assert_eq!(d.heading, HEADING);
+        assert!(!d.walking);
+    }
+
+    #[test]
+    fn pillars_and_reserved_bays_block_the_car() {
+        let mut d = Driver::default();
+        assert!(d.enter("garage,1"));
+        assert!(
+            d.body_contact(GARAGE + Vec2::new(8., 4.8), 0., None)
+                .is_some()
+        );
+        assert!(
+            d.body_contact(GARAGE + Vec2::new(12.85, 0.), 0., None)
+                .is_some()
+        );
+        assert!(
+            d.body_contact(
+                GARAGE + Vec2::new(-12.85, 0.),
+                std::f32::consts::FRAC_PI_2,
+                None
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn ferry_needs_a_walker_at_the_terminal_and_returns_to_their_car() {
+        let mut d = Driver::default();
+        assert!(!d.enter("island,1"));
+        d.position = Vec2::new(-53.11, -1179.74);
+        d.car = d.position;
+        assert!(!d.enter("island,2"));
+        d.walking = true;
+        d.position.x += 2.;
+        let start = d.position;
+        let parked = d.car;
+        assert!(d.enter("island,3"));
+        assert!(!d.enter("lobby,4"));
+        assert!(!d.change_mode());
+        for _ in 0..1300 {
+            d.step(Vec2::Y, false, false, 1. / 60.);
+        }
+        assert!((-37.66..-37.6).contains(&d.position.y));
+        assert!(d.enter("street,5"));
+        assert_eq!(d.position, start);
+        assert_eq!(d.car, parked);
+        assert!(d.walking);
     }
 }
