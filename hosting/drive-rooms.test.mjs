@@ -142,9 +142,11 @@ function shard() {
       post: async path => (await fetch(base + path, { method: "POST", headers })).status,
     };
   }
-  open.post = async (path, account) => (await fetch(base + path, {
-    method: "POST", headers: { "X-Test-Shard": id, "X-Player-Id": account },
-  })).status;
+  open.post = async (path, account, name) => {
+    const headers = { "X-Test-Shard": id, "X-Player-Id": account };
+    if (name !== undefined) headers["X-Driver-Name"] = name;
+    return (await fetch(base + path, { method: "POST", headers })).status;
+  };
   return open;
 }
 
@@ -153,11 +155,11 @@ const has = driver => packet => packet.players.some(p => p.id === driver.welcome
 const missing = driver => packet => !has(driver)(packet);
 const from = driver => m => m.id === driver.welcome.me;
 
-test("sign-out cancels a join still waiting for a starting colour", async () => {
+async function pendingJoin() {
   const open = shard();
   const account = crypto.randomUUID();
   await open.post("/hold", account);
-  const attempt = open("Union", account).then(() => "admitted", () => "denied");
+  const attempt = open("Union", account).catch(() => null);
   let pending;
   for (let i = 0; i < 50; i++) {
     pending = await open.post("/pending", account);
@@ -165,10 +167,57 @@ test("sign-out cancels a join still waiting for a starting colour", async () => 
     await Bun.sleep(20);
   }
   expect(pending).toBe(204);
+  return { open, account, attempt };
+}
+
+test("sign-out cancels a join still waiting for a starting colour", async () => {
+  const { open, account, attempt } = await pendingJoin();
   expect(await open.post("/leave", account)).toBe(204);
   await open.post("/release", account);
-  expect(await attempt).toBe("denied");
+  expect(await attempt).toBeNull();
 });
+
+test("a rename during a join reaches the welcome roster and a parked socket", async () => {
+  const { open, account, attempt } = await pendingJoin();
+  expect(await open.post("/rename", account, "Queen_6")).toBe(204);
+  await open.post("/release", account);
+  const a = await attempt;
+  expect(a.welcome.players[0].name).toBe("Queen_6");
+  expect(await open.post("/rename", account, "Queen_7")).toBe(204);
+  expect((await a.next("state")).players[0].name).toBe("Queen_7");
+});
+
+test("a verified rename reaches both parked rosters and survives restoration and a district change", async () => {
+  const open = shard();
+  const a = await open("Driver 712");
+  const b = await shard()("East");
+  const car = { ...at(-1570), speed: 0, vehicle: "gt", track: false, paint: "#2852db" };
+  a.send("pose", { pose: car });
+  b.send("pose", { pose: { ...at(-1540), speed: 0 } });
+  await a.next("state", has(b));
+  await b.next("state", has(a));
+  const initial = await b.next("pose", from(a));
+  for (const invalid of [undefined, "xx", "@Pilot", "King St", "Queen-1", "x".repeat(17)]) {
+    expect(await open.post("/rename", a.account, invalid)).toBe(403);
+  }
+  const name = "Sky_6ix";
+  const renamed = { name, id: a.welcome.me, color: car.paint };
+  expect(await open.post("/rename", a.account, name)).toBe(204);
+  for (const client of [a, b]) {
+    const state = await client.next("state");
+    expect(state.players.find(from(a))).toEqual(renamed);
+    expect(has(b)(state)).toBe(true);
+  }
+  expect(await a.post("/restore")).toBe(204);
+  expect((await a.next("state", has(b))).players[0]).toEqual(renamed);
+  b.send("pose", { pose: at(-3100) });
+  await b.next("state", missing(a));
+  b.send("pose", { pose: at(-1600) });
+  expect((await b.next("state", has(a))).players.find(from(a))).toEqual(renamed);
+  expect(await b.next("pose", from(a))).toEqual(initial);
+  const fresh = await open(name, a.account);
+  expect(fresh.welcome.players[0]).toEqual(renamed);
+}, 10000);
 
 test("only trusted identity upgrades, no private fields or forged identity in nearby data", async () => {
   const open = shard();
@@ -315,6 +364,7 @@ test("invalid, excessive or non-driving data cannot be broadcast", async () => {
   const a = await open("Observer");
   const car = { vehicle: "gt", track: false, paint: "#dc283a" };
   for (const data of [
+    JSON.stringify({ type: "rename", name: "Pilot" }),
     JSON.stringify({ type: "view", limit: 32 }), "invalid", "x".repeat(769), new Uint8Array([0]), JSON.stringify({ type: "chat", text: "hello" }),
     ...[
       { x: -8000 }, { x: 24 }, { heading: null }, { rpm: 1e9 }, { roadPitch: 23 }, { gear: "1" },

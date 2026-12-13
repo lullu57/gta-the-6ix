@@ -34,7 +34,9 @@ Earlier entries include a normalized email address, first signup time and update
 
 ## Driver accounts and public sessions
 
-Better Auth uses the PLAYERS D1 binding. A verified account maps to one random game UUID in the players table. The generated name, temporary seat ID and validated driving data are visible to nearby players. The Worker checks the session at every /drive upgrade and constructs fresh identity headers for the DRIVES object. Sign-out requests immediate removal, and sockets renew every nine minutes. The relay trusts client motion, so do not use it for ranked results.
+Better Auth uses the PLAYERS D1 binding. A verified account maps to one random game UUID in the players table. Nearby players see a chosen username or a generated name, a temporary seat ID and validated driving data. The Worker checks the session at every /drive upgrade and constructs fresh identity headers for the DRIVES object. Sign-out requests immediate removal, and sockets renew every nine minutes. The relay trusts client motion, so do not use it for ranked results.
+
+Apply migration 0003 before deploying the username endpoints. It numbers existing drivers in signup order, then assigns a permanent Founding Driver number whenever a player is created. The public username check never reserves a name. A tab can keep a draft through Google or email sign-in. Only the signed-in player can confirm it. D1 enforces case-insensitive uniqueness and keeps the prior name if a claim loses a race. Successful changes release the old username and notify the player's socket host. An open drive refreshes the roster even when parked.
 
 ### How the shared city works
 
@@ -82,7 +84,7 @@ Staging builds the public allowlist only from `launch/public/`. Keep private fil
 
 ## Verification
 
-With `bun run dev` running locally, run `bun hosting/check-accounts.mjs http://127.0.0.1:9180` from the project root. It uses synthetic addresses and simulated mail to test code entry, sessions, two browsers sharing a drive, and sign-out. The optional second argument saves screenshots. It never completes a real Google login.
+With `bun run dev` running locally, run `bun hosting/check-accounts.mjs http://127.0.0.1:9180` from the project root. It uses synthetic addresses and simulated mail to test code entry, sessions, competing username claims, live renames in two browsers sharing a drive, and sign-out. The optional second argument saves screenshots. It never completes a real Google login.
 
 From the repository root, run `bun test hosting/ scene/live-air.test.mjs scene/phone-relay.test.mjs`. With Chromium and WebKit installed for the Exact checkout, run `bun hosting/check.mjs http://127.0.0.1:9180` or supply the deployed HTTPS origin. Set `WEBKIT_ROOT` to the directory containing `pw_run.sh` only for a custom WebKit installation.
 

@@ -36,7 +36,7 @@ async function provider(client, nonce) {
 test("google callback establishes an https session and returns to the selected start", async () => {
   const origin = "https://game.example.test";
   using db = new Database(":memory:");
-  for (const name of ["0001_better_auth", "0002_players"]) {
+  for (const name of ["0001_better_auth", "0002_players", "0003_driver_profiles"]) {
     db.exec(await Bun.file(import.meta.dir + "/migrations/" + name + ".sql").text());
   }
   const env = {
@@ -74,4 +74,34 @@ test("google callback establishes an https session and returns to the selected s
   const restored = await auth.api.getSession({ headers: new Headers({ Cookie: cookies(result) }) });
   expect(restored.user.emailVerified).toBe(true);
   expect(restored.user.email).toBe("driver@example.invalid");
+});
+
+test("founding numbers respect signup order and never get reassigned", async () => {
+  using db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  const migrate = async file => db.exec(await Bun.file(import.meta.dir + "/migrations/" + file + ".sql").text());
+  await migrate("0001_better_auth");
+  await migrate("0002_players");
+  function driver(id, time) {
+    db.run("INSERT INTO user(id, name, email, emailVerified, createdAt, updatedAt) VALUES (?, ?, ?, 1, ?, ?)",
+      id, id, id + "@example.invalid", time, time);
+    db.run("INSERT INTO players(id, auth_user_id, name, created_at) VALUES (?, ?, ?, ?)", id, id, id, time);
+  }
+  driver("later", 2);
+  driver("first", 1);
+  driver("second", 1);
+  await migrate("0003_driver_profiles");
+  const profiles = () => db.query("SELECT player_id, number FROM driver_profiles ORDER BY number").values();
+  expect(profiles()).toEqual([["first", 1], ["second", 2], ["later", 3]]);
+  db.run("DELETE FROM user WHERE id = 'later'");
+  driver("new", 3);
+  expect(profiles()).toEqual([["first", 1], ["second", 2], ["new", 4]]);
+  const claim = db.query("UPDATE OR IGNORE driver_profiles SET username = ? WHERE player_id = ? RETURNING number");
+  expect(claim.values("BaySt", "first")).toEqual([[1]]);
+  expect(claim.values("King_St", "second")).toEqual([[2]]);
+  expect(claim.values("BAYST", "second")).toEqual([]);
+  expect(claim.values("King_St", "new")).toEqual([]);
+  for (const invalid of ["ok", "King St", "0".repeat(17)]) expect(claim.values(invalid, "new")).toEqual([]);
+  expect(claim.values("Queen", "first")).toEqual([[1]]);
+  expect(claim.values("bayst", "new")).toEqual([[4]]);
 });

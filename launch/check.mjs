@@ -33,6 +33,48 @@ async function checkStillMap(page) {
   assert.equal(await page.locator('[data-scene=yonge]').getAttribute('aria-pressed'), 'true');
 }
 
+async function checkClaim(page, shot) {
+  const requests = [];
+  await page.route(home + 'api/username/check', route => {
+    const request = route.request();
+    const { username } = request.postDataJSON();
+    requests.push([request.method(), username]);
+    return route.fulfill({ json: { username, available: username !== 'River' } });
+  });
+  await page.route(home + 'account/', route => route.fulfill({ contentType: 'text/html', body: '<title>Account</title>' }));
+  await page.goto(home + '#claim');
+  const open = page.getByRole('button', { name: 'Claim my username' });
+  const field = page.getByRole('textbox', { name: 'Username' });
+  const button = page.locator('#username form button');
+  await field.waitFor();
+  await page.keyboard.press('Escape');
+  await page.waitForURL(home);
+  await open.click();
+  assert(await field.evaluate(input => input === document.activeElement));
+  await shot('username');
+  await field.fill('a!');
+  await field.press('Enter');
+  assert.equal(await field.getAttribute('aria-invalid'), 'true');
+  await field.fill('River');
+  await button.click();
+  await page.locator('#claim-status[data-state=error]').waitFor();
+  assert.match(await page.locator('#claim-status').textContent(), /taken/);
+  await shot('username-taken');
+  await field.fill(' @King_6 ');
+  await field.press('Enter');
+  await page.locator('#claim-status[data-state=available]').waitFor();
+  assert.equal(page.url(), home);
+  assert(await button.evaluate(submit => submit === document.activeElement));
+  assert.equal(await field.inputValue(), 'King_6');
+  await shot('username-available');
+  await field.fill('Ace');
+  assert.equal((await button.textContent()).trim(), 'Check availability');
+  await button.click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.waitForURL(home + 'account/#claim=Ace');
+  assert.deepEqual(requests, [['POST', 'River'], ['POST', 'King_6'], ['POST', 'Ace']]);
+}
+
 async function visit(width, height, mobile) {
   const page = await browser.newPage({
     viewport: { width, height }, hasTouch: mobile, isMobile: mobile,
@@ -213,6 +255,7 @@ async function visit(width, height, mobile) {
     await page.waitForURL(game, { waitUntil: 'domcontentloaded' });
     console.log('Play now reached', page.url(), await page.title());
   }
+  await checkClaim(page, shot);
   await page.close();
   console.log('Passed', width, height);
 }

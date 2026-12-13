@@ -268,3 +268,104 @@ for (const dialog of document.querySelectorAll('dialog')) {
     syncMedia();
   });
 }
+
+const claim = select('#username');
+const handle = select('#handle');
+const submit = claim.querySelector('form button');
+const submitLabel = submit.querySelector('span');
+const checkLabel = submitLabel.textContent;
+const status = select('#claim-status');
+const rules = status.textContent;
+const validName = /^[A-Za-z0-9_]{3,16}$/;
+let checking;
+let available = '';
+
+function resetCheck() {
+  if (!checking && !status.dataset.state) return;
+  checking?.abort();
+  checking = null;
+  available = '';
+  submit.disabled = false;
+  submitLabel.textContent = checkLabel;
+  handle.removeAttribute('aria-invalid');
+  status.textContent = rules;
+  delete status.dataset.state;
+}
+
+function unavailable(message, invalid = false) {
+  status.dataset.state = 'error';
+  status.textContent = message;
+  if (invalid) {
+    handle.setAttribute('aria-invalid', 'true');
+    handle.focus();
+  }
+}
+
+handle.addEventListener('input', resetCheck);
+claim.addEventListener('close', () => {
+  resetCheck();
+  if (location.hash === '#claim') history.replaceState(null, '', location.pathname + location.search);
+});
+function openClaimLink() {
+  if (location.hash !== '#claim' || claim.open) return;
+  scrollTo({ top: 0, behavior: 'instant' });
+  select('[data-open="username"]').click();
+}
+addEventListener('hashchange', openClaimLink);
+openClaimLink();
+claim.querySelector('form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (checking) return;
+  const name = handle.value.trim().replace(/^@/, '');
+  if (available && available === name) {
+    location.assign('/account/#claim=' + encodeURIComponent(name));
+    return;
+  }
+  if (!validName.test(name)) {
+    unavailable('Enter 3 to 16 letters (A-Z), numbers or underscores.', true);
+    return;
+  }
+  resetCheck();
+  handle.value = name;
+  const request = new AbortController();
+  checking = request;
+  const timer = setTimeout(() => request.abort(), 10000);
+  submit.disabled = true;
+  submitLabel.textContent = 'Checking…';
+  try {
+    const response = await fetch('/api/username/check', {
+      method: 'POST', redirect: 'error', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: name }), signal: request.signal,
+    });
+    const result = response.ok ? await response.json() : null;
+    if (checking !== request || !claim.open) return;
+    if (response.status === 404 || response.status === 405) {
+      // standalone previews have no account service. keep drafts on this device.
+      const link = document.createElement('a');
+      link.href = 'https://playthe6ix.com/#claim';
+      link.textContent = 'Claim on playthe6ix.com';
+      status.dataset.state = 'preview';
+      status.replaceChildren('Preview only. ', link);
+      return;
+    }
+    if (response.status === 429) return unavailable('Too many checks. Try again in a minute.');
+    if (response.status === 400) return unavailable('Try a different username.', true);
+    if (result?.available === false) return unavailable('That name is taken or reserved. Try another.', true);
+    if (result?.available !== true || result.username !== name) {
+      throw new Error('unexpected availability response');
+    }
+    available = result.username;
+    status.dataset.state = 'available';
+    status.textContent = 'It’s available. Sign in to claim it.';
+  } catch {
+    if (checking === request) unavailable('Couldn’t check right now. Try again shortly.');
+  } finally {
+    clearTimeout(timer);
+    if (checking === request) {
+      checking = null;
+      submit.disabled = false;
+      submitLabel.textContent = available ? 'Continue' : checkLabel;
+      if (available && [handle, claim, document.body].includes(document.activeElement)) submit.focus();
+    }
+  }
+});

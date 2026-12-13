@@ -21,7 +21,11 @@ export async function currentPlayer(request, env) {
   const user = result?.user;
   if (!user?.emailVerified || user.banned) return null;
   const db = env.PLAYERS;
-  const find = () => db.prepare("SELECT id, name FROM players WHERE auth_user_id = ?").bind(user.id).first();
+  const find = () => db.prepare(`
+    SELECT p.id, COALESCE(d.username, p.name) AS name, d.username, d.number
+    FROM players p JOIN driver_profiles d ON d.player_id = p.id
+    WHERE p.auth_user_id = ?
+  `).bind(user.id).first();
   const existing = await find();
   if (existing) return existing;
   const id = crypto.randomUUID();
@@ -29,6 +33,50 @@ export async function currentPlayer(request, env) {
   await db.prepare("INSERT INTO players(id, auth_user_id, name) VALUES (?, ?, ?) ON CONFLICT(auth_user_id) DO NOTHING")
     .bind(id, user.id, name).run();
   return find();
+}
+
+// never include private account or routing ids in page state or profile responses.
+export function publicPlayer({ name, username, number }) {
+  return { name, username, number };
+}
+
+const protectedNames = new Set(["admin", "administrator", "moderator", "staff", "support", "system", "playthe6ix", "the6ix"]);
+const reply = (status, body) => Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
+
+export async function usernameRequest(request, env, ctx) {
+  const url = new URL(request.url);
+  if (request.method !== "POST" || request.headers.get("Origin") !== url.origin || url.search) return error(403);
+  if (request.headers.get("Content-Type")?.split(";")[0] !== "application/json") return error(415);
+  const size = Number(request.headers.get("Content-Length"));
+  if (!size || size > 512) return error(413);
+  const body = await request.json().catch(() => null);
+  const username = typeof body?.username === "string" ? body.username.trim().replace(/^@/, "") : "";
+  if (!/^[a-zA-Z0-9_]{3,16}$/.test(username)) return reply(400, { error: "invalid" });
+  const reserved = protectedNames.has(username.toLowerCase().replaceAll("_", ""));
+  if (url.pathname === "/api/username/check") {
+    const key = request.headers.get("CF-Connecting-IP") || "local";
+    if (!(await env.NAME_LOOKUPS.limit({ key })).success) return error(429);
+    const taken = reserved || await env.PLAYERS.prepare("SELECT 1 FROM driver_profiles WHERE username = ?")
+      .bind(username).first();
+    return reply(200, { username, available: !taken });
+  }
+
+  const player = await currentPlayer(request, env);
+  if (!player) return error(401);
+  if (!(await env.NAME_CLAIMS.limit({ key: player.id })).success) return error(429);
+  // the unique, case-insensitive index decides races. a conflict leaves the old name intact.
+  const saved = !reserved && await env.PLAYERS.prepare(`
+    UPDATE OR IGNORE driver_profiles SET username = ? WHERE player_id = ?
+    RETURNING username AS name, username, number
+  `).bind(username, player.id).first();
+  if (!saved) return reply(409, { error: "taken" });
+  // a disconnected socket reads the saved name on its next join.
+  ctx.waitUntil(drive(env, player).fetch(url.origin + "/rename", {
+    method: "POST", headers: { "X-Player-Id": player.id, "X-Driver-Name": saved.name },
+  }).then(response => {
+    if (!response.ok) console.warn("live driver name update failed", response.status);
+  }).catch(() => console.warn("live driver name update unavailable")));
+  return reply(200, { player: publicPlayer(saved) });
 }
 
 async function allowCode(env, address) {

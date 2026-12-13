@@ -39,17 +39,164 @@ function openInvite() {
 addEventListener("hashchange", openInvite);
 openInvite();
 
+const draftKey = "six:username-draft";
+const validName = name => /^[A-Za-z0-9_]{3,16}$/.test(name);
+const cleanName = text => text.trim().replace(/^@/, "");
+
+// keep a suggestion in this tab across the google redirect or an email retry.
+// a fragment can only prefill the editor. saving always needs a form submission.
+function remember(name) {
+  try {
+    if (name) sessionStorage.setItem(draftKey, name);
+    else sessionStorage.removeItem(draftKey);
+  } catch {}
+}
+
+function suggestedName() {
+  if (location.pathname !== "/account/" && location.pathname !== "/account") return "";
+  const incoming = new URLSearchParams(location.hash.slice(1)).get("claim");
+  if (incoming !== null) {
+    const name = cleanName(incoming);
+    const draft = validName(name) ? name : "";
+    remember(draft);
+    history.replaceState(null, "", location.pathname + location.search);
+    return draft;
+  }
+  try {
+    const name = sessionStorage.getItem(draftKey);
+    if (name && validName(name)) return name;
+  } catch {}
+  return "";
+}
+
+const el = id => document.getElementById(id);
+
+function driverIdentity(player, draft, callbackURL) {
+  const form = el("username-form");
+  const input = el("username");
+  const edit = el("username-edit");
+  const save = el("username-save");
+  const error = el("username-error");
+  const nav = el("member").querySelector("nav");
+
+  function show(message = "") {
+    form.hidden = true;
+    el("profile").hidden = false;
+    el("founder-number").textContent = "#" + String(player.number).padStart(4, "0");
+    el("driver").textContent = player.name;
+    el("driver").classList.toggle("named", !!player.username);
+    el("driver").classList.toggle("long", player.username && player.username.length > 11);
+    el("welcome").hidden = !message;
+    el("welcome").textContent = message;
+    edit.querySelector("span").textContent = player.username ? "Edit username" : "Claim username";
+  }
+
+  function clearError() {
+    error.textContent = "";
+    input.removeAttribute("aria-invalid");
+  }
+
+  function open(name) {
+    clearError();
+    el("profile").hidden = true;
+    el("username-label").textContent = player.username ? "Edit username" : "Claim your username";
+    el("username-help").textContent = player.username
+      ? "Changing names lets others claim @" + player.username + "."
+      : "Other drivers see this above your car.";
+    save.textContent = player.username ? "Save username" : "Claim username";
+    input.value = name;
+    form.hidden = false;
+  }
+
+  function cancel() {
+    remember("");
+    show();
+    edit.focus();
+  }
+
+  edit.onclick = () => {
+    open(player.username || "");
+    input.focus();
+    input.select();
+  };
+  el("username-cancel").onclick = cancel;
+  form.onkeydown = event => {
+    if (event.key === "Escape" && !save.disabled) cancel();
+  };
+  input.oninput = () => {
+    clearError();
+    if (/^@(?!@)/.test(input.value)) input.value = input.value.slice(1);
+  };
+  function saving(active) {
+    input.readOnly = active;
+    nav.inert = active;
+    for (const button of [save, el("username-cancel"), el("signout")]) button.disabled = active;
+    save.textContent = active ? "Saving…" : player.username ? "Save username" : "Claim username";
+  }
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (save.disabled) return;
+    clearError();
+    const username = cleanName(input.value);
+    if (!validName(username)) {
+      error.textContent = "Use 3 to 16 letters, numbers or underscores.";
+      input.setAttribute("aria-invalid", "true");
+      input.focus();
+      return;
+    }
+    if (username === player.username) return cancel();
+    saving(true);
+    try {
+      const response = await fetch("/api/username/claim", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username }), redirect: "error", signal: AbortSignal.timeout(15000)
+      });
+      if (response.ok) {
+        const message = player.username ? "Username updated" : "Welcome to The 6ix,";
+        player = (await response.json()).player;
+        remember("");
+        show(message);
+        el("greeting").focus({ preventScroll: true });
+        return;
+      }
+      if (response.status === 401) {
+        remember(username);
+        location.replace(callbackURL);
+        return;
+      }
+      if (response.status === 409 || response.status === 400) {
+        error.textContent = "That username isn’t available. Try another.";
+        input.setAttribute("aria-invalid", "true");
+        input.focus();
+        input.select();
+      } else if (response.status === 429) error.textContent = "Too many attempts. Wait a minute and try again.";
+      else error.textContent = "Couldn’t save your username. Try again shortly.";
+    } catch {
+      error.textContent = "Couldn’t connect. Check your connection and try again.";
+    } finally {
+      saving(false);
+    }
+  };
+
+  show();
+  if (draft && draft !== player.username) open(draft);
+  else remember("");
+}
+
 function account(state) {
-  const el = id => document.getElementById(id);
   const next = state.next;
   const callbackURL = "/account/?next=" + encodeURIComponent(next);
   const error = el("auth-error");
   const address = el("address");
   const otp = el("otp");
+  const draft = next === "/controller/" ? "" : suggestedName();
+  if (draft) {
+    for (const link of document.querySelectorAll(".back, .launch")) link.onclick = () => remember("");
+  }
 
   async function request(path, body, fallback) {
     error.textContent = "";
-    const controls = document.querySelectorAll("#login button,#signout");
+    const controls = document.querySelectorAll("#login button,#member button");
     for (const button of controls) button.disabled = true;
     address.readOnly = otp.readOnly = true;
     try {
@@ -72,12 +219,15 @@ function account(state) {
   if (state.player) {
     document.title = "Choose how to play | The 6ix";
     el("member").hidden = false;
-    el("driver").textContent = state.player.name;
+    driverIdentity(state.player, draft, callbackURL);
     const target = next + (next.includes("?") ? "&" : "?") + "online=";
     el("drive").href = target + "0";
     el("join").href = target + "1";
     el("signout").onclick = async () => {
-      if (await request("sign-out", {}, "Couldn’t sign out. Try again.")) location.replace(callbackURL);
+      if (await request("sign-out", {}, "Couldn’t sign out. Try again.")) {
+        remember("");
+        location.replace(callbackURL);
+      }
     };
     return;
   }
@@ -86,6 +236,10 @@ function account(state) {
     document.title = "Phone controller | The 6ix";
     el("heading").textContent = "Connect your phone";
     el("manual").hidden = false;
+  } else if (draft) {
+    el("heading").textContent = "Secure your username";
+    el("candidate").textContent = "@" + draft;
+    el("draft").hidden = false;
   }
   el("login").hidden = false;
   el("providers").after(error);

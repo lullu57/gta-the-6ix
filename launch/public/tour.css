@@ -20,12 +20,15 @@
 .intro{position:absolute;left:3.6%;top:45%;transform:translateY(-50%);width:min(42vw,84svh)}
 .hero h1 img{height:auto;width:100%;filter:drop-shadow(0 5px 0 #082747) drop-shadow(0 10px 11px #00163945)}
 .intro p{margin:1.6% 0 7% 3%;font-size:clamp(16px,1.53vw,31px);line-height:1.27;font-weight:620;letter-spacing:-.023em;text-shadow:0 2px 8px #00254d}
-.actions{display:flex;align-items:center;gap:clamp(18px,2vw,38px);margin-left:3%}
-.actions>*{display:flex;align-items:center;justify-content:center}
-.actions a{color:var(--ink);background:var(--gold);font-size:clamp(17px,1.52vw,34px);letter-spacing:-.04em;font-weight:850;gap:1em;padding:.77em 1.38em;border-radius:.26em;box-shadow:0 5px var(--ink);transform:rotate(-2deg)}
-.actions a:hover{transform:translateY(-4px) rotate(-4deg);background:#ffdf68}
-.actions a:active{transform:translateY(3px)}
-.actions a svg{stroke-width:2.8;width:1em}
+.actions{display:grid;width:fit-content;grid-template-columns:auto auto;gap:clamp(10px,1.3vw,20px) 1.4em;margin-left:3%;font-size:clamp(14px,1.14vw,25px)}
+.actions>*{display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.claim{grid-column:1/-1;color:var(--ink);background:var(--gold);font-size:1.32em;line-height:1.18;letter-spacing:-.04em;font-weight:850;gap:.85em;padding:.77em 1.16em;border-radius:.26em;box-shadow:0 5px var(--ink);transform:rotate(-2deg)}
+.claim:hover{transform:translateY(-4px) rotate(-4deg);background:#ffdf68}
+.claim:active{transform:translateY(3px)}
+.actions svg{stroke-width:2.8;width:1em}
+.actions .start{gap:.4em;font-weight:760;letter-spacing:-.014em;text-shadow:0 2px 7px #001f3f}
+.actions .start:hover{color:var(--gold)}
+.actions .watch{font-size:inherit}
 .watch{gap:.68em;min-height:48px;font-size:clamp(14px,1.14vw,25px);font-weight:680;letter-spacing:-.015em;text-shadow:0 2px 9px #002544}
 .watch b{width:2.55em;height:2.55em;border:2px solid;border-radius:50%;display:grid;place-items:center;transition:.24s}
 .watch svg{width:.86em;margin-left:6%}
@@ -153,8 +156,7 @@
 @media(max-aspect-ratio:13/10){
   .poster-art{left:47%;top:50%;translate:-47% -50%}
   .intro{top:38%;width:50vw}
-  .actions{gap:16px}
-  .actions a{padding:.7em 1em;gap:.6em}
+  .claim{padding:.7em 1em;gap:.6em}
   .map-title{top:11%;width:33vw}
   .tour{--card:34vw;--middle:54%}
   .map-actions{top:79%;gap:1em}
@@ -171,8 +173,7 @@
   .intro{inset:0;transform:none;width:100%}
   .hero h1{position:absolute;top:max(3%,env(safe-area-inset-top));left:50%;translate:-50% 0;width:min(82%,44svh)}
   .intro p,.preview-link span,.menu .preview-link svg,.enter span,.sparks i:not(:first-child){display:none}
-  .actions{margin:0;left:0;right:0;justify-content:center;position:absolute;bottom:13%;gap:6vw}
-  .actions a{padding:.75em 1.25em;font-size:clamp(16px,4.9vw,27px)}
+  .actions{margin:auto;left:0;right:0;position:absolute;bottom:max(8%,calc(56px + env(safe-area-inset-bottom)));font-size:clamp(14px,3.8vw,20px)}
   .watch{font-size:clamp(14px,3.6vw,20px)}
   .menu{font-size:clamp(12px,3.32vw,18px);gap:4.4vw}
   .menu,.enter{bottom:max(1.5%,env(safe-area-inset-bottom))}
@@ -208,6 +209,9 @@
   .actions{bottom:10%}
 }
 @media(max-height:630px) and (orientation:portrait){
+  .actions{row-gap:5px}
+  .actions .watch{min-height:44px}
+  .claim{padding-block:.6em}
   .map-menu{bottom:2.25%}
   .map-actions{font-size:1em;top:85.4%}
   .map-menu .sound,.map-menu a{min-height:36px}
@@ -215,7 +219,8 @@
 }
 @media(max-height:530px) and (orientation:landscape){
   .intro{top:43%}
-  .actions a{font-size:15px;padding:.7em 1em;min-height:38px}
+  .actions{font-size:13px;gap:6px 1em}
+  .claim{font-size:16px;padding:.7em 1em;min-height:42px}
   .intro p{font-size:14px;margin-bottom:4%}
   .menu,.enter{bottom:0;font-size:12px}
   .watch{font-size:13px}
@@ -225,6 +230,9 @@
   .map-menu{bottom:4%;font-size:12px}
   .credit{font-size:9px}
   .map-title{top:3%}
+}
+@media(max-width:600px) and (orientation:landscape){
+  .menu .preview-link span,.enter span{display:none}
 }
 @media(prefers-reduced-motion:reduce){
   .hero{position:relative}

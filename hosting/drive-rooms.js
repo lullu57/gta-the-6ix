@@ -108,7 +108,25 @@ export class DriveRooms extends DurableObject {
       if (old) this.remove(old.socket, 4001, "signed out");
       return new Response(null, { status: 204 });
     }
-    const name = request.headers.get("X-Driver-Name");
+    let name = request.headers.get("X-Driver-Name");
+    if (url.pathname === "/rename" && request.method === "POST") {
+      if (!name || !/^[a-z0-9_]{3,16}$/i.test(name)) return new Response(null, { status: 403 });
+      const pending = this.joining.get(account);
+      if (pending) pending.name = name;
+      if (old && old.driver.name !== name) {
+        old.driver.name = name;
+        old.socket.serializeAttachment(old.driver);
+        if (old.driver.pose) {
+          // refresh quiet districts without advancing the parked car's pose timestamp.
+          for (const key of coverage(old.driver.pose)) {
+            const link = this.districts.get(key);
+            if (link) link.due = 0;
+          }
+          this.schedule(10);
+        } else this.deliver(old, [], Date.now());
+      }
+      return new Response(null, { status: 204 });
+    }
     if (url.pathname !== "/drive" || request.method !== "GET" ||
         request.headers.get("Upgrade")?.toLowerCase() !== "websocket" ||
         !name || !/^[a-z0-9 _-]{1,32}$/i.test(name)) return new Response(null, { status: 403 });
@@ -120,10 +138,12 @@ export class DriveRooms extends DurableObject {
     let color = previous?.color;
     if (!old) {
       // a later tab or sign-out invalidates this join during the remote call.
-      this.joining.set(account, id);
+      const pending = { name };
+      this.joining.set(account, pending);
       color = await this.reserve(id);
-      if (this.joining.get(account) !== id) return new Response(null, { status: 409 });
+      if (this.joining.get(account) !== pending) return new Response(null, { status: 409 });
       this.joining.delete(account);
+      name = pending.name;
       if (this.clients.size >= socketLimit) return new Response(null, { status: 503 });
     }
     const now = Date.now();
@@ -283,7 +303,7 @@ export class DriveRooms extends DurableObject {
     const { socket, driver, seen } = entry;
     entry.synced = now;
     // keep the roster stable when two nearby cars trade places.
-    const roster = driver.color + visible.map(p => p.id + p.color + p.name).sort().join("|");
+    const roster = driver.color + driver.name + "|" + visible.map(p => p.id + p.color + p.name).sort().join("|");
     if (roster !== entry.roster) {
       entry.roster = roster;
       const ids = new Set(visible.map(p => p.id));

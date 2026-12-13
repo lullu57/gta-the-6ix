@@ -32,6 +32,7 @@
       <div id="login" hidden>
         <div id="providers">
           <h2 id="heading">Sign in to play</h2>
+          <p id="draft" class="detail" hidden>Sign in to claim <strong id="candidate"></strong>.</p>
           <p id="manual" class="detail" hidden>Sign in to enter a pairing code, or scan the QR code in the game to connect directly.</p>
           <button id="google" type="button" hidden>
             <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
@@ -65,8 +66,33 @@
         <p class="privacy">New here? Signing in creates your account. <a href="/privacy">Privacy</a></p>
       </div>
       <div id="member" hidden>
-        <h2>Choose how to play</h2>
-        <p class="detail">Signed in as <strong id="driver"></strong></p>
+        <div id="identity">
+          <div class="founder">Founding Driver <strong id="founder-number"></strong></div>
+          <div id="profile">
+            <h2 id="greeting" tabindex="-1"><span id="welcome" hidden></span><span id="driver"></span></h2>
+            <div class="driver-tools">
+              <span>Toronto, Ontario</span>
+              <button type="button" id="username-edit" aria-controls="username-form">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m3 16-1 6 6-1L22 7l-5-5L3 16Zm11-11 5 5"/></svg>
+                <span>Claim username</span>
+              </button>
+            </div>
+          </div>
+          <form id="username-form" method="post" hidden>
+            <h2><label for="username" id="username-label">Claim your username</label></h2>
+            <p id="username-help">Other drivers see this above your car.</p>
+            <div class="handle">
+              <span aria-hidden="true">@</span>
+              <input id="username" type="text" autocomplete="off" spellcheck="false" required
+                aria-describedby="username-help username-error" placeholder="yourname" autocapitalize="none" autocorrect="off" enterkeyhint="done">
+            </div>
+            <p id="username-error" class="error" role="alert"></p>
+            <div class="save-row">
+              <button id="username-save" type="submit">Claim username</button>
+              <button id="username-cancel" type="button" class="link">Cancel</button>
+            </div>
+          </form>
+        </div>
         <nav aria-label="Game mode">
           <a class="launch" id="drive" href="/play/?online=0">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="4"/><path d="M4 21v-1a8 6 0 0 1 16 0v1"/></svg>

@@ -45,7 +45,8 @@
           <h1><img src="wordmark.svg" alt="The 6ix" width="766" height="345"></h1>
           <p>Race the streets. Fly the skyline.<br>Toronto is yours.</p>
           <div class="actions">
-            <a class="start" href="./play/">Play now <svg><use href="#go"/></svg></a>
+            <button class="claim" data-open="username" aria-haspopup="dialog">Claim my username <svg aria-hidden="true"><use href="#arrow"/></svg></button>
+            <a class="start" href="./play/">Play now <svg aria-hidden="true"><use href="#go"/></svg></a>
             <button class="watch" data-open="cinema"><b><svg><use href="#play"/></svg></b>Watch trailer</button>
           </div>
         </div>
@@ -199,6 +200,21 @@
       <button data-open="credits">Credits</button>
     </nav>
   </footer>
+  <dialog id="username" aria-labelledby="claim-title" aria-describedby="claim-info">
+    <button class="dismiss" aria-label="Close username check"><svg><use href="#close"/></svg></button>
+    <h2 id="claim-title">Secure your <span>6ix username</span></h2>
+    <p id="claim-info">Other drivers will see this name in multiplayer.</p>
+    <form>
+      <label for="handle">Username</label>
+      <div class="handle-field">
+        <span aria-hidden="true">@</span>
+        <input id="handle" autofocus autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false"
+               aria-describedby="claim-status" enterkeyhint="go" placeholder="YourName">
+      </div>
+      <p id="claim-status" role="status">Use 3 to 16 letters, numbers or underscores.</p>
+      <button class="btn" type="submit"><span>Check availability</span><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+    </form>
+  </dialog>
   <dialog id="scene-view" aria-labelledby="scene-title">
     <div class="scene-bar">
       <h2 id="scene-title"></h2>

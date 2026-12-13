@@ -88,6 +88,45 @@ test("a phone claim grants only the controller, never the game or host socket", 
   expect((await worker.fetch(host, env)).status).toBe(403);
 });
 
+test("username checks disclose only availability and require a same-origin, rate-limited request", async () => {
+  let allow = true;
+  const profiles = {
+    ...env, ACCOUNT_ORIGIN: origin,
+    NAME_LOOKUPS: { limit: async ({ key }) => ({ success: allow && key === "192.0.2.1" }) },
+    PLAYERS: { prepare: () => ({ bind: name => ({ first: () => name === "Bay" ? { id: "hidden" } : null }) }) },
+  };
+  const post = (name, path = "check", extra = {}) => {
+    const body = JSON.stringify({ username: name, player_id: "ignored" });
+    return worker.fetch(new Request(origin + "/api/username/" + path, {
+      method: "POST", body, headers: {
+        Origin: origin, "Content-Type": "application/json", "Content-Length": String(body.length),
+        "CF-Connecting-IP": "192.0.2.1", ...extra,
+      },
+    }), profiles);
+  };
+  expect((await visit("/api/username/check")).status).toBe(403);
+  for (const path of ["check", "claim"]) {
+    expect((await post("Bay", path, { Origin: "https://other.example.test" })).status).toBe(403);
+    expect((await post("Bay", path, { "Content-Type": "text/plain" })).status).toBe(415);
+    expect((await post("X".repeat(512), path)).status).toBe(413);
+    for (const bad of [null, 123, "ab", "a".repeat(17), "Bay St", "@@Queen", "école"]) {
+      expect((await post(bad, path)).status).toBe(400);
+    }
+  }
+  const available = await post(" @King_St ");
+  expect(available.headers.get("Cache-Control")).toBe("private, no-store");
+  expect(await available.json()).toEqual({ username: "King_St", available: true });
+  for (const name of ["Bay", "AdMin", "the_6ix", "Support"]) {
+    expect(await (await post(name)).json()).toEqual({ username: name, available: false });
+  }
+  allow = false;
+  expect((await post("Yonge")).status).toBe(429);
+  expect((await post("Yonge", "claim")).status).toBe(401);
+  const auth = await session(new Request(origin), env);
+  const qr = (await auth.issue("qr", "q".repeat(32), 120)).split(";")[0];
+  expect((await post("Yonge", "claim", { Cookie: qr })).status).toBe(401);
+});
+
 test("provider switches, canonical origin and account paths do not expose private config", async () => {
   const prod = {
     ...env, PLAYERS: {}, DRIVES: {}, EMAIL: {}, ACCOUNT_ORIGIN: origin,

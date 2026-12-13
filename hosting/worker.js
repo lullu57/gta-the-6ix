@@ -3,7 +3,7 @@ import landing from "./.build/landing.json";
 import media from "./.build/media.json";
 import { serveMedia } from "./media.js";
 import { session } from "./session.js";
-import { accountOrigin, authenticate, currentPlayer, joinDrive } from "./accounts.js";
+import { accountOrigin, authenticate, currentPlayer, joinDrive, publicPlayer, usernameRequest } from "./accounts.js";
 import { providers } from "./auth-config.js";
 import { place } from "../deck/location.js";
 import { flightFeed } from "../scene/air-feed.mjs";
@@ -33,7 +33,7 @@ function destination(path) {
 }
 
 function entry(env, next, player) {
-  const state = { ...providers(env), next, player: player && { name: player.name } };
+  const state = { ...providers(env), next, player: player && publicPlayer(player) };
   const json = JSON.stringify(state).replaceAll("<", "\\u003c");
   const page = gate.replace("__DRIVER__", player ? "river" : "ace").replace("__ACCOUNT_STATE__", () => json);
   return new Response(page, {
@@ -86,7 +86,7 @@ async function grantAssets(request, env, url, auth) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
     if (url.protocol !== "https:" && !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) {
@@ -100,6 +100,13 @@ export default {
       if (publicAssets.has(url.pathname)) return assets(request, env, url, true);
     }
     if (!env.SESSION_KEY || env.SESSION_KEY.length < 32) return deny(503);
+    if (path === "/api/username/check" || path === "/api/username/claim") {
+      try {
+        return await usernameRequest(request, env, ctx);
+      } catch {
+        return deny(503);
+      }
+    }
     if (path.startsWith("/api/auth/") || path === "/drive") {
       try {
         if (path === "/drive") return await joinDrive(request, env);

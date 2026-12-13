@@ -10,11 +10,26 @@ const { origin } = new URL(site);
 assert(isLocal(origin), "account checks require a local worker");
 if (shots) await mkdir(shots, { recursive: true });
 const capture = async (page, name) => {
-  if (shots) await page.screenshot({ path: join(shots, name + ".jpg"), scale: "css", quality: 92 });
+  if (shots) await page.screenshot({ path: join(shots, name + ".jpg"), animations: "disabled", scale: "css", quality: 92 });
 };
 const browsers = [];
 let step = "starting browsers";
 const failures = [];
+const suffix = crypto.randomUUID().slice(0, 7);
+const names = ["Bay_" + suffix, "Queen_" + suffix];
+const number = page => page.locator("#founder-number").textContent();
+const saveName = async (page, name) => {
+  await page.fill("#username", name);
+  await page.locator("#username-save").click();
+  await page.locator("#driver").waitFor();
+  assert.equal(await page.locator("#driver").textContent(), name);
+};
+const usernameRequest = (page, action, username) => page.evaluate(async ({ action, username }) => {
+  const response = await fetch("/api/username/" + action, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username }),
+  });
+  return { status: response.status, body: response.ok ? await response.json() : null };
+}, { action, username });
 try {
   browsers.push(await chromium.launch({ channel: "chromium" }));
   const kit = process.env.WEBKIT_ROOT;
@@ -39,19 +54,59 @@ try {
       });
     });
     step = "open sign-in " + i;
-    await page.goto(origin + (i ? "/account/?online=1" : "/play/"));
+    if (i === 0) {
+      await page.goto(origin + "/");
+      assert.equal((await usernameRequest(page, "claim", names[i])).status, 401);
+      await page.locator('.hero [data-open="username"]').click();
+      await page.fill("#handle", "@" + names[i]);
+      await page.locator("#username form button").click();
+      await page.locator('#username [data-state="available"]').waitFor();
+      await capture(page, "username-available");
+      await page.locator("#username form button").click();
+      await page.locator("#candidate").waitFor();
+      assert.equal(await page.locator("#candidate").textContent(), "@" + names[i]);
+      await page.reload();
+      await page.locator("#candidate").waitFor();
+    } else await page.goto(origin + "/account/?online=1");
     await expectSignIn(page);
     await capture(page, "signin-" + i);
     step = "verify a simulated code and choose a mode " + i;
     await signInLocally(page, { checkWrongCode: true });
-    const driver = await page.locator("#driver").innerText();
-    assert.match(driver, /^Driver [0-9A-F]{8}$/);
+    step = "confirm a username " + i;
+    assert.match(await page.locator("#driver").textContent(), /^Driver [0-9A-F]{8}$/);
+    const founder = await number(page);
+    assert.match(founder, /^#\d{4,}$/);
+    if (i === 0) {
+      assert.equal(await page.locator("#username").inputValue(), names[i]);
+      assert((await usernameRequest(page, "check", names[i])).body.available);
+    } else {
+      assert.notEqual(founder, await number(pages[0]));
+      await page.locator("#username-edit").click();
+      await page.fill("#username", names[0].toUpperCase());
+      await page.locator("#username-save").click();
+      await page.locator('#username[aria-invalid="true"]').waitFor();
+      await capture(page, "username-taken");
+    }
+    await saveName(page, names[i]);
+    await capture(page, "welcome-" + i);
     await page.reload();
     await expectChoices(page);
-    assert.equal(await page.locator("#driver").innerText(), driver);
+    assert.equal(await page.locator("#driver").textContent(), names[i]);
+    assert.equal(await number(page), founder);
     await capture(page, "verified-" + i);
     console.log("verified account and restored session", i);
   }
+  step = "race two claims for the same name";
+  const contested = "Dundas_" + suffix;
+  const claims = await Promise.all(pages.map((page, i) => usernameRequest(page, "claim",
+    i ? contested.toLowerCase() : contested)));
+  assert.deepEqual(claims.map(c => c.status).sort(), [200, 409]);
+  const winner = claims.findIndex(c => c.status === 200);
+  const released = names[winner];
+  names[winner] = claims[winner].body.player.name;
+  assert.equal(names[winner].toLowerCase(), contested.toLowerCase());
+  assert((await usernameRequest(pages[0], "check", released)).body.available);
+  assert.equal((await usernameRequest(pages[1], "check", contested.toUpperCase())).body.available, false);
   step = "join the public drive";
   await Promise.all(pages.map(async page => {
     await page.locator("#join").click();
@@ -60,6 +115,21 @@ try {
     await page.waitForFunction(() => document.querySelectorAll("#drive-players li").length === 2);
   }));
   const [car, mobile] = pages;
+  step = "change a parked driver's username in another tab";
+  const edit = await desktop.newPage();
+  await edit.goto(origin + "/account/");
+  const founder = await number(edit);
+  assert.equal(await edit.locator("#driver").textContent(), names[0]);
+  await edit.locator("#username-edit").click();
+  names[0] = "King_" + suffix;
+  await saveName(edit, names[0]);
+  assert.equal(await number(edit), founder);
+  await edit.close();
+  for (const page of pages) {
+    await page.waitForFunction(expected => expected.every(name =>
+      document.querySelector("#drive-players").textContent.includes(name)), names);
+  }
+  console.log("simultaneous claims had one winner and a parked rename reached both rosters");
   step = "check starting colours and repaint both cars while stationary";
   const greetings = frames.map(batch => batch.find(m => m.type === "welcome"));
   const received = async (index, vehicle, paint) => {
