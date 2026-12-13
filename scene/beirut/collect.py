@@ -88,12 +88,12 @@ def buildings(cache):
                         continue
                     height = attrs["Building_Hight_m"]
                     # preserve the object id on the first shell of multipart features.
-                    item = dict(
-                        id=ident + piece * 100000,
-                        name="",
-                        points=coords(poly.exterior)[:-1],
-                        height=height,
-                    )
+                    item = {
+                        "id": ident + piece * 100000,
+                        "name": "",
+                        "points": coords(poly.exterior)[:-1],
+                        "height": height,
+                    }
                     if height <= 0:
                         item.update(
                             height=6 if poly.area < 100 else 15, source="estimate"
@@ -147,9 +147,14 @@ def road(way, points):
     wide = base in MAJOR
     width = max(4.3 if wide else 3.9, lanes * (3.35 if wide else 2.9))
     name = label(tags) or ("Ramp" if kind.endswith("_link") else "Local street")
-    item = dict(
-        id=way.id, name=name, lanes=lanes, one=one, width=round(width, 2), points=points
-    )
+    item = {
+        "id": way.id,
+        "name": name,
+        "lanes": lanes,
+        "one": one,
+        "width": round(width, 2),
+        "points": points,
+    }
     for key in ("bridge", "tunnel"):
         if tags.get(key, "no") != "no":
             item[key] = True
@@ -215,7 +220,7 @@ def collect(path):
             elif tags.get("tourism") in ("attraction", "museum", "viewpoint") and label(
                 tags
             ):
-                pois.append(dict(name=label(tags), point=p))
+                pois.append({"name": label(tags), "point": p})
         elif obj.is_way():
             if "highway" not in tags and tags.get("natural") != "coastline":
                 continue
@@ -230,7 +235,7 @@ def collect(path):
                         paths.append(points)
                         if tags["highway"] == "pedestrian" and label(tags):
                             pedestrian.append(
-                                dict(id=obj.id, name=label(tags), points=points)
+                                {"id": obj.id, "name": label(tags), "points": points}
                             )
                 elif item := road(obj, points):
                     roads.append(item)
@@ -251,27 +256,27 @@ def collect(path):
                 if len(points) >= 3 and AREA.intersects(Polygon(points)):
                     (parks if park else plazas).append(points)
                     if label(tags):
-                        pois.append(dict(name=label(tags), point=points[0]))
+                        pois.append({"name": label(tags), "point": points[0]})
     park_index = STRtree([Polygon(p) for p in parks])
-    return dict(
-        attribution=ATTRIBUTION,
-        origin=ORIGIN,
-        bounds=BOUNDS,
-        roads=connected(roads),
-        water=water(coast),
-        buildings=buildings(path.parent),
-        parks=parks,
-        trees=trees,
-        plazas=plazas,
-        pedestrian=pedestrian,
-        pois=pois,
-        parts=[],
-        paths=[
+    return {
+        "attribution": ATTRIBUTION,
+        "origin": ORIGIN,
+        "bounds": BOUNDS,
+        "roads": connected(roads),
+        "water": water(coast),
+        "buildings": buildings(path.parent),
+        "parks": parks,
+        "trees": trees,
+        "plazas": plazas,
+        "pedestrian": pedestrian,
+        "pois": pois,
+        "parts": [],
+        "paths": [
             p
             for p in paths
             if len(park_index.query(LineString(p), predicate="intersects"))
         ],
-    )
+    }
 
 
 if __name__ == "__main__":
