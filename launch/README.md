@@ -4,6 +4,8 @@ Double-click **Open The 6ix.command** on the Exact SSD. It opens the landing pag
 
 For development with an existing game server, use the SSD environment and run `bun launch/serve.mjs` from the project root. Set `LAUNCH_PORT` to change the port or `GAME_URL` to point Play now to another running game. Run `bun launch/check.mjs` with the site and game running. Set `SHOTS` to an output folder for desktop and phone screenshots.
 
+For private review, the loopback server uses `.exact/launch/preview/trailer.mp4` for **Watch trailer** and the download link when the file exists. Use a cut with the same timing as the captions. The static build and hosted site always use `launch/public/media/trailer.mp4`.
+
 ## Hosting
 
 The public site includes an interactive multiplayer preview at `/#multiplayer`. Switch between Ace and River to see the two illustrated views of the Gardiner. **Watch trailer** opens the gameplay film without requiring sign-in.
