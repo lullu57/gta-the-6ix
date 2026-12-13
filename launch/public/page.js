@@ -227,14 +227,21 @@ parallax(hero, (x, y, progress) => {
   for (const plane of [skyline, foreground, title, tagline]) plane.style.removeProperty('transform');
 });
 
-for (const item of document.querySelectorAll('details')) {
+for (const item of document.querySelectorAll('.activities details')) {
   item.addEventListener('toggle', () => {
     if (!item.open) return;
     const image = select('.still img');
-    image.classList.remove('enter');
+    // on a narrow screen a lower row can be in view while its photo is above the viewport.
+    const summary = item.querySelector('summary').getBoundingClientRect();
+    if (summary.top < innerHeight && summary.bottom > 0 && image.getBoundingClientRect().top < 0) {
+      image.closest('.still').scrollIntoView({ block: 'nearest' });
+    }
+    image.classList.remove('revealed');
     image.alt = item.dataset.alt;
     image.src = 'media/' + item.dataset.image + '.jpg';
-    image.decode().then(() => image.classList.add('enter')).catch(() => {});
+    image.decode().then(() => {
+      if (item.open) image.classList.add('revealed');
+    }).catch(() => {});
   });
 }
 

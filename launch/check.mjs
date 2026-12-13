@@ -33,6 +33,27 @@ async function checkStillMap(page) {
   assert.equal(await page.locator('[data-scene=yonge]').getAttribute('aria-pressed'), 'true');
 }
 
+async function checkPhoto(page, name, shot) {
+  const frame = page.locator('.still');
+  await page.waitForFunction(name => {
+    const img = document.querySelector('.still img');
+    return img.currentSrc.endsWith('/' + name + '.jpg') && img.complete && img.naturalWidth === 1920;
+  }, name);
+  await frame.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  // a decoded image can still be clipped by its frame after the reveal starts.
+  const visible = await frame.evaluate(async el => {
+    const img = el.querySelector('img');
+    await img.decode();
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    await Promise.all(img.getAnimations().map(a => a.finished));
+    const { x, y, width, height } = el.getBoundingClientRect();
+    return width > 240 && height > width / 2 &&
+      document.elementFromPoint(x + width / 2, y + height / 2) === img;
+  });
+  assert(visible, name + ' should fill the photo frame');
+  await shot('explore-' + name);
+}
+
 async function checkClaim(page, shot) {
   const requests = [];
   await page.route(home + 'api/username/check', route => {
@@ -219,15 +240,13 @@ async function visit(width, height, mobile) {
     assert.equal((await link.textContent()).trim(), 'Play now');
     assert.equal(await link.evaluate(el => el.href), home + 'play/');
   }
+  await checkPhoto(page, 'drive', shot);
   await page.locator("details[open] summary").press("Enter");
   assert.equal(await page.locator("details[open]").count(), 0);
   assert.equal(await page.locator(".still img").getAttribute("src"), "media/drive.jpg");
   for (const name of ['cockpit', 'streetcar', 'fly', 'drive']) {
     await page.locator('[data-image=' + name + '] summary').click();
-    await page.waitForFunction(name => {
-      const img = document.querySelector('.still img');
-      return img.src.endsWith(name + '.jpg') && img.complete && img.naturalWidth === 1920;
-    }, name);
+    await checkPhoto(page, name, shot);
   }
   await page.locator('details[open] button').click();
   await page.locator('#controls').waitFor();
