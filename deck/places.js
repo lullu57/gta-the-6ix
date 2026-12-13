@@ -170,7 +170,7 @@ export function createPlaces(view, scene, camera, cars, controls) {
         { chase: "Chase", driver: "Cockpit", cinematic: "Cinema", free: "Free look" }[rig.mode] || "Camera";
     }
     const [origin] = levels[room];
-    if (room === "garage" && rig.mode !== "driver") garageCamera(camera, driver);
+    if (room === "garage" && rig.mode !== "driver" && !view.dataset.cabin) garageCamera(camera, driver);
     if (outdoor) {
       camera.position.x -= origin;
       camera.position.applyMatrix4(group.matrix);
