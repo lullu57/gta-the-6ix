@@ -29,23 +29,20 @@ export CARGO_INCREMENTAL=0
 dir="$DRIVE_BUILDS/$city-drive"
 site="$dir/target/web-dist"
 source scene/phone-launch.sh
+source scene/air-launch.sh
 for path in "$dir" "$dir/target" "$site" "$dir/deck" "$dir/.shells"; do
   if [[ -L "$path" ]]; then
     echo "Expected an independent city directory at $path" >&2
     exit 1
   fi
 done
-if [[ "$build" == auto && -f "$site/index.html" ]] && ! phone_build_current "$site"; then build=code; fi
+if [[ "$build" == auto && -f "$site/index.html" ]] && { [[ ! -f "$site/deck/world.json.gz" ]] || ! phone_build_current "$site"; }; then build=code; fi
 if [[ "$build" != auto || ! -f "$site/index.html" || ! -f "$site/deck/bremner.glb" ]]; then
   if [[ "$build" != code || ! -f "$dir/deck/footways.json" || ! -f "$dir/deck/bremner.glb" ]]; then
     bun scene/editions/stage.mjs "$city" geometry
     (cd "$dir" && uv run scene/build.py && uv run scene/footways.py)
   fi
   bun scene/editions/stage.mjs "$city" app
-  # older city snapshots predate the shared phone service.
-  if ! phone_build_current "$dir"; then
-    cp deck/controller-panel.js deck/phone-origins.js "$dir/deck/"
-  fi
   (cd "$dir" && bun scene/collisions.mjs && bun exact.mjs web-build)
 fi
 bun -e '
@@ -55,6 +52,7 @@ bun -e '
 ' "$site/exact.json" "$city"
 if [[ "$launch" == build ]]; then exit 0; fi
 start_phone
+start_air
 cd "$dir"
 url="http://127.0.0.1:$port/"
 ready() {
@@ -63,7 +61,7 @@ ready() {
 if ready; then
   echo "Already running at $url"
   if [[ "$launch" == yes ]]; then open "$url"; fi
-  wait_for_phone
+  wait_for_services
   exit 0
 fi
 if [[ "$launch" == yes ]]; then

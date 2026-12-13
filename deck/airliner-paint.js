@@ -1,3 +1,4 @@
+import { place } from "./location.js";
 import { canvasMap } from "./surfaces.js";
 
 const ink = "#14181c",
@@ -18,6 +19,26 @@ function maple(c, x, y, r, ground) {
   c.scale(r, r);
   c.beginPath();
   c.arc(0, 0, 1, 0, tau);
+  if (place.regional) {
+    if (place.badge) place.badge(c, 0, 0, 1);
+    else {
+      c.fillStyle = place.city === "Dubai" ? "#c99443" : "#21639d";
+      c.fill();
+      shape(c, white, [
+        [-0.76, 0.53],
+        [0.05, -0.77],
+        [0.81, 0.49],
+        [0.06, -0.04],
+      ]);
+      shape(c, white, [
+        [-0.36, 0.59],
+        [0.06, 0.18],
+        [0.51, 0.59],
+      ]);
+    }
+    c.restore();
+    return;
+  }
   c.fillStyle = red;
   c.fill();
   const half = [
@@ -128,13 +149,13 @@ export function fuselagePaint(jet, length) {
       }
       if (jet) {
         maple(c, 6.72, -1.27, 0.585, white);
-        stencil(c, 12.23, -0.885, side, "AIR CANADA", 0.83, 9.12, ink, true);
-        stencil(c, 29.9, 0.21, side, "C-GROV", 0.31, 1.88, ink);
+        stencil(c, 12.23, -0.885, side, place.airline ?? "AIR CANADA", 0.83, 9.12, ink, true);
+        stencil(c, 29.9, 0.21, side, place.registration ?? "C-GROV", 0.31, 1.88, ink);
         stencil(c, 3.95, 0.185, side, "A220-300", 0.15, 0.88, ink);
       } else {
-        stencil(c, 9.13, 0.55, side, "porter", 0.67, 2.83, navy);
-        stencil(c, 3.54, 0.05, side, "porter", 0.18, 0.78, navy);
-        stencil(c, 26.15, -0.455, side, "C-GLQK", 0.35, 1.92, navy);
+        stencil(c, 9.13, 0.55, side, place.airline ?? "porter", 0.67, 2.83, navy);
+        stencil(c, 3.54, 0.05, side, place.airline ?? "porter", 0.18, 0.78, navy);
+        stencil(c, 26.15, -0.455, side, place.registration ?? "C-GLQK", 0.35, 1.92, navy);
       }
       const flag = jet ? 30.99 : 27.26;
       c.fillStyle = red;
@@ -210,7 +231,7 @@ export function finPaint(jet) {
             i * 247 + (j % 2) * 96,
             j * 81,
             -1,
-            "porter",
+            place.airline ?? "porter",
             58,
             217,
             (i + j) % 3 === 0 ? "#fbffff" : "#9baeca",
@@ -271,7 +292,7 @@ export function nacellePaint() {
       c.save();
       c.translate(0, side > 0 ? h / 4 : h * 0.75);
       c.scale(1, side);
-      stencil(c, 354, -2, side, "www.flyporter.com", 28, 304, navy);
+      stencil(c, 354, -2, side, place.airline ?? "www.flyporter.com", 28, 304, navy);
       c.fillStyle = "#a3b2c0";
       c.fillRect(0, 33, w, 6);
       c.fillStyle = "#66788a";

@@ -1,7 +1,8 @@
 import { place } from "./location.js";
 import { setRoadWeather } from "./drive-controls.js";
 
-const url = `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude.toFixed(2)}&longitude=${place.longitude.toFixed(2)}&current=temperature_2m,weather_code,snowfall&timeformat=unixtime`;
+const forecast = (latitude, longitude) =>
+  `https://api.open-meteo.com/v1/forecast?latitude=${latitude.toFixed(2)}&longitude=${longitude.toFixed(2)}&current=temperature_2m,weather_code,snowfall&timeformat=unixtime`;
 const settingsKey = place.key + "/v1/conditions";
 const presets = ["clear", "overcast", "rain", "snow", "live"];
 const title = (s) => s[0].toUpperCase() + s.slice(1);
@@ -74,6 +75,7 @@ export function cityConditions(view, { schedule, signal }) {
     if (started) setRoadWeather(kind);
     schedule();
   }
+  let station = { x: 0, z: 0, name: place.city };
   async function sync() {
     clearTimeout(timer);
     if (signal.aborted || option !== "live" || document.hidden || pending) return;
@@ -81,7 +83,9 @@ export function cityConditions(view, { schedule, signal }) {
     const timeout = setTimeout(() => req.abort(), 8500);
     lastSync = Date.now();
     try {
-      const response = await fetch(url, {
+      const lat = place.latitude - station.x / 111100;
+      const lon = place.longitude - station.z / (111100 * Math.cos((place.latitude * Math.PI) / 180));
+      const response = await fetch(forecast(lat, lon), {
         signal: req.signal,
         credentials: "omit",
         referrerPolicy: "no-referrer",
@@ -97,7 +101,7 @@ export function cityConditions(view, { schedule, signal }) {
         hourCycle: "h23",
         timeZone: place.timeZone,
       });
-      apply(next, place.city + " · " + time + " local · updates every 15 min", current.temperature_2m);
+      apply(next, station.name + " · " + time + " local · updates every 15 min", current.temperature_2m);
     } catch {
       if (pending === req) apply(kind, "Feed unavailable. Using " + kind + " until the next update.");
     } finally {
@@ -162,6 +166,24 @@ export function cityConditions(view, { schedule, signal }) {
       choose(option);
     },
     notify,
+    observe(p, places) {
+      if (
+        option !== "live" ||
+        pending ||
+        Date.now() - lastSync < 60000 ||
+        Math.hypot(p.x - station.x, p.z - station.z) < 12000
+      )
+        return;
+      let distance = Infinity;
+      for (const [name, x, z] of places) {
+        const d = Math.hypot(x - p.x, z - p.z);
+        if (d < distance) {
+          distance = d;
+          station = { x: p.x, z: p.z, name };
+        }
+      }
+      sync();
+    },
     get kind() {
       return kind;
     },

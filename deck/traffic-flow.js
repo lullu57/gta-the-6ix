@@ -1,4 +1,5 @@
 // x points south and z points west. distances and speeds are in metres and seconds.
+import { place } from "./location.js";
 import { spatialGrid } from "./spatial.js";
 import { randomStream } from "./surfaces.js";
 
@@ -10,6 +11,7 @@ const tramStreet =
 const axis = (dx, dz) => (Math.abs(dx - 0.3 * dz) > Math.abs(dz + 0.3 * dx) ? 0 : 24);
 
 export function demand(sites) {
+  if (place.activityAt) return (_x, _z, hour) => place.activityAt(hour).traffic;
   const grid = spatialGrid(130);
   for (const site of sites) {
     const [x, z] = site;

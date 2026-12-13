@@ -1,0 +1,92 @@
+// the build folder owns its assets, exact id, caches and saves. city data is
+// selected explicitly so no other region's rasters or routes enter the package.
+import { copyFile, cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import assert from "node:assert/strict";
+import { geography } from "./region.mjs";
+import { $ } from "bun";
+
+export async function stageGame(repo, root, city) {
+  const source = (file) => join(repo, "scene", city, file);
+  const put = (file, data) => writeFile(join(root, file), data);
+  const copy = (from, to) => copyFile(from, join(root, to));
+  await mkdir(join(root, "logic/tests"), { recursive: true });
+  await copy(join(import.meta.dir, "tests.rs"), "logic/tests/journey.rs");
+  const { start, heading } = await import(source("courses.js"));
+  const [key, title] = {
+    beirut: ["beirut-drive", "Beirut Drive"],
+    dubai: ["dubai-drive", "Dubai Drive"],
+    nyc: ["midtown-drive", "Midtown Drive"],
+  }[city];
+  const place = { key, title, start, heading };
+  assert.ok(root.endsWith("/" + place.key));
+  assert.ok(place.start.length === 2 && [...place.start, place.heading].every(Number.isFinite));
+  const { version, host } = await Bun.file(join(repo, "app.json")).json();
+  const name = place.title;
+  const app = { id: "com.exact." + place.key, name };
+  host.web.head.push({ link: { rel: "stylesheet", href: "./deck/atlas.css" } });
+  await put("app.json", JSON.stringify({ name, app, version, host }, null, 2));
+  await put(
+    "app.test.contract",
+    `test "drive opens in ${city}"
+  expect tree has "world"
+  expect tree has "restart"
+  expect tree has "interact"
+  expect tree has "speed"
+  expect tree has "plane"
+`,
+  );
+  for (const file of ["exact.mjs", "scene/collisions.mjs", "scene/airspace.mjs"])
+    await copy(join(repo, file), file);
+  const contract = (await readFile(join(repo, "app.contract"), "utf8"))
+    .replace("Fly Porter from Billy Bishop", "Select turboprop")
+    .replace("Fly Air Canada from Pearson", "Select jet")
+    .replace('text "YTZ"', 'text "Prop"')
+    .replace('text "YYZ"', 'text "Jet"');
+  await put("app.contract", contract);
+  for (const name of await readdir(join(repo, "logic/src"))) {
+    if (!name.endsWith(".rs") || ["location.rs", "airspace.rs", "airports.rs", "district.rs"].includes(name))
+      continue;
+    await copy(join(repo, "logic/src", name), "logic/src/" + name);
+  }
+  for (const name of await readdir(join(repo, "deck"))) {
+    if (!/\.(js|css|txt)$/.test(name) || name === "location.js") continue;
+    await copy(join(repo, "deck", name), "deck/" + name);
+  }
+  await cp(join(repo, "deck/materials"), join(root, "deck/materials"), { recursive: true });
+  for (const name of ["realistic-modern-car.glb", "red-crossover-suv.glb", "vector-gt.glb"])
+    await copy(join(repo, "deck", name), "deck/" + name);
+  for (const name of await readdir(join(import.meta.dir, "world")))
+    if (/\.(js|css)$/.test(name)) await copy(join(import.meta.dir, "world", name), "deck/" + name);
+  for (const name of ["location.js", "courses.js", "signs.js"]) await copy(source(name), "deck/" + name);
+  await copy(join(import.meta.dir, "../lebanon/terrain.js"), "deck/terrain.js");
+  const credits = [
+    join(import.meta.dir, "activity/README.md"),
+    source(city === "nyc" ? "README.md" : "README-sources.md"),
+    source(city === "nyc" ? "region/README.md" : "region/README-sources.md"),
+  ];
+  if (city === "beirut") {
+    credits.push(join(import.meta.dir, "../lebanon/README-sources.md"));
+    await copy(join(import.meta.dir, "../lebanon/cedar.js"), "deck/cedar.js");
+    // superseded copies of the legacy two-scene flight mode in the build cache.
+    for (const name of [
+      "beirut-houses.bin",
+      "chart.js",
+      "chart.css",
+      "cruise.js",
+      "flight.js",
+      "flight.css",
+      "lebanon-border.json",
+      "lebanon-color.webp",
+      "lebanon-height.bin",
+      "terrain-sources.txt",
+    ])
+      await rm(join(root, "deck", name), { force: true });
+  }
+  await put(
+    "deck/map-sources.txt",
+    (await Promise.all(credits.map((file) => readFile(file, "utf8")))).join("\n\n"),
+  );
+  await geography(city, root, source, place);
+  await $`bun scene/airspace.mjs --regional`.cwd(root);
+}

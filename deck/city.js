@@ -69,7 +69,7 @@ function mount(world) {
   const events = new AbortController();
   const { signal } = events;
   const sound = createAudio(el(".sound"), signal);
-  let walkers, transit, weather, places, garage;
+  let walkers, transit, weather, places, garage, regional;
   let renderer, rig, drag, frame, timer, lighting, drawMap, bounds, trees, races, props, parking, parked;
   let broken = "",
     lastBroken,
@@ -133,7 +133,10 @@ function mount(world) {
       schedule();
       return;
     }
-    if (place.flight) {
+    regional?.position(driver);
+    if (regional) {
+      regional.update(driver, dt, hour, flight, liveAir(flight, dt, conditions.planes));
+    } else if (place.flight) {
       airfield(flight, dt, hour);
       airTraffic(flight, dt, liveAir(flight, dt, conditions.planes));
     }
@@ -171,6 +174,7 @@ function mount(world) {
       races.closedRoad,
     );
     lighting.update(eye, hour, flight, damage);
+    regional?.light(camera, hour, flight);
     const precipitation = weather.update(camera, dt, replay?.weather ?? conditions.kind, hour, flight, eye);
     trees?.(flight || eye);
     if (lastBroken !== damage) {
@@ -188,15 +192,17 @@ function mount(world) {
       ? races.replay.playing
       : !transit.active && !flight && races.update(pose, now, broken, parked, hour);
     // the cockpit reads the corner map's canvas in this same frame.
-    const zooming = !flight && !transit.active && !replay && drawMap(pose, races.state, dt);
+    const zooming =
+      !flight && !transit.active && !replay && !regional?.outside(pose) && drawMap(pose, races.state, dt);
     if (!flight && !transit.active) roadRig.cabin(driver, hour, replay?.weather ?? conditions.kind, dt);
     renderer.render(scene, camera);
     if (status.isConnected) {
       status.remove();
       focus();
     }
-    if (flight) drawMap.flight(flight);
+    if (flight && !regional) drawMap.flight(flight);
     if (
+      regional ||
       zooming ||
       precipitation ||
       peopleMoving ||
@@ -237,7 +243,7 @@ function mount(world) {
         roadRig.park(pose);
         groundView = driveMode;
         driveMode = "chase";
-        camera.far = 11500;
+        camera.far = regional ? 96000 : 11500;
         camera.near = 0.55;
       } else {
         airRig?.hide();
@@ -261,7 +267,8 @@ function mount(world) {
       }
       if (flight.state === 5 && previous?.state !== 5) sound.crash(previous || flight);
       if (flight.state === 4 && previous?.state !== 4) sound.beep(true);
-      world.dataset.airport = flight.jet ? "YYZ" : "YTZ";
+      world.dataset.aircraft = flight.jet ? "jet" : "prop";
+      world.dataset.airport = regional?.runways[flight.runway].code ?? (flight.jet ? "YYZ" : "YTZ");
       instruments(flight);
     }
     sound.update(flight || pose);
@@ -328,7 +335,7 @@ function mount(world) {
     let message = "";
     if (bounds) {
       const [n, e, s, w] = bounds;
-      if (Math.min(x - n, s - x, z - e, w - z) < 16) message = "Edge of district";
+      if (!place.regional && Math.min(x - n, s - x, z - e, w - z) < 16) message = "Edge of district";
       else if (walking && !canInteract) message = "Car · " + Math.round(distance) + " m";
     }
     label(el(".notice"), message);
@@ -371,6 +378,7 @@ function mount(world) {
   }
   function toggleMap(open = map.getAttribute("aria-expanded") !== "true", course) {
     clock.close();
+    if (open && regional && (flight || regional.outside(pose))) return regional.toggle();
     races?.board.map(open && !flight, course);
     view.classList.toggle("event-map", open && !flight);
     map.setAttribute("aria-expanded", String(open));
@@ -474,7 +482,7 @@ function mount(world) {
         else setMode(driveMode);
       }
       if (e.code === "Enter" && e.target === world && !flight && races.board.approachKey()) return;
-      if (e.code === "KeyG" && place.flight && !flight && !transit.active && !pose?.room) {
+      if (e.code === "KeyG" && !place.regional && place.flight && !flight && !transit.active && !pose?.room) {
         if (map.ariaExpanded === "true") toggleMap(false);
         races.navigate(null, "");
         clock.close();
@@ -570,6 +578,7 @@ function mount(world) {
   size.observe(view);
 
   function dispose() {
+    regional?.dispose();
     roadRig?.dispose();
     places?.dispose();
     weather?.dispose();
@@ -597,7 +606,11 @@ function mount(world) {
     view.prepend(renderer.domElement);
     const [region, asset, maps, sky, street, cars, district, activity, footways, transitAssets, pace, gt] =
       await Promise.all([
-        place.flight ? loadRegion(signal) : null,
+        place.regional
+          ? import("./world.js").then(({ loadWorld }) => loadWorld(signal))
+          : place.flight
+            ? loadRegion(signal)
+            : null,
         new T.GLTFLoader().loadAsync(new URL("bremner.glb", import.meta.url).href),
         textures(),
         environment("kloofendal_48d_partly_cloudy_puresky"),
@@ -621,7 +634,7 @@ function mount(world) {
     scene.environment = street;
     applyMaterials(asset.scene, maps, place.citySigns);
     scene.add(asset.scene);
-    if (place.flight) highwaySigns(scene);
+    if (place.flight && !place.regional) highwaySigns(scene);
     const scenery = asset.scene.getObjectByName("grass").userData;
     trees = plantTrees(scene, JSON.parse(scenery.trees), maps);
     const positions = JSON.parse(scenery.parking);
@@ -658,8 +671,42 @@ function mount(world) {
     drawMap = navigation(map, district, region);
     roadRig = rig = createCameraRig(scene, camera, cars, district, parking, gt.scene, renderer, view);
     if (place.flight) {
-      airfield = createAirfield(scene, { ...district, region }, maps, region.airports);
-      airTraffic = createAirTraffic(scene, region.airports);
+      if (place.regional) {
+        airfield = () => {};
+        regional = await region.mount({
+          scene,
+          view,
+          signal,
+          district,
+          camera,
+          cars,
+          conditions,
+          focus,
+          schedule,
+          read: () => ({ pose, flight }),
+          available: () =>
+            !garage?.open &&
+            !transit?.active &&
+            !races.closedRoad &&
+            !races.replay.active &&
+            !races.open &&
+            !pose?.room &&
+            !document.querySelector("dialog[open]"),
+          reset() {
+            if (map.ariaExpanded === "true") toggleMap(false);
+            clock.close();
+            races.suspend();
+            races.navigate(null, "");
+            roadRig.reset();
+            driveMode = "chase";
+            roadRig.setMode(driveMode);
+            renderer.shadowMap.needsUpdate = true;
+          },
+        });
+      } else {
+        airfield = createAirfield(scene, { ...district, region }, maps, region.airports);
+        airTraffic = createAirTraffic(scene, region.airports);
+      }
       liveAir = createLiveAir(scene, signal, conditions.notify);
       instruments.setAirports(region.airports);
     }

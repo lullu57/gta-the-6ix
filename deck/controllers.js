@@ -39,9 +39,9 @@ function snapshot(pose, flight, mode, world, view) {
     verticalSpeed: flight?.verticalSpeed || 0,
     throttle: p.throttle,
     aircraft: flight?.jet ? "A220-300" : "Dash 8-400",
-    airport: flight?.runway >= 2 ? "YYZ" : "YTZ",
+    airport: world.dataset.airport || (flight?.runway >= 2 ? "YYZ" : "YTZ"),
     flightEnabled: place.flight,
-    railEnabled: place.rail,
+    railEnabled: Boolean(place.rail || place.regional),
     hud: !world.hasAttribute("data-clean"),
   };
 }

@@ -9,3 +9,6 @@ pub const GATES: &[[f32; 2]] = &[];
 pub fn nearby(_: f32, _: f32) -> impl Iterator<Item = [f32; 6]> {
     std::iter::empty()
 }
+pub fn terrain(_: f32, _: f32) -> f32 {
+    0.
+}

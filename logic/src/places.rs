@@ -1,3 +1,4 @@
+use super::super::location::REGIONAL;
 use super::*;
 
 // the visitor keeps their own car, parked cars and broken posts across the trip.
@@ -34,10 +35,16 @@ impl Driver {
         let target = match (origin, room) {
             ("", "garage") if here.distance(START) < 31. => GARAGE + Vec2::Y * 15.,
             ("", "lobby") if self.walking && here.distance(START) < 31. => LOBBY + Vec2::Y * 5.,
-            ("", "island") if self.walking && here.distance(Vec2::new(-53.11, -1179.74)) < 65. => {
+            ("", "island")
+                if !REGIONAL
+                    && self.walking
+                    && here.distance(Vec2::new(-53.11, -1179.74)) < 65. =>
+            {
                 ISLAND + Vec2::Y * 24.
             }
             ("garage", "lobby") if self.walking => LOBBY + Vec2::Y * 5.,
+            // step out at the observation rail for a clear view over the street.
+            ("lobby", "roof") if REGIONAL => ROOF - Vec2::Y * 7.8,
             ("lobby", "roof") => ROOF + Vec2::Y * 7.,
             ("roof", "lobby") => LOBBY + Vec2::Y * 5.,
             ("lobby", "garage") => self.visit.lift,
@@ -180,6 +187,24 @@ mod tests {
     }
 
     #[test]
+    fn walking_from_the_street_and_back_preserves_the_parked_car() {
+        let mut d = Driver::default();
+        d.walking = true;
+        d.position += Vec2::X * 2.3;
+        let entry = d.position;
+        let parked = d.car;
+        assert!(d.enter("lobby,1"));
+        assert!(d.enter("roof,2"));
+        assert!(d.room_contact(d.position, WALK_RADIUS).is_none());
+        assert!(d.enter("street,3"));
+        assert_eq!(d.position, entry);
+        assert_eq!(d.car, parked);
+        assert!(d.walking);
+        d.position += Vec2::X * 40.;
+        assert!(!d.enter("lobby,4"));
+    }
+
+    #[test]
     fn pillars_and_reserved_bays_block_the_car() {
         let mut d = Driver::default();
         assert!(d.enter("garage,1"));
@@ -212,6 +237,12 @@ mod tests {
         d.position.x += 2.;
         let start = d.position;
         let parked = d.car;
+        if REGIONAL {
+            assert!(!d.enter("island,3"));
+            assert_eq!(d.position, start);
+            assert!(d.visit.room.is_empty());
+            return;
+        }
         assert!(d.enter("island,3"));
         assert!(!d.enter("lobby,4"));
         assert!(!d.change_mode());

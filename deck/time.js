@@ -1,3 +1,4 @@
+import { carriageways } from "./carriageways.js";
 import { place } from "./location.js";
 import * as T from "./three.js";
 import { canvasMap, randomStream } from "./surfaces.js";
@@ -13,12 +14,29 @@ function smooth(a, b, x) {
   return t * t * (3 - 2 * t);
 }
 
-// a repeating june 21 (edt). noaa solar position equations,
+// local mode uses the calendar day and utc offset. other modes repeat june 21.
 // https://gml.noaa.gov/grad/solcalc/solareqns.PDF . x south, y up, z west.
 export function sunlight(hour) {
-  const declination = 23.452 * radians;
-  const equationOfTime = -1.33;
-  const offset = equationOfTime + 4 * longitude - 60 * (place.utcOffset ?? -4);
+  const solar = place.solar;
+  const g = solar ? ((solar.day - 1 + (hour - 12) / 24) * Math.PI * 2) / 365 : 0;
+  const declination = solar
+    ? 0.006918 -
+      0.399912 * Math.cos(g) +
+      0.070257 * Math.sin(g) -
+      0.006758 * Math.cos(2 * g) +
+      0.000907 * Math.sin(2 * g) -
+      0.002697 * Math.cos(3 * g) +
+      0.00148 * Math.sin(3 * g)
+    : 23.452 * radians;
+  const equationOfTime = solar
+    ? 229.18 *
+      (0.000075 +
+        0.001868 * Math.cos(g) -
+        0.032077 * Math.sin(g) -
+        0.014615 * Math.cos(2 * g) -
+        0.040849 * Math.sin(2 * g))
+    : -1.33;
+  const offset = equationOfTime + 4 * longitude - 60 * (solar?.utcOffset ?? place.utcOffset ?? -4);
   const angle = (15 * hour + offset / 4 - 180) * radians;
   const noon = Math.cos(declination) * Math.cos(angle);
   const x = noon * Math.sin(latitude) - Math.cos(latitude) * Math.sin(declination);
@@ -155,8 +173,23 @@ export function lampLocations(props) {
   return lamps;
 }
 
+// match the pole spacing and outreach used by scene/gardiner.py.
+export function deckLamps() {
+  const lamps = [];
+  for (const path of carriageways) {
+    for (let i = 8; i < path.length - 5; i += 8) {
+      const [x, z, y, width] = path[i];
+      const [a, b] = path[i - 1], [u, v] = path[i + 1];
+      const scale = (width - 3) / Math.hypot(u - a, v - b);
+      lamps.push({ x: x - (v - b) * scale, z: z + (u - a) * scale, y: y + 8.26 });
+    }
+  }
+  return lamps;
+}
+
 function streetLamps(scene, district) {
   const lamps = lampLocations(district.props || []);
+  if (place.key === "toronto-drive") lamps.push(...deckLamps());
   const [north, east, south, west] = district.bounds;
   const scale = 2048 / (Math.max(west - east, south - north) + 64);
   const shift = new T.Vector2(north - 32, east - 32);
@@ -177,6 +210,18 @@ function streetLamps(scene, district) {
   paint.fillStyle = glow;
   paint.fillRect(0, 0, tile.width, tile.height);
 
+  // keep elevated light in a separate channel of the existing atlas.
+  function tint(color) {
+    const copy = document.createElement("canvas");
+    copy.width = copy.height = tile.width;
+    const pen = copy.getContext("2d");
+    pen.drawImage(tile, 0, 0);
+    pen.globalCompositeOperation = "source-in";
+    pen.fillStyle = color;
+    pen.fillRect(0, 0, tile.width, tile.height);
+    return copy;
+  }
+  const streetTile = tint("#f00"), deckTile = tint("#0f0");
   const halo = new T.InstancedMesh(
     new T.PlaneGeometry(1, 1),
     new T.ShaderMaterial({
@@ -226,10 +271,10 @@ function streetLamps(scene, district) {
     ctx.fillRect(0, 0, 2048, 2048);
     ctx.globalCompositeOperation = "lighter";
     halo.count = 0;
-    for (const { id, x, z } of lamps) {
+    for (const { id, x, z, y } of lamps) {
       if (dark.has(id)) continue;
-      ctx.drawImage(tile, (x - shift.x) * scale - radius, (z - shift.y) * scale - radius);
-      halo.setMatrixAt(halo.count++, matrix.makeTranslation(x, 9.56, z));
+      ctx.drawImage(y ? deckTile : streetTile, (x - shift.x) * scale - radius, (z - shift.y) * scale - radius);
+      halo.setMatrixAt(halo.count++, matrix.makeTranslation(x, y ?? 9.56, z));
     }
     halo.instanceMatrix.needsUpdate = true;
     intact = halo.count;
@@ -273,7 +318,9 @@ function streetShader(material, uniforms, building) {
       if (dark > 0. && localPoint.y < 15.) {
         float level = 1.-smoothstep(2.,15.,localPoint.y);
         vec2 tex = (localPoint.xz-atlasOrigin) * atlasScale;
-        float pool = texture2D(lightAtlas,clamp(tex,0.,1.)).r*level;
+        vec2 pools = texture2D(lightAtlas,clamp(tex,0.,1.)).rg;
+        float deck = smoothstep(1.5,6.,localPoint.y);
+        float pool = mix(pools.r*level,pools.g,deck);
         // normals are in view space. roofs catch more of the lamp than vertical panels.
         float overhead = max(0.,dot(normal,viewMatrix[1].xyz));
         pool *= mix(1.,.17+.55*overhead,smoothstep(.16,.48,localPoint.y));
@@ -286,9 +333,10 @@ function streetShader(material, uniforms, building) {
         float beam = beamStrength * smoothstep(1.8,4.2,range) * (1.-smoothstep(6.,39.,range));
         float stretch = max(0.,range);
         beam *= 1.-smoothstep(.45+.08*stretch,1.95+.22*stretch,abs(across-.68));
-        beam *= 1.-smoothstep(.94,1.48+stretch*.024,localPoint.y);
+        float height = localPoint.y - roadHeight - range*roadGrade;
+        beam *= (1.-smoothstep(.94,1.48+stretch*.024,height)) * smoothstep(-2.2,-.94,height);
         vec3 local = pool * vec3(1.12,.72,.32) + beam * vec3(1.5,1.65,1.77);
-        if (range < -1.8 && range > -6. && localPoint.y < .3) {
+        if (range < -1.8 && range > -6. && abs(height) < .3) {
           float tail = smoothstep(1.8,2.9,-range)*(1.-smoothstep(2.9,6.,-range));
           local += vec3(1.,.02,.006)*tail*tailGlow*(1.-smoothstep(.12,1.3,abs(across-.65)));
         }
@@ -321,6 +369,8 @@ function streetShader(material, uniforms, building) {
       uniform float atlasScale;
       uniform vec2 carPosition;
       uniform vec2 carForward;
+      uniform float roadHeight;
+      uniform float roadGrade;
       uniform float beamScale;
       uniform float beamStrength;
       uniform float tailGlow;
@@ -340,6 +390,8 @@ function cityLights(scene, district) {
     atlasScale: { value: lamps.scale },
     carPosition: { value: new T.Vector2() },
     carForward: { value: new T.Vector2() },
+    roadHeight: { value: 0 },
+    roadGrade: { value: 0 },
     beamScale: { value: 1 },
     beamStrength: { value: 1 },
     tailGlow: { value: 0 },
@@ -409,6 +461,8 @@ function cityLights(scene, district) {
     const heading = flight ? flight.heading : pose.carHeading;
     uniforms.carForward.value.set(Math.sin(heading), -Math.cos(heading));
     uniforms.carPosition.value.set(flight ? flight.x : pose.carX, flight ? flight.z : pose.carZ);
+    uniforms.roadHeight.value = flight ? 0 : (pose.roadY ?? 0);
+    uniforms.roadGrade.value = flight ? 0 : Math.tan(pose.roadPitch ?? 0);
     uniforms.beamScale.value = flight ? 0.47 : 1;
     uniforms.beamStrength.value = flight ? 1 - smooth(4, 28, flight.y) : pose.walking ? 0 : 1;
     uniforms.tailGlow.value =
@@ -460,14 +514,15 @@ export function createTime(scene, renderer, sky, street, district) {
       direction.value.set(s.x, s.y, s.z);
       daylight.value = s.day;
       dusk.value = s.twilight;
-      ambient.intensity = mix(0.29, 0.43, s.day);
-      ambient.color.setHex(0x7e9cde).lerp(air, s.day);
-      ambient.groundColor.setHex(0x63546a).lerp(ground, s.day);
+      // fill shadow detail under a cool sky without boosting emissive signs or daytime highlights.
+      ambient.intensity = mix(0.62, 0.43, s.day);
+      ambient.color.setHex(0x9bb9f5).lerp(air, s.day);
+      ambient.groundColor.setHex(0x81778c).lerp(ground, s.day);
       sun.intensity = 4.2 * smooth(-0.025, 0.41, s.y);
       sun.color.copy(amber).lerp(white, smooth(0.06, 0.58, s.y));
-      scene.environmentIntensity = mix(0.073, 0.48, s.day);
+      scene.environmentIntensity = mix(0.161, 0.48, s.day);
       scene.fog.color
-        .setHex(0x18243e)
+        .setHex(0x283c5c)
         .lerp(flight ? fogAir : fogDay, s.day)
         .lerp(overcast, s.twilight * 0.83);
       scene.fog.density = flight ? 0.000235 : 0.00115;
@@ -480,7 +535,7 @@ export function createTime(scene, renderer, sky, street, district) {
       (sun.intensity > 0 && shadowDirection.distanceToSquared(desired) > 0.00022)
     ) {
       shadowDirection.copy(desired);
-      sun.target.position.set(x, 0, z);
+      sun.target.position.set(x, flight ? 0 : (pose.roadY ?? 0), z);
       sun.position.copy(sun.target.position).addScaledVector(desired, 520);
       renderer.shadowMap.needsUpdate = true;
     }

@@ -98,7 +98,11 @@ export function createAircraft(scene, camera) {
           const dx = (place.regional ? place.tower[0] : pearson ? -4500 : -209) - x;
           const dz = (place.regional ? place.tower[1] : pearson ? 17752 : -357) - z;
           yaw = wrap(Math.atan2(dx, -dz) - heading + 0.32 - 0.13 * portrait);
-          elevation = clamp(Math.atan2(y - (place.regional ? place.tower[2] * 0.7 : pearson ? 15 : 350), Math.hypot(dx, dz)), -1.2, 1.2);
+          elevation = clamp(
+            Math.atan2(y - (place.regional ? place.tower[2] * 0.7 : pearson ? 15 : 350), Math.hypot(dx, dz)),
+            -1.2,
+            1.2,
+          );
         } else if (cinema) {
           orbit = wrap(orbit + dt * 0.19);
           yaw = 0.86 + orbit;

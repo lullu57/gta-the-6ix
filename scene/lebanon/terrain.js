@@ -1,15 +1,9 @@
 import * as T from "./three.js";
 
 // local x points south, z west. the atlas starts in the northwest.
-const cells = 2048,
-  stride = cells + 1,
-  step = 180,
-  span = step * cells,
-  tile = 128;
-const north = -184320,
-  west = 138240;
-const bounds = [north, west - span, north + span, west];
-const uv = (x, z) => [(west - z) / span, (x - north) / span];
+const tile = 128;
+let cells, stride, step, column, span, north, west, bounds;
+const uv = (x, z) => [(west - z) / (column*cells), (x - north) / span];
 const clamp = (x, top) => Math.max(0, Math.min(top, x));
 let samples;
 let street = false;
@@ -28,7 +22,7 @@ function height(row, col) {
 export function terrainHeight(x, z) {
   if (!samples) return 0;
   const i = clamp((x - north) / step, cells),
-    j = clamp((west - z) / step, cells);
+    j = clamp((west - z) / column, cells);
   const row = Math.min(cells - 1, Math.floor(i)),
     col = Math.min(cells - 1, Math.floor(j));
   const a = i - row,
@@ -183,22 +177,30 @@ function coastalDetail(material) {
   return { update, release };
 }
 
-export async function createTerrain(scene) {
+export async function createTerrain(scene, profile) {
+  cells = profile?.cells ?? 2048;
+  stride = cells + 1;
+  bounds = profile?.imageBounds ?? [-184320,-230400,184320,138240];
+  north = bounds[0];
+  west = bounds[3];
+  span = bounds[2] - north;
+  step = span / cells;
+  column = (west - bounds[1]) / cells;
   const [data, texture, border] = await Promise.all([
-    asset("lebanon-height.bin").then((r) => r.arrayBuffer()),
-    new T.TextureLoader().loadAsync(new URL("lebanon-color.webp", import.meta.url).href),
-    asset("lebanon-border.json").then((r) => r.json()),
+    asset(profile ? "world.bin" : "lebanon-height.bin").then((r) => r.arrayBuffer()),
+    new T.TextureLoader().loadAsync(new URL(profile ? "world.webp" : "lebanon-color.webp", import.meta.url).href),
+    profile ? null : asset("lebanon-border.json").then((r) => r.json()),
   ]);
-  if (data.byteLength !== stride * stride * 2) throw new Error("Invalid Lebanon elevation grid");
+  if (data.byteLength !== stride * stride * 2) throw new Error("Invalid elevation grid");
   samples = new Int16Array(data);
   street = false;
   texture.colorSpace = T.SRGBColorSpace;
   texture.anisotropy = 4;
   const group = new T.Group();
-  group.name = "Lebanon";
+  group.name = "Regional terrain";
   // the atlas already includes slope shading and a satellite-based natural light pass.
   const material = new T.MeshBasicMaterial({ map: texture, toneMapped: false });
-  const detail = coastalDetail(material);
+  const detail = cells === 2048 ? coastalDetail(material) : {update(){},release(){}};
   const chunks = [],
     levels = new Map();
   function rebuild(chunk, skip) {
@@ -210,8 +212,8 @@ export async function createTerrain(scene) {
       const i = chunk.i + offsets[k][0],
         j = chunk.j + offsets[k][1];
       positions[k * 3] = north + i * step;
-      positions[k * 3 + 1] = height(i, j);
-      positions[k * 3 + 2] = west - j * step;
+      positions[k * 3 + 1] = height(i, j) - (profile ? 0.22 : 0);
+      positions[k * 3 + 2] = west - j * column;
       coords[2 * k] = j / cells;
       coords[2 * k + 1] = 1 - i / cells;
     }
@@ -232,9 +234,9 @@ export async function createTerrain(scene) {
   }
   for (let i = 0; i < cells; i += tile)
     for (let j = 0; j < cells; j += tile) {
-      chunks.push({ i, j, x: north + (i + tile / 2) * step, z: west - (j + tile / 2) * step });
+      chunks.push({ i, j, x: north + (i + tile / 2) * step, z: west - (j + tile / 2) * column });
     }
-  const half = (tile * step) / 2;
+  const half = (tile * Math.max(step,column)) / 2;
   const gap = (chunk, x, z) =>
     Math.hypot(Math.max(0, Math.abs(chunk.x - x) - half), Math.max(0, Math.abs(chunk.z - z) - half));
   function updateTiles(x, z) {
@@ -244,7 +246,8 @@ export async function createTerrain(scene) {
       if (chunk.skip !== skip) rebuild(chunk, skip);
     }
   }
-  function update(camera) {
+  function update(camera, light = 1) {
+    material.color.setScalar(light);
     if (!group.visible) return;
     const { x, z } = camera.position;
     if (!street) detail.update(x, z);

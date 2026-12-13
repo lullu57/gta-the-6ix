@@ -45,7 +45,7 @@ export function garageCamera(camera, pose) {
   }
   camera.position.x = pose.x + dx * clear;
   camera.position.z = pose.z + dz * clear;
-  camera.position.y = Math.min(3.18, camera.position.y);
+  camera.position.y = Math.min(3.18 + (pose.roadY ?? 0), camera.position.y);
   if (clear < 1) camera.rotateX((clear - 1) * 0.19);
 }
 
@@ -174,13 +174,13 @@ function parkingFloor(group, surface) {
   group.add(print);
 }
 
-function garage(parts, cars) {
+function garage(parts, cars, site) {
   const { group, box, led, sign, floor } = parts;
   group.add(new T.HemisphereLight(0xcde6ff, 0x595b71, 1.05));
   parkingFloor(group, floor(32, 42, 0xa9b1ba, "concrete"));
   box(0x58616c, 0, 4.44, 0, 32.5, 0.4, 42.5);
   const grey = 0x8e979d,
-    teal = 0x08685f;
+    teal = site?.accent ?? 0x08685f;
   for (const s of sides) {
     box(grey, 0, 2.2, s * 21.12, 32.48, 4.42, 0.24);
     box(grey, s * 16.12, 2.2, 0, 0.24, 4.42, 42.48);
@@ -194,7 +194,17 @@ function garage(parts, cars) {
       box(0x1a2126, 8 * s, 0.3, z, 0.87, 0.6, 0.87);
       for (const h of [0.25, 0.48]) box(0xffbd29, 8 * s, h, z, 0.88, 0.09, 0.88);
       for (const side of sides)
-        sign("P1", 8 * s, 1.82, z + 0.415 * side, 0.76, 0.55, "#05645c", "#ffffff", side > 0 ? 0 : Math.PI);
+        sign(
+          "P1",
+          8 * s,
+          1.82,
+          z + 0.415 * side,
+          0.76,
+          0.55,
+          site?.accent ?? "#05645c",
+          "#ffffff",
+          side > 0 ? 0 : Math.PI,
+        );
     }
     for (let j = -6; j <= 6; j++) {
       box(0xcab35e, 14.93 * s, 0.095, j * 3.2, 0.2, 0.19, 1.84);
@@ -202,7 +212,16 @@ function garage(parts, cars) {
       box(0xbd4133, s * 4.61, 3.74, j * 3.2, 0.12, 0.12, 3.2);
       box(0x384249, s * 4.61, 3.89, j * 3.2, 0.19, 0.34, 0.06);
     }
-    sign("BREMNER", s * 9, 1.68, -20.86, 5, 0.85, "#0b4144", "#edf8f6");
+    sign(
+      site?.name.toUpperCase() ?? "BREMNER",
+      s * 9,
+      1.68,
+      -20.86,
+      5,
+      0.85,
+      site?.accent ?? "#0b4144",
+      "#edf8f6",
+    );
     sign("P1   /   EXIT", s * 8, 1.68, 20.86, 5, 0.85, "#0b4144", "#edf8f6", Math.PI);
   }
   for (const z of bays) box(0x697077, 0, 3.96, z, 32, 0.55, 0.8);
@@ -213,9 +232,16 @@ function garage(parts, cars) {
     }
   box(0x364451, 0, 1.55, 20.71, 6, 3.1, 0.28);
   for (let j = 1; j <= 20; j++) box(0x646e72, 0, 0.14 * j, 20.55, 5.48, 0.112, 0.07);
-  sign("BREMNER BLVD   ↑", 0, 3.34, 20.5, 4, 0.56, "#146349", "#ffffff", Math.PI);
+  sign((site?.road ?? "BREMNER BLVD") + "   ↑", 0, 3.34, 20.5, 4, 0.56, "#146349", "#ffffff", Math.PI);
   lift(parts, -20.65, "↑   LOBBY   /   ROOF");
-  sign("↑    PARKING      /      LIFTS", 0, 3.01, -8.5, 4.8, 0.55);
+  sign(
+    site?.city === "New York" ? "↑   PARKING   /   ELEVATORS" : "↑    PARKING      /      LIFTS",
+    0,
+    3.01,
+    -8.5,
+    4.8,
+    0.55,
+  );
   for (const x of [-1.9, 1.9]) box(0x38444a, x, 3.74, -8.5, 0.035, 1, 0.035);
   parked.forEach(([s, j], i) => {
     const source = cars[i % 3 ? 0 : 1];
@@ -230,7 +256,26 @@ function garage(parts, cars) {
   });
 }
 
-function lobby(parts) {
+// brass reliefs above the wall signs share the lobby's instanced box batch.
+function relief({ box, glow }, site, x) {
+  box(site.accent, x, 3.31, -6.82, 3.4, 1.64, 0.09);
+  const line = (dx, y, w, h) => box(glow, x + dx, 3.31 + y, -6.75, w, h, 0.04);
+  if (site.city === "Beirut") {
+    line(0, -0.15, 0.105, 1.08);
+    for (let i = 0; i < 5; i++) line(0, 0.56 - i * 0.21, 0.38 + i * 0.4, 0.09);
+    line(0, -0.66, 1.05, 0.06);
+  } else {
+    const levels =
+      site.city === "Dubai" ? [2, 3, 2, 5, 9, 19, 10, 3, 4, 2, 3] : [4, 8, 5, 12, 8, 19, 11, 6, 9, 7, 4];
+    levels.forEach((n, i) => {
+      const h = n * 0.067;
+      line((i - 5) * 0.235, h / 2 - 0.62, 0.115, h);
+      if (n >= 12) line((i - 5) * 0.235, h - 0.6, 0.038, 0.16);
+    });
+  }
+}
+
+function lobby(parts, site) {
   const { group, box, sign, glow, floor } = parts;
   group.add(new T.HemisphereLight(0xffedd4, 0xc89076, 1.1));
   const tile = floor(16, 14, 0x827974, "concrete", 4);
@@ -251,7 +296,9 @@ function lobby(parts) {
       box(0x352d28, side * 7.88, 1.25, z, 0.18, 1.46, 1.83);
       box(glow, side * 7.86, 2.3, z, 0.21, 0.046, 1.75);
     }
-    sign(side < 0 ? "BREMNER" : "TORONTO", side * 4.75, 2, -6.81, 3.4, 0.65, "#1d1f20", "#fce7c2");
+    const text = site ? (side < 0 ? site.name : site.city).toUpperCase() : side < 0 ? "BREMNER" : "TORONTO";
+    sign(text, side * 4.75, 2, -6.81, 3.4, 0.65, "#1d1f20", "#fce7c2");
+    if (site) relief(parts, site, side * 4.75);
     box(glow, side * 1.81, 2, -6.85, 0.052, 3.85, 0.065);
   }
   lift(parts, -6.68, "↑   SKY TERRACE");
@@ -267,7 +314,7 @@ function lobby(parts) {
   }
 }
 
-function terrace(parts) {
+function terrace(parts, site) {
   const { group, box, sign, glow, floor } = parts;
   floor(20.5, 20.5, 0x97978e, "paving", 4);
   box(0x484549, 0, -0.18, 0, 20.6, 0.31, 20.6);
@@ -296,7 +343,16 @@ function terrace(parts) {
   }
   box(0x384247, 0, 1.5, 10.86, 4.5, 3.1, 1.88);
   lift(parts, 9.91, "↓   LOBBY", 0, Math.PI);
-  sign("SKY TERRACE", 0, 1, -9.94, 2.2, 0.27, "#172832", "#fff8db");
+  sign(
+    site ? site.name.toUpperCase() + "   /   SKY TERRACE" : "SKY TERRACE",
+    site ? -5 : 0,
+    1,
+    -9.94,
+    site ? 3.2 : 2.2,
+    0.27,
+    site?.accent ?? "#172832",
+    "#fff8db",
+  );
 }
 
 function harbour(parts, maps) {
@@ -359,23 +415,23 @@ function harbour(parts, maps) {
     const fraction = left / 5.5;
     boat.position.set(19, -1.5, -52 - 1580 * fraction);
     if (left <= 0) return;
-    camera.position.set(0, 4.32 + 0.036 * Math.cos(5*left), -8.55);
+    camera.position.set(0, 4.32 + 0.036 * Math.cos(5 * left), -8.55);
     camera.position.add(boat.position);
     group.localToWorld(camera.position);
     camera.lookAt(-220, 102, -710);
-    camera.rotateZ(0.008 * Math.sin(4*left));
+    camera.rotateZ(0.008 * Math.sin(4 * left));
   }
   return { trees, ferry };
 }
 
-export function buildPlace(room, cars, maps) {
+export function buildPlace(room, cars, maps, site) {
   const group = new T.Object3D();
   group.name = room;
   const parts = kit(group, maps);
   let extra;
-  if (room === "garage") garage(parts, cars);
-  if (room === "lobby") lobby(parts);
-  if (room === "roof") terrace(parts);
+  if (room === "garage") garage(parts, cars, site);
+  if (room === "lobby") lobby(parts, site);
+  if (room === "roof") terrace(parts, site);
   if (room === "island") extra = harbour(parts, maps);
   parts.finish();
   return { group, ...extra };

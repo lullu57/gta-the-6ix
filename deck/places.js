@@ -1,12 +1,44 @@
 import { place } from "./location.js";
 import { buildPlace, garageCamera } from "./places-models.js";
 
-const names = {
-  garage: "Bremner · P1",
-  lobby: "Bremner · Lobby",
-  roof: "Sky terrace",
-  island: "Centre Island",
+// terrace centres and elevations follow the roofs in each district mesh.
+// the entrance stays at the start of the drive, matching the simulation.
+const sites = {
+  "New York": {
+    name: "Times Square",
+    road: "7TH AVENUE",
+    roof: [-9.9, 232.32, 93.8],
+    pitch: -0.08,
+    accent: "#224d7c",
+  },
+  Dubai: {
+    name: "Downtown",
+    road: "THE BOULEVARD",
+    roof: [-406.5, 275.32, -183.4],
+    pitch: 0.33,
+    accent: "#866133",
+  },
+  Beirut: {
+    name: "Raouché",
+    road: "CORNICHE",
+    roof: [532.4, 24.32, 2686.5],
+    pitch: -0.06,
+    accent: "#13614d",
+  },
 };
+const site = place.regional ? sites[place.city] : undefined;
+const names = site
+  ? {
+      garage: site.name + " · P1",
+      lobby: site.name + " · Lobby",
+      roof: site.name + " · Sky terrace",
+    }
+  : {
+      garage: "Bremner · P1",
+      lobby: "Bremner · Lobby",
+      roof: "Sky terrace",
+      island: "Centre Island",
+    };
 
 // rooms have separate collision space. the two outdoor cameras look back into
 // the same live city, with the deck's local forward axis facing the skyline.
@@ -17,16 +49,25 @@ const levels = {
   island: [-8600, 2060, 1, -1190, Math.PI / 2],
 };
 
+if (site) {
+  const [x, y, z] = site.roof;
+  const [tx, tz] = place.tower;
+  levels.roof = [-8400, x, y, z, Math.atan2(x - tx, z - tz)];
+  // streets and terrain now extend through the old interior coordinates.
+  // put the enclosed floors below terrain and keep physics coordinates local.
+  levels.garage[2] = levels.lobby[2] = -60;
+}
+
 function entry(pose) {
-  if (pose.carriageway || pose.roadY != null || Math.abs(pose.speed) > 1.45) return;
+  if (pose.carriageway || (!site && pose.roadY != null) || Math.abs(pose.speed) > 1.45) return;
   if (Math.hypot(pose.x - place.start[0], pose.z - place.start[1]) <= 30)
     return pose.walking ? ["lobby", "Lobby & roof"] : ["garage", "Underground parking"];
-  if (Math.hypot(pose.x + 53.11, pose.z + 1179.74) <= 64)
+  if (!site && Math.hypot(pose.x + 53.11, pose.z + 1179.74) <= 64)
     return pose.walking ? ["island", "Centre Island ferry"] : [null, "Get out for the ferry"];
 }
 
 export function createPlaces(view, scene, camera, cars, controls) {
-  if (place.key !== "toronto-drive") return;
+  if (!site && place.key !== "toronto-drive") return;
   const { signal, focus, schedule, races, clock, rig, lighting, weather, conditions, maps, airfield } =
     controls;
   const world = view.parentNode;
@@ -88,7 +129,8 @@ export function createPlaces(view, scene, camera, cars, controls) {
         e.ctrlKey ||
         !world.contains(e.target) ||
         dock.hidden ||
-        view.querySelector(".garage:not([hidden])")
+        view.querySelector(".garage:not([hidden])") ||
+        (site && document.querySelector("dialog[open]"))
       )
         return;
       if (
@@ -114,6 +156,8 @@ export function createPlaces(view, scene, camera, cars, controls) {
     if (current) layers.get(current).group.visible = false;
     if (current === "island") airfield(null, 0);
     current = room;
+    const atlas = site && view.querySelector(".journey-dock");
+    if (atlas) atlas.hidden = !!room;
     rig.reset();
     rig.setMode("chase");
     camera.far = 1900;
@@ -125,7 +169,7 @@ export function createPlaces(view, scene, camera, cars, controls) {
     world.dataset.room = room;
     outdoor = room === "roof" || room === "island";
     if (!layers.has(room)) {
-      const model = buildPlace(room, cars, maps);
+      const model = buildPlace(room, cars, maps, site && { ...site, city: place.city });
       const [, x, y, z, turn] = levels[room];
       model.group.position.set(x, y, z);
       model.group.rotation.y = turn;
@@ -151,6 +195,10 @@ export function createPlaces(view, scene, camera, cars, controls) {
       return false;
     }
     switchRoom(room);
+    if (site) {
+      const roadY = outdoor ? 0 : levels[room][2];
+      driver = { ...driver, roadY, carY: roadY };
+    }
     const { group, trees, ferry } = layers.get(room);
     const { x, z } = driver;
     if (room === "garage") {
@@ -175,7 +223,7 @@ export function createPlaces(view, scene, camera, cars, controls) {
       camera.position.x -= origin;
       camera.position.applyMatrix4(group.matrix);
       camera.quaternion.premultiply(group.quaternion);
-      if (room === "roof" && rig.mode !== "free") camera.rotateX(0.26);
+      if (room === "roof" && rig.mode !== "free") camera.rotateX(site ? site.pitch : 0.26);
       if (room === "island") {
         if (crossing > 0 && (driver.speed || rig.mode === "free")) crossing = 0;
         ferry(camera, crossing);

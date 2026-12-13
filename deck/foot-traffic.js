@@ -1,5 +1,7 @@
 // each walker has a stable route seed. simulate the blocks around the player,
 // rebuilding the distant walkers from their own movement clocks on re-entry.
+import { place } from "./location.js";
+
 const tau = 2 * Math.PI;
 const cell = 96;
 const key = (x, z) => x * 2048 + z;
@@ -184,11 +186,12 @@ export function footTraffic(footways, activity = () => 1) {
         }
       active = near;
     }
-    const daylight = 0.21 + 0.79 * ramp(Math.min((hour - 4) / 4, (24 - hour) / 5));
+    const density =
+      place.activityAt?.(hour).walking ?? 0.21 + 0.79 * ramp(Math.min((hour - 4) / 4, (24 - hour) / 5));
     for (const people of active.values())
       for (const p of people) {
         move(p, pose, dt);
-        if (p.hidden || p.threshold > daylight) continue;
+        if (p.hidden || p.threshold > density) continue;
         const distance2 = (p.x - x) ** 2 + (p.z - z) ** 2;
         if (distance2 > 110 ** 2) continue;
         p.distance2 = distance2;

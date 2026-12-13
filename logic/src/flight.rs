@@ -598,6 +598,18 @@ mod tests {
 
     #[test]
     fn a_low_pass_intersects_the_tower_and_the_airport_control_building() {
+        if location::REGIONAL {
+            let [x, z] = super::super::district::BUILDINGS
+                .iter()
+                .filter_map(|face| face.first().copied())
+                .find(|[x, z]| airspace::roof(*x, *z) > 5.)
+                .expect("missing district skyline");
+            let mut flight = Flight::final_approach(false, base(false));
+            flight.position = Vec2::new(x, z);
+            flight.altitude = 4.;
+            assert!(flight.hits_building());
+            return;
+        }
         for (x, z, height) in [(-209., -357., 300.), (1147., 610., 20.)] {
             let mut flight = Flight::final_approach(false, base(false));
             flight.position = Vec2::new(x, z);
@@ -617,7 +629,12 @@ mod tests {
                 flight.altitude = 0.005;
                 flight.heading = math::atan2(-strip.direction.x, strip.direction.y);
                 flight.step(Vec2::ZERO, 0., true, 1. / 60.);
-                if index >= 2 || (index == 0 && !jet) {
+                let suitable = if location::REGIONAL {
+                    strip.accepts(jet)
+                } else {
+                    index >= 2 || (index == 0 && !jet)
+                };
+                if suitable {
                     assert!(flight.phase == Phase::Landed, "{index} {}", flight.pose());
                     assert_eq!(flight.runway, index);
                     assert!(flight.forward().dot(strip.direction) < -0.999);

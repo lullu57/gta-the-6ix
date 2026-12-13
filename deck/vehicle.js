@@ -372,8 +372,8 @@ export function createVehicle(scene, cars, camera, gt) {
     acceleration += (Math.max(-16, Math.min(16, delta)) - acceleration) * (1 - Math.exp(-12 * dt));
     spin = (spin + (speed * dt) / radius) % (Math.PI * 2);
     car.visible = visible;
-    const surface = pose.roadY ?? ground(carX, carZ);
-    elevation = pose.roadY ?? elevation + (surface - elevation) * (1 - Math.exp(-22 * dt));
+    const surface = pose.carY ?? pose.roadY ?? ground(carX, carZ);
+    elevation = pose.carY ?? pose.roadY ?? elevation + (surface - elevation) * (1 - Math.exp(-22 * dt));
     const sliding = !walking && slip > 0.35 && Math.abs(speed) > 4;
     if (sliding && !effects) effects = skidEffects(scene, camera);
     const smoking = effects?.update(pose, dt, surface, sliding);

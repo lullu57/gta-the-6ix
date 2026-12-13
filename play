@@ -6,6 +6,7 @@ if [[ "${EXACT_ROOT:-}" != /Volumes/Exact ]]; then
 fi
 export EXACT="$EXACT2"
 source scene/phone-launch.sh
+source scene/air-launch.sh
 url=http://127.0.0.1:8765/
 site=target/web-dist
 if [[ ! -f "$site/deck/bremner.glb" || ! -f "$site/index.html" || ! -f "$site/deck/controllers.js" ]] || ! phone_build_current "$site"; then
@@ -15,10 +16,11 @@ game_ready() {
   curl -fsS --max-time 2 "${url}app.plan" 2>/dev/null | cmp -s - "$site/app.plan"
 }
 start_phone
+start_air
 if game_ready; then
   echo "GTA: The 6ix is already running at $url"
   if [[ "${1:-}" != --no-open ]]; then open "$url"; fi
-  wait_for_phone
+  wait_for_services
   exit 0
 fi
 if [[ "${1:-}" != --no-open ]]; then
@@ -31,7 +33,4 @@ if [[ "${1:-}" != --no-open ]]; then
 fi
 echo "Keep this Terminal open while you play. Press Control-C to stop the server before ejecting the SSD."
 unset EXACT_APP_DIR EXACT_WEB_DIST
-bun scene/air-feed.mjs &
-relay=$!
-trap 'stop_phone; kill "$relay" 2>/dev/null || true' EXIT
 bun "$EXACT2/host/web/serve.mjs" "$PWD/$site" --port 8765 --loopback

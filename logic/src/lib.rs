@@ -208,7 +208,7 @@ impl Game for TorontoDrive {
             let configured = driver.configure(&options.vehicle);
             let before = driver.impact;
             let contact = driver.traffic_contact(&options.traffic);
-            let moved = !location::REGIONAL && driver.highway == 0 && driver.enter(&options.visit);
+            let moved = driver.highway == 0 && driver.enter(&options.visit);
             let weather = if driver.visit.room.is_empty() {
                 &options.weather
             } else {

@@ -87,10 +87,20 @@ export function cityClock(view, { schedule, focus, signal }) {
       const wall = Math.floor(Date.now() / 1000);
       if (wall !== lastWall) {
         lastWall = wall;
-        wallHour = torontoHour(wall * 1000);
+        const now = wall * 1000;
+        wallHour = torontoHour(now);
+        const local = new Date(now);
+        const utcHour = local.getUTCHours() + local.getUTCMinutes() / 60 + local.getUTCSeconds() / 3600;
+        const utcOffset = wrap(wallHour - utcHour + 12) - 12;
+        const day = Math.floor((now - Date.UTC(local.getUTCFullYear(), 0, 0)) / 86400000);
+        place.solar = { utcOffset, day };
       }
       hour = wallHour;
-    } else hour = simulationTime(setting, Math.max(0, now - origin));
+    } else {
+      lastWall = undefined;
+      place.solar = undefined;
+      hour = simulationTime(setting, Math.max(0, now - origin));
+    }
     const text = timeText(hour);
     if (lastText !== text) {
       badge.textContent = display.textContent = text;

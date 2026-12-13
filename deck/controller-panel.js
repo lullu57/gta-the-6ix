@@ -1,3 +1,4 @@
+import { place } from "./location.js";
 import { canPairPhone } from "./phone-origins.js";
 
 const gamepadIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h8c3 0 4 2 5 5l1.5 7a2.6 2.6 0 0 1-4.4 2L15 16H9l-3.1 3a2.6 2.6 0 0 1-4.4-2L3 10c1-3 2-5 5-5Z"/><path d="M5.5 10.5h5M8 8v5m7-1.5h.1M18 9h.1"/></svg>`;
@@ -12,7 +13,7 @@ const layout = [
   ["X / Square", "Landmark view", "Airport view"],
   ["LB / L1", "Look back", "Look back"],
   ["RB / R1", "Change view", "Change view"],
-  ["D-pad ← / →", "YTZ / YYZ", "YTZ / YYZ"],
+  place.regional ? ["D-pad ← / →", "Prop / jet", "Prop / jet"] : ["D-pad ← / →", "YTZ / YYZ", "YTZ / YYZ"],
   ["D-pad ↑ / ↓", "Down to restart", "Approach / reset"],
   ["View / Share", "Map", "Flight chart"],
   ["Menu / Options", "Events", ""],
