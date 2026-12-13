@@ -10,6 +10,9 @@ const browser = await chromium.launch({
 const page = await browser.newPage({ viewport: { width: 1440, height: 880 } });
 const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
+page.on("console", (message) => {
+  if (message.type() === "error" && /shader|webglprogram/i.test(message.text())) errors.push(message.text());
+});
 page.on("response", (r) => {
   if (r.status() >= 400 && r.url().includes("/deck/")) errors.push(r.url());
 });
@@ -51,12 +54,23 @@ async function drive(seconds) {
 }
 
 try {
+  if (process.env.DUBAI_HOUR) {
+    const hour = Number(process.env.DUBAI_HOUR);
+    assert.ok(hour >= 0 && hour < 24, "expected a local hour in [0,24)");
+    await page.addInitScript((hour) => {
+      localStorage.setItem("dubai-drive/v1/clock", JSON.stringify({ mode: "fixed", hour }));
+    }, hour);
+  }
   await page.goto(process.env.DUBAI_URL || "http://127.0.0.1:8795/");
   await page.locator(".events").waitFor({ timeout: 90000 });
   await page.locator(".loading").waitFor({ state: "detached", timeout: 60000 });
   await page.getByTestId("world").focus();
   await page.keyboard.press("h");
   await start("E11 · Marina interchange");
+  if (process.env.DUBAI_HOUR) {
+    const expected = new Date(Number(process.env.DUBAI_HOUR) * 3600000).toISOString().slice(11, 16);
+    assert.equal(await page.locator(".time-panel time").textContent(), expected);
+  }
   await capture("e11");
   const highway = await drive(9);
   await capture("marina");

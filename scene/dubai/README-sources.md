@@ -6,6 +6,8 @@ Start on Sheikh Mohammed bin Rashid Boulevard facing the Burj Khalifa. The playa
 
 Press **O** to open the atlas, choose a destination and select **Drive here**. **E11 · Marina interchange** puts you on Sheikh Zayed Road heading toward the stack by Dubai Marina. **D67 · Three-level flyover** climbs past another carriageway. **D67 · Skyline descent** runs the opposite way. **Hessa · Loop ramp** starts on the elevated curve, while **E11 · Hessa Street** starts on the main road below. Accelerate with **W**, steer with **A/D** and press **C** for the cockpit.
 
+At dusk the E11 carriageways use staggered amber lamps. White and amber reflectors trace ramp edges, and headlights follow the gradient of the occupied deck. The [Sheikh Zayed Road night drive](https://www.aaa.com/tripcanvas/thing-to-do/dubai-night-drive-skyline-experience-in-a-premium-vehicle-5560614P1) and [interchange photography](https://www.speedydrive.ae/blog/reasons-dubai-have-the-best-road-infrastructure-in-mena/) informed the colours. The [RTA project description](https://www.rta.ae/wps/portal/rta/ae/home/news-and-media/all-news/NewsDetails/opening-of-the-first-phase-of-hessa-street-development-project) provides context for the Hessa Street crossing. Fixture spacing, light levels and gantry details are artistic approximations attached to the mapped road profiles.
+
 ## Map and attribution
 
 The map database in [dubai.json](./dubai.json) is derived from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and released under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The source snapshot came from four OpenStreetMap API map extracts on December 12, 2026. Retain attribution and supply the derived map database under the same license when distributing the map.
@@ -26,6 +28,7 @@ For a fresh map, save the four XML extracts to a local directory as the correspo
 uv run scene/dubai/collect.py /path/to/tiles
 bun test scene/dubai/courses.test.mjs scene/dubai/motorways.test.mjs
 DUBAI_OUTPUT=/path/to/dubai-drive bun test scene/dubai/courses.test.mjs
+DUBAI_HOUR=22 SHOTS=/tmp bun scene/dubai/check-highways.mjs
 ```
 
 The second test run uses the built collision map. Recheck landmark IDs, plate outlines and event grids whenever the data changes. The origin is 25.1972 N, 55.2744 E. Blender uses metres south, east and up. Course positions use south and west.

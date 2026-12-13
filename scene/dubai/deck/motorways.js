@@ -1,6 +1,8 @@
 import * as T from "./three.js";
 import { canvasMap } from "./surfaces.js";
 import { sunlight } from "./time.js";
+import { lightingPlan, nextFixture, poleClearance } from "./motorway-fixtures.js";
+import { motorwayLighting } from "./motorway-lighting.js";
 
 const stride = 10;
 const tile = 320;
@@ -23,11 +25,28 @@ function gantries() {
     destinations.forEach(([name, arabic], index) => {
       ctx.save();
       ctx.translate((index % 2) * 768, (index >> 1) * 256);
-      ctx.fillStyle = index < 2 ? "#04458c" : "#00715e";
+      const backdrop = ctx.createLinearGradient(0, 0, 0, 256);
+      for (const [t, blue, green] of [
+        [0, "#073264", "#004e47"],
+        [0.45, "#0855a8", "#008568"],
+        [1, "#09366b", "#004d43"],
+      ]) {
+        backdrop.addColorStop(t, index < 2 ? blue : green);
+      }
+      ctx.fillStyle = backdrop;
       ctx.fillRect(0, 0, 768, 256);
       ctx.fillStyle = ctx.strokeStyle = "#fcfbeb";
       ctx.lineWidth = 5;
       ctx.strokeRect(9, 9, 750, 238);
+      // three shallow washes from the sign luminaires under each panel.
+      for (const x of [128, 384, 640]) {
+        const pool = ctx.createRadialGradient(x, 233, 14, x, 193, 190);
+        pool.addColorStop(0, "#dbfaff3a");
+        pool.addColorStop(1, "#c9eaff00");
+        ctx.fillStyle = pool;
+        ctx.fillRect(8, 8, 752, 240);
+      }
+      ctx.fillStyle = "#fcfbeb";
       ctx.textAlign = "center";
       ctx.font = "bold 66px Arial";
       ctx.fillText(arabic, 457, 89, 533);
@@ -71,8 +90,9 @@ function network(buffer) {
   if (header[0] !== 0x31425844) throw new Error("Unknown Dubai road profile");
   const rows = new Float32Array(buffer, 32, header[1] * stride);
   const edges = new Map(),
-    chunks = new Map();
-  const phase = new Float32Array(header[1]);
+    chunks = new Map(),
+    lights = new Map();
+  const phase = new Float64Array(header[1]);
   let distance = 0;
   for (let i = 0; i < rows.length; i += stride) {
     const r = rows[i + 8],
@@ -86,6 +106,7 @@ function network(buffer) {
     way[k + 1] = i + stride;
     phase[i / stride] = distance;
     distance += Math.hypot(rows[i + 2] - rows[i], rows[i + 3] - rows[i + 1]);
+    if (rows[i + stride + 8] !== r) lights.set(r, lightingPlan(distance, rows[i + 6] / 2, rows[i + 7] & 16));
     const a = cell(rows[i]),
       b = cell(rows[i + 1]),
       id = key(a, b);
@@ -99,24 +120,33 @@ function network(buffer) {
     const i = Math.min(way[k + 1] - stride, way[k] + Math.floor(s) * stride);
     return rows[i + 4] + (s - (i - way[k]) / stride) * (rows[i + 5] - rows[i + 4]);
   }
-  return { chunks, rows, phase, rise, replaces: (r) => edges.has(r) };
+  return { chunks, rows, phase, rise, lights, clear: poleClearance(buffer), replaces: (r) => edges.has(r) };
 }
 
 function meshTile(chunk, profile, height, materials, data, roads) {
   const { rows: list, phase } = profile;
   const group = new T.Group();
-  const surfaces = materials.map(() => ({ points: [], uv: [], colors: [], indices: [] }));
+  const surfaces = materials.map(() => ({ points: [], uv: [], colors: [], indices: [], lamps: [] }));
   const color = new T.Color();
   function quad(batch, a, b, c, d, tint, uv) {
-    const { points, colors, indices, uv: tex } = surfaces[batch];
+    const { points, colors, indices, uv: tex, lamps } = surfaces[batch];
     const i = points.length / 3;
-    points.push(...a, ...b, ...c, ...d);
+    for (const p of [a, b, c, d]) {
+      points.push(p[0], p[1], p[2]);
+      if (batch >= 2) continue;
+      // bare boxes are the supports and unpainted metalwork. the road and
+      // strips carry their own coordinates and diffuse response from point().
+      lamps.push(p[3] ?? 0.5, p[4] ?? 0, p[5] ?? 5, p[6] ?? 0.105);
+    }
     indices.push(i, i + 1, i + 2, i, i + 2, i + 3);
     if (tint != null) {
       color.setHex(tint);
       for (let j = 0; j < 4; j++) colors.push(color.r, color.g, color.b);
     }
     if (uv) tex.push(...uv);
+  }
+  function glow(p, radius, tint) {
+    quad(3, p, p, p, p, tint, [-radius, -1, radius, -1, radius, 1, -radius, 1]);
   }
   const concrete = 0xc6beb0,
     shade = 0x837f77,
@@ -149,6 +179,7 @@ function meshTile(chunk, profile, height, materials, data, roads) {
       lanes = flags & 15,
       link = flags & 16,
       e11 = flags >> 5 === 1 && !link;
+    const { spacing, paired, mast } = profile.lights.get(list[i + 8]);
     const s = phase[i / stride],
       at = (step, offset = 0) => Math.floor((s + len + offset) / step) > Math.floor((s + offset) / step);
     // mitred edges keep guardrails continuous around tight ramps.
@@ -162,13 +193,29 @@ function meshTile(chunk, profile, height, materials, data, roads) {
     }
     const left = join(i - stride),
       right = join(i + stride);
-    function point(t, side, h) {
+    function point(t, side, h, albedo = 1) {
       const a = x + (u - x) * t + (left[0] + (right[0] - left[0]) * t) * side;
       const b = z + (v - z) * t + (left[1] + (right[1] - left[1]) * t) * side;
-      return [a, height(a, b) + 0.12 + y + (end - y) * t + h, b];
+      return [
+        a,
+        height(a, b) + 0.12 + y + (end - y) * t + h,
+        b,
+        (s + t * len) / spacing,
+        side,
+        e11 ? w : -w,
+        albedo,
+      ];
     }
     function strip(a, b, h, tint, top = h, from = 0, to = 1) {
-      quad(1, point(from, a, h), point(from, b, top), point(to, b, top), point(to, a, h), tint);
+      const albedo = h < 0 ? 0.064 : h === top && h < 0.08 ? 0.39 : 0.22;
+      quad(
+        1,
+        point(from, a, h, albedo),
+        point(from, b, top, albedo),
+        point(to, b, top, albedo),
+        point(to, a, h, albedo),
+        tint,
+      );
     }
     const ext = Math.min(0.16 / len, 0.12);
     const corners = [point(-ext, -w, 0), point(-ext, w, 0), point(1 + ext, w, 0), point(1 + ext, -w, 0)];
@@ -187,12 +234,21 @@ function meshTile(chunk, profile, height, materials, data, roads) {
       const a = road * side,
         b = w * side;
       strip(a - 0.09, a + 0.09, 0.036, side < 0 ? 0xffbe19 : stripe);
-      if (elevated || (e11 && side < 0)) {
+      const barrier = elevated || (e11 && side < 0);
+      if (barrier) {
         strip(b - side * 0.18, b, 0, concrete, 0.87);
         strip(b, b + side * 0.23, 0.87, 0xebe2d1);
         strip(b + side * 0.23, b + side * 0.23, 0.87, concrete, elevated ? -0.91 : -0.1);
         strip(b - side * 0.16, b - side * 0.42, 0.022, 0x342f2c);
         if (elevated) strip(b + side * 0.23, b * 0.61, -0.91, shade, -1.42);
+      }
+      const pitch = link ? 7.5 : 12;
+      for (let m = nextFixture(s, pitch); m < len; m += pitch) {
+        glow(
+          point(m / len, barrier ? b - side * 0.13 : a, barrier ? 0.61 : 0.06),
+          barrier ? 0.123 : 0.085,
+          side < 0 ? 0xffb025 : 0xffeee0,
+        );
       }
     }
     if (elevated) strip(-w * 0.61, w * 0.61, -1.42, shade);
@@ -210,11 +266,39 @@ function meshTile(chunk, profile, height, materials, data, roads) {
       block(0, -0.3, 2.1, 1.65, y - 1.64, concrete);
       block(0, y - 2.08, w * 1.1, 2.28, 0.86, shade);
     }
-    if (at(e11 ? 54 : 72) && (e11 || elevated)) {
-      const side = e11 ? -1 : 1;
-      block(side * w, y, 0.17, 0.17, 10.5, steel);
-      block(side * (w - 1.45), y + 10.31, 3.1, 0.17, 0.18, steel);
-      block(side * (w - 2.65), y + 10.22, 1.1, 0.35, 0.13, null, 3);
+    // the two rows on wide roads are staggered, so the centre lanes stay visible.
+    for (const side of paired ? [-1, 1] : [1]) {
+      const fraction = paired ? 0.5 + side * 0.25 : 0.5;
+      const m = nextFixture(s, spacing, fraction);
+      if (spacing < 14 || m < 0 || m >= len) continue;
+      const t = m / len;
+      const [a, ground, b] = point(t, side * (w + 0.08), 0);
+      if (!profile.clear(a, b, y + t * (end - y), mast, list[i + 8])) continue;
+      const arm = paired ? 3.55 : Math.min(w, 2.35);
+      const head = (distance, h) => [a + dz * side * distance, ground + h, b - dx * side * distance];
+      box(a, b, ground, 0.105, 0.105, mast - 0.48, dx, dz, steel);
+      if (!elevated && !(e11 && side < 0)) box(a, b, ground, 0.16, 0.16, 0.56, dx, dz, concrete);
+      for (const k of [-0.071, 0.071]) {
+        const edge = (d, h) => {
+          const p = head(d, h);
+          p[0] += dx * k;
+          p[2] += dz * k;
+          return p;
+        };
+        quad(
+          1,
+          edge(0, mast - 0.67),
+          edge(0, mast - 0.48),
+          edge(arm, mast + 0.12),
+          edge(arm, mast - 0.02),
+          steel,
+        );
+      }
+      const [hx, hy, hz] = head(arm, mast);
+      box(hx, hz, hy - 0.085, 0.61, 0.22, 0.19, dx, dz, steel);
+      const lens = (d, t) => [hx + dz * d + dx * t, hy - 0.09, hz - dx * d + dz * t];
+      quad(1, lens(-0.51, -0.17), lens(0.51, -0.17), lens(0.51, 0.17), lens(-0.51, 0.17), 0xfff7d9);
+      glow([hx, hy - 0.12, hz], 4.1, e11 ? 0xffb770 : 0xffdcad);
     }
     if (!e11 || lanes < 5 || !at(720, 610)) continue;
     // paired arabic / english through and exit panels, facing approaching traffic.
@@ -228,8 +312,16 @@ function meshTile(chunk, profile, height, materials, data, roads) {
       const l = (panel % 2) / 2,
         top = (panel >> 1) / 4;
       block((a + b) / 2, y + 5.4, b - a, 0.24, 3.02, 0x636b6c);
-      function face(side, h) {
-        return [x - dz * side - dx * 0.28, floor + y + h, z + dx * side - dz * 0.28];
+      function face(side, h, reach = 0.28) {
+        return [x - dz * side - dx * reach, floor + y + h, z + dx * side - dz * reach];
+      }
+      for (let j = 0; j < 3; j++) {
+        const q = a + ((b - a) * (j + 0.5)) / 3;
+        const [sx, sy, sz] = face(q, 5.35, 0.97);
+        box(sx, sz, sy, 0.44, 0.1, 0.13, dx, dz, steel);
+        const [bx, by, bz] = face(q, 5.35, 0.53);
+        box(bx, bz, by, 0.048, 0.47, 0.08, dx, dz, steel);
+        glow([sx, sy + 0.145, sz], 0.73, 0xd2dcb7);
       }
       quad(2, face(a, 8.42), face(b, 8.42), face(b, 5.4), face(a, 5.4), null, [
         l,
@@ -243,14 +335,15 @@ function meshTile(chunk, profile, height, materials, data, roads) {
       ]);
     }
   }
-  for (const [i, { points, indices, colors, uv }] of surfaces.entries()) {
+  for (const [i, { points, indices, colors, uv, lamps }] of surfaces.entries()) {
     if (!points.length) continue;
     const geometry = new T.BufferGeometry();
     geometry.setIndex(indices);
     geometry.setAttribute("position", new T.Float32BufferAttribute(points, 3));
     if (colors.length) geometry.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
     if (uv.length) geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-    geometry.computeVertexNormals();
+    if (lamps.length) geometry.setAttribute("lamp", new T.Float32BufferAttribute(lamps, 4));
+    if (i < 2) geometry.computeVertexNormals();
     const mesh = new T.Mesh(geometry, materials[i]);
     mesh.receiveShadow = true;
     mesh.castShadow = i === 0 || i === 1;
@@ -314,8 +407,9 @@ export async function motorways({ scene, data, height, roads, signal }) {
     new T.MeshStandardMaterial({ map: asphalt, color: 0x999fa4, side: T.DoubleSide, roughness: 0.73 }),
     new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.78 }),
     new T.MeshBasicMaterial({ map: signs, side: T.DoubleSide, toneMapped: false }),
-    new T.MeshBasicMaterial({ color: 0xffedbe, toneMapped: false }),
   ];
+  const lighting = motorwayLighting(materials[0], materials[1]);
+  materials.push(lighting.lamps);
   // select the actual flyover at a stacked intersection. a general search for
   // the longest flat launch would otherwise prefer the street underneath it.
   const launches = [
@@ -371,7 +465,7 @@ export async function motorways({ scene, data, height, roads, signal }) {
       j = cell(p.z);
     const range = flight && flight.y > 900 ? -1 : flight ? 2 : 3;
     materials[0].roughness = weather === "rain" ? 0.39 : 0.73;
-    materials[3].color.setScalar(1.8 - 1.25 * sunlight(hour).day);
+    lighting.update(p, flight, sunlight(hour).lights);
     for (const [id, tile] of loaded) {
       const { a, b } = profile.chunks.get(id);
       if (range < 0 || Math.max(Math.abs(a - i), Math.abs(b - j)) > range + 1) drop(id, tile);
