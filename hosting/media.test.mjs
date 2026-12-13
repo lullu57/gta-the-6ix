@@ -58,10 +58,14 @@ test("packing leaves small binaries untouched and serves the original large bina
   }
 });
 
-test("short clips and ambient audio also support byte ranges", async () => {
+test("short clips, ambient audio and radio tracks support byte ranges", async () => {
   const root = await mkdtemp(join(tmpdir(), "preview-test-"));
   try {
-    const files = { "/media/drift.mp4": "video/mp4", "/media/ambience.m4a": "audio/mp4" };
+    const files = {
+      "/media/drift.mp4": "video/mp4",
+      "/media/ambience.m4a": "audio/mp4",
+      "/deck/radio/junction-1.mp3": "audio/mpeg",
+    };
     for (const path in files) await Bun.write(join(root, path), "abcd");
     const manifest = await packMedia(root);
     const assets = { fetch: async request => new Response(Bun.file(join(root, new URL(request.url).pathname))) };
@@ -70,6 +74,8 @@ test("short clips and ambient audio also support byte ranges", async () => {
       const request = new Request(new URL(path, url), { headers: { Range: "bytes=0-1" } });
       const response = await serveMedia(request, assets, manifest[path]);
       expect(response.status).toBe(206);
+      expect(response.headers.get("Content-Type")).toBe(type);
+      expect(response.headers.get("Accept-Ranges")).toBe("bytes");
       expect(response.headers.get("Content-Range")).toBe("bytes 0-1/4");
       expect(await response.text()).toBe("ab");
     }

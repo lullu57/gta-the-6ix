@@ -7,6 +7,7 @@ const contentTypes = {
   ".glb": "model/gltf-binary",
   ".mp4": "video/mp4",
   ".m4a": "audio/mp4",
+  ".mp3": "audio/mpeg",
   ".wasm": "application/wasm",
   ".bin": "application/octet-stream",
 };
@@ -31,7 +32,7 @@ export async function packMedia(root) {
       const size = file.size;
       const type = contentTypes[extname(entry.name).toLowerCase()];
       // the asset binding can ignore range requests, even for a short preview.
-      const seekable = type === "video/mp4" || type === "audio/mp4";
+      const seekable = type?.startsWith("video/") || type?.startsWith("audio/");
       if (!seekable && size <= maxPartSize) continue;
       if (!size) throw new Error("empty media asset " + url);
       if (!type) throw new Error("missing content type for large asset " + url);
