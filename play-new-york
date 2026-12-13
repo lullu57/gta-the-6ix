@@ -21,6 +21,10 @@ for flag in "$@"; do
   esac
 done
 site="$MIDTOWN_OUTPUT/target/web-dist"
+source scene/phone-launch.sh
+if [[ "$build" == auto && -f "$site/index.html" && -f "$MIDTOWN_OUTPUT/deck/bremner.glb" ]] && ! phone_build_current "$site"; then
+  build=code
+fi
 if [[ "$build" != auto || ! -f "$site/index.html" || ! -f "$site/deck/bremner.glb" ]]; then
   bun scene/nyc/stage.mjs
   if [[ "$build" != code || ! -f "$MIDTOWN_OUTPUT/deck/footways.json" ]]; then
@@ -30,6 +34,7 @@ if [[ "$build" != auto || ! -f "$site/index.html" || ! -f "$site/deck/bremner.gl
   (cd "$MIDTOWN_OUTPUT" && bun scene/collisions.mjs && bun exact.mjs web-build)
 fi
 if [[ "$launch" == build ]]; then exit 0; fi
+start_phone
 cd "$MIDTOWN_OUTPUT"
 url=http://127.0.0.1:8775/
 game_ready() {
@@ -38,6 +43,7 @@ game_ready() {
 if game_ready; then
   echo "Midtown Drive is running at $url"
   if [[ "$launch" == yes ]]; then open "$url"; fi
+  wait_for_phone
   exit 0
 fi
 if [[ "$launch" == yes ]]; then

@@ -64,13 +64,54 @@ test("only the local game can create a session and only controller files are ser
     expect((await fetch(url + path)).status).toBe(404);
   }
   await expect(open(url + "phone", game)).rejects.toThrow("rejected");
-  const other = await open(admin + "/host", "http://localhost:8765");
-  other.send("invite");
-  expect((await other.next()).type).toBe("error");
-  other.send("disconnect");
   host.send("disconnect");
   expect(await host.next()).toEqual({ type: "disconnected" });
   await expect(fetch(url)).rejects.toThrow();
+});
+
+test("a new window can move a pending invitation but never take a connected phone", async () => {
+  const first = await start();
+  const previous = await scan(first);
+  const other = await open(admin + "/host", "http://localhost:8775");
+  other.send("invite");
+  expect((await first.next()).message).toContain("moved");
+  const current = await other.next();
+  expect(current.type).toBe("invite");
+  const player = await open(current.url + "phone", new URL(current.url).origin);
+  player.send("pair", { token: previous.token });
+  expect((await player.next()).type).toBe("expired");
+  const phone = await open(current.url + "phone", new URL(current.url).origin);
+  phone.send("pair", { code: current.code });
+  expect((await phone.next()).type).toBe("connected");
+  expect((await other.next()).type).toBe("connected");
+  first.send("invite");
+  expect((await first.next()).message).toContain("connected to another game");
+  first.send("disconnect");
+  phone.send("input", { frame });
+  expect(await other.next()).toEqual({ type: "input", frame });
+});
+
+test("each city can pair on loopback, while other ports and LAN pages cannot host", async () => {
+  relay = startPhoneRelay({ hostPort: 0, phonePort: 0, address: "127.0.0.1" });
+  const endpoint = "http://127.0.0.1:" + relay.port + "/host";
+  for (const origin of [
+    "http://127.0.0.1:8767",
+    "http://localhost:8786",
+    "http://192.168.1.2:8765",
+    "http://localhost.example.org:8775",
+  ]) {
+    await expect(open(endpoint, origin)).rejects.toThrow("rejected");
+  }
+  for (const port of [8765, 8775, 8785, 8795]) {
+    for (const hostname of ["127.0.0.1", "localhost"]) {
+      const host = await open(endpoint, "http://" + hostname + ":" + port);
+      host.send("invite");
+      expect((await host.next()).type).toBe("invite");
+      host.send("disconnect");
+      expect((await host.next()).type).toBe("disconnected");
+      host.close();
+    }
+  }
 });
 
 test("a public address cannot be selected for the phone server", async () => {

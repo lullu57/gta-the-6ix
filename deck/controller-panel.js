@@ -1,3 +1,5 @@
+import { canPairPhone } from "./phone-origins.js";
+
 const gamepadIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h8c3 0 4 2 5 5l1.5 7a2.6 2.6 0 0 1-4.4 2L15 16H9l-3.1 3a2.6 2.6 0 0 1-4.4-2L3 10c1-3 2-5 5-5Z"/><path d="M5.5 10.5h5M8 8v5m7-1.5h.1M18 9h.1"/></svg>`;
 const layout = [
   ["Left stick", "Steer or walk", "Bank and pitch"],
@@ -40,13 +42,13 @@ export function controllerPanel(view, { signal, focus, onFrame, release }) {
       <div class="pair-info" hidden>
         <img alt="Scan to pair this phone" width="192" height="192">
         <div><h3>Scan with your camera</h3>
-          <p>Join the same Wi-Fi as this Mac. Keep the game in front while you play.</p>
+          <p>Join this Mac’s Wi-Fi. Keep this window open until your phone connects.</p>
           <p>Or open <b class="pair-address"></b> on your phone and enter</p>
           <strong class="pair-code"></strong>
         </div>
       </div>
       <button class="pair-retry" type="button" hidden>New code</button>
-      <footer>Use a trusted network. One phone can play at a time.</footer>
+      <footer>Use a trusted Wi-Fi network. One phone can play at a time.</footer>
     </section>
     <section class="pad-guide" hidden>
       <p class="pad-status" role="status"></p>
@@ -96,8 +98,9 @@ export function controllerPanel(view, { signal, focus, onFrame, release }) {
   }
   function invite() {
     stop();
-    if (!["http://127.0.0.1:8765", "http://localhost:8765"].includes(location.origin)) {
-      stop("Open the local Toronto game on port 8765 to use a phone.");
+    if (!canPairPhone(location.origin)) {
+      stop("Open the game on your Mac with the city launcher. Phone pairing only works in the local game.");
+      retry.hidden = true;
       return;
     }
     status.textContent = "Creating your code…";
@@ -105,7 +108,10 @@ export function controllerPanel(view, { signal, focus, onFrame, release }) {
     socket = ws;
     ws.onopen = () => ws.send('{"type":"invite"}');
     ws.onclose = () => {
-      if (socket === ws) stop("Phone link unavailable. Start the game with the Play Toronto Drive launcher.");
+      if (socket === ws) {
+        stop("Can’t reach the phone service. Reopen the city launcher on your Mac, then try again.");
+        retry.textContent = "Try again";
+      }
     };
     ws.onmessage = ({ data }) => {
       if (socket !== ws) return;
@@ -115,6 +121,9 @@ export function controllerPanel(view, { signal, focus, onFrame, release }) {
           info.hidden = false;
           find("img").src = msg.qr;
           find(".pair-address").textContent = msg.url;
+          find(".phone-pair footer").textContent = msg.url.startsWith("https:")
+            ? "Keep the game in front on your Mac. Enable tilt in the phone’s controls."
+            : "Touch controls work on trusted Wi-Fi. Tilt needs HTTPS.";
           find(".pair-code").textContent = msg.code.slice(0, 3) + " " + msg.code.slice(3);
           const count = () => {
             const left = Math.max(0, Math.ceil((msg.expires - Date.now()) / 1000));
@@ -167,7 +176,9 @@ export function controllerPanel(view, { signal, focus, onFrame, release }) {
   retry.onclick = () => (connected ? stop("Phone disconnected.") : invite());
   open.onclick = toggle;
   padTab.onclick = () => show(false);
-  phoneTab.onclick = () => show(true);
+  phoneTab.onclick = () => {
+    if (connected || !socket) show(true);
+  };
   find(".close-panel").onclick = () => dialog.close();
   dialog.onclick = (event) => {
     if (event.target === dialog && !dialog.matches(":hover")) dialog.close();

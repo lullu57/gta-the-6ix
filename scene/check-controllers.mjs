@@ -138,10 +138,14 @@ try {
   await game.locator(".connect-pad").click();
   await game.locator(".pair-info img").waitFor();
   const url = await game.locator(".pair-address").textContent();
-  const code = (await game.locator(".pair-code").textContent()).replaceAll(" ", "");
+  const code = await game.locator(".pair-code").textContent();
+  assert.match(code, /^\d{3} \d{3}$/);
+  await game.locator(".phone-tab").click();
+  assert.equal(await game.locator(".pair-code").textContent(), code);
   await shot(game, "pair");
   await phone.goto(url);
   await phone.locator("#code").fill(code);
+  assert(await phone.locator("#code").evaluate((input) => input.validity.valid));
   await phone.locator("#manual button").tap();
   await mode("drive");
   await game.locator(".controller-panel").waitFor({ state: "hidden" });

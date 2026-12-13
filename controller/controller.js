@@ -28,11 +28,15 @@ function send(action) {
 
 function onStatus(status, message) {
   const [title, hint] = {
-    pair: ["Connect to Mac", "Enter the six-digit code shown in the game."],
-    connecting: ["Connecting…", "Keep the game open on your Mac."],
-    connected: ["Connected", "Waiting for the game…"],
-    expired: ["Code expired", "Open Connect Phone on your Mac to get a new code."],
-    disconnected: ["Disconnected", "Scan a fresh QR code or enter the new code from your Mac."],
+    pair: ["Connect to Mac", "Press K in the game and enter the six digits shown on your Mac."],
+    connecting: ["Connecting…", "Leave the code open on your Mac."],
+    connected: ["Connected", "Bring the game to the front on your Mac."],
+    expired: ["Code expired", "Press K on your Mac and scan the current QR code."],
+    unavailable: [
+      "Can’t reach your Mac",
+      "Check that both devices are on the same Wi-Fi. Keep the code open on your Mac and scan it again.",
+    ],
+    disconnected: ["Disconnected", "Press K in the game and scan the new code or enter its six digits."],
   }[status];
   stopInput();
   connected = status === "connected";
@@ -50,6 +54,11 @@ function onStatus(status, message) {
   $("#code").value = "";
 }
 
+// the mac displays two groups of three digits. accept that text from paste and autofill.
+$("#code").oninput = ({ target }) => {
+  const digits = target.value.replace(/\s/g, "");
+  if (digits !== target.value) target.value = digits;
+};
 $("#pair-form").onsubmit = (event) => {
   event.preventDefault();
   link.pair($("#code").value);

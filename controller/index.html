@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0c121a">
-  <title>Toronto Drive · Controller</title>
+  <title>Drive · Phone controller</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="controller.css">
   <script type="module" src="controller.js"></script>
@@ -31,11 +31,11 @@
 
   <main id="pair">
     <form id="pair-form">
-      <div class="wordmark"><svg><use href="#icon-car"/></svg> Toronto Drive</div>
+      <div class="wordmark"><svg><use href="#icon-car"/></svg> Phone controller</div>
       <h1 id="pair-title">Connect to Mac</h1>
       <p id="pair-hint" role="status">Opening the controller…</p>
       <div id="manual" hidden>
-        <input type="text" id="code" inputmode="numeric" placeholder="000000" aria-label="Six-digit pairing code" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code">
+        <input type="text" id="code" inputmode="numeric" placeholder="000000" aria-label="Six-digit pairing code" pattern="[0-9]{6}" required autocomplete="one-time-code">
         <button class="primary">Connect</button>
       </div>
     </form>

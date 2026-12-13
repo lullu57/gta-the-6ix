@@ -34,10 +34,10 @@ export function connect({ onStatus, onState }) {
       else if (message.type === "pair" || message.type === "expired") end(message.type, message.message);
     };
     ws.onclose = () => {
-      if (socket === ws) end("disconnected");
+      if (socket === ws) end(ready ? "disconnected" : "unavailable");
     };
     timer = setInterval(() => {
-      if (Date.now() - lastReply > 12000) end("disconnected");
+      if (Date.now() - lastReply > 12000) end(ready ? "disconnected" : "unavailable");
       else if (ready && ws.readyState === WebSocket.OPEN) ws.send('{"type":"heartbeat"}');
     }, 2000);
   }

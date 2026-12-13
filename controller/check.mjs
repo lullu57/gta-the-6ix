@@ -200,6 +200,11 @@ try {
   await eventually(() => !paired);
   await page.locator("#pair").waitFor();
   await shot("disconnected");
+  await page.fill("#code", "000 000");
+  assert.equal(await page.inputValue("#code"), "000000");
+  await page.tap("#pair-form button");
+  await page.getByText("Can’t reach your Mac").waitFor();
+  await shot("unavailable");
   assert.deepEqual(errors, []);
   console.log(
     "Phone controller passed pairing, multitouch, tilt, menus, flight, viewport and disconnect checks.",

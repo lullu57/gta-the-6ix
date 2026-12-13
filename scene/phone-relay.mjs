@@ -3,8 +3,8 @@ import { randomBytes, randomInt } from "node:crypto";
 import { isIPv4 } from "node:net";
 import { networkInterfaces } from "node:os";
 import QRCode from "qrcode";
+import { canPairPhone } from "../deck/phone-origins.js";
 
-const gameOrigins = new Set(["http://127.0.0.1:8765", "http://localhost:8765"]);
 const files = new Set(["index.html", "controller.js", "controller.css", "link.js"]);
 const axes = ["x", "y", "pitch", "lookX", "lookY"];
 const keys = new Set([...axes, "brake", "rear", "throttle", "action"]);
@@ -168,8 +168,15 @@ export function startPhoneRelay({
   }
 
   async function offer(ws) {
-    if (host && host !== ws)
-      return send(ws, "error", { message: "Another game tab is using the phone controller." });
+    if (host && host !== ws) {
+      if (phone) {
+        return send(ws, "error", {
+          message: "A phone is connected to another game. Disconnect it there before pairing here.",
+        });
+      }
+      // an unused code follows the most recent request. a paired phone stays with its game.
+      send(host, "error", { message: "Pairing moved to another window. Choose New code to pair here." });
+    }
     if (phone) return send(ws, "connected");
     release();
     const ip = address || localAddress();
@@ -207,7 +214,7 @@ export function startPhoneRelay({
       if (req.method !== "GET" || req.headers.get("host") !== "127.0.0.1:" + server.port) return reject();
       const path = new URL(req.url).pathname;
       if (path === "/health") return new Response("toronto-drive-phone");
-      if (path !== "/host" || !gameOrigins.has(req.headers.get("origin")) || !server.upgrade(req))
+      if (path !== "/host" || !canPairPhone(req.headers.get("origin")) || !server.upgrade(req))
         return reject();
     },
     websocket: {
