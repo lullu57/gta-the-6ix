@@ -121,6 +121,34 @@ fn bad_grids_cannot_move_the_car_into_a_wall_or_outside_the_district() {
 }
 
 #[test]
+fn madison_avenue_curb_costs_one_fifth_then_full_throttle_recovers() {
+    // a shallow approach with 53 m of road and a clear run beyond its edge.
+    let mut car = Game::new(Options {
+        grid: "-3397.133,1037.198,1.242283".into(),
+        vehicle: "gt".into(),
+        ..Options::default()
+    })
+    .unwrap();
+    car.key_down("KeyW");
+    let mut previous = 0.;
+    let mut bumps = 0;
+    for _ in 0..440 {
+        car.run(17.);
+        let p = pose(&car);
+        let speed = p[7] * 3.6;
+        assert_eq!(p[10], 0., "a curb is not a crash");
+        if speed < previous - 2. {
+            bumps += 1;
+            assert!((98.0..102.).contains(&previous), "approach {previous}");
+            assert!((speed - previous * 0.8).abs() < 1., "exit {speed}");
+        }
+        previous = speed;
+    }
+    assert_eq!(bumps, 1);
+    assert!(previous > 125., "recovered to {previous} km/h");
+}
+
+#[test]
 fn live_weather_preserves_momentum_and_changes_launch_and_stopping_distance() {
     fn measure(weather: &str) -> (f32, f32) {
         let mut start = Sim::new(conditions(weather)).unwrap();
@@ -473,8 +501,13 @@ fn sustained_left_turn_takes_down_the_lamp_at_bremner() {
     }
     let record = hit.expect("missed the lamp");
     let fields: Vec<_> = record.split(',').collect();
-    assert!(fields[1].parse::<f32>().unwrap() < -14.);
-    assert!(fields[2].parse::<f32>().unwrap() > 3.);
+    // the lamp inherits the car's velocity after crossing the curb.
+    let vx = fields[1].parse::<f32>().unwrap();
+    let vz = fields[2].parse::<f32>().unwrap();
+    assert!(
+        (-12.0..-10.5).contains(&vx) && (5.0..6.5).contains(&vz),
+        "{record}"
+    );
     g.run(400.);
     assert_eq!(broken(&g), record);
 }

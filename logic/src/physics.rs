@@ -13,6 +13,8 @@ mod powertrain;
 
 const CAR_RADIUS: f32 = 0.98;
 const AXLE: f32 = 1.26;
+const CAR_LENGTH: f32 = 2. * (AXLE + CAR_RADIUS);
+const CURB_SPEED_RETAINED: f32 = 0.8;
 const WALK_RADIUS: f32 = 0.35;
 
 // road speed at redline, followed by available drive force per unit mass.
@@ -85,6 +87,7 @@ pub(super) struct Driver {
     handbrake: f32,
     shift: f32,
     reverse_delay: f32,
+    curb_reset_distance: f32,
 }
 
 impl Default for Driver {
@@ -122,6 +125,7 @@ impl Default for Driver {
             handbrake: 0.,
             shift: 0.,
             reverse_delay: 0.,
+            curb_reset_distance: 0.,
         }
     }
 }
@@ -237,6 +241,8 @@ impl Driver {
             self.advance_parked(dt);
         }
         let previous = (self.position, self.heading);
+        let street = !self.walking && self.highway == 0 && self.visit.room.is_empty();
+        let paved = !street || on_road(self.position);
         self.impact = (self.impact - 3. * dt).max(0.);
         if self.walking {
             self.heading += axis.x * 2.4 * dt;
@@ -244,11 +250,14 @@ impl Driver {
             let facing = self.forward();
             self.velocity = facing * approach(self.velocity.dot(facing), target, 14. * dt);
         } else {
-            self.drive(axis, brake, dt);
+            self.drive(axis, brake, paved, dt);
         }
         self.position += self.velocity * dt;
         if !self.on_highway(previous.0, dt) {
             self.resolve_contacts(previous);
+            if street && paved {
+                self.cross_curb(previous.0);
+            }
         }
         if self.velocity.length_squared() < 0.000001 {
             self.velocity = Vec2::ZERO;
@@ -261,6 +270,20 @@ impl Driver {
             self.update_rpm(dt);
         }
         true
+    }
+
+    fn cross_curb(&mut self, previous: Vec2) {
+        // use the resolved position so a wall that keeps us on the street
+        // cannot trigger a curb hit. skimming the edge should feel like one bump.
+        if !on_road(self.position) {
+            if self.curb_reset_distance == 0. {
+                self.velocity *= CURB_SPEED_RETAINED;
+            }
+            self.curb_reset_distance = CAR_LENGTH;
+        } else if self.curb_reset_distance > 0. {
+            self.curb_reset_distance =
+                (self.curb_reset_distance - previous.distance(self.position)).max(0.);
+        }
     }
 
     // speed hysteresis prevents rapid up-down changes near a shift point.
@@ -292,8 +315,7 @@ impl Driver {
         self.rpm = approach(self.rpm, target, 19000. * dt);
     }
 
-    fn drive(&mut self, axis: Vec2, handbrake: bool, dt: f32) {
-        let paved = self.highway != 0 || !self.visit.room.is_empty() || on_road(self.position);
+    fn drive(&mut self, axis: Vec2, handbrake: bool, paved: bool, dt: f32) {
         let facing = self.forward();
         let along = self.velocity.dot(facing);
         let pace = along.abs();
@@ -324,8 +346,8 @@ impl Driver {
         let pedal = if braking || handbrake { 0. } else { axis.y };
         self.select_gear(along, pedal, dt);
         self.throttle = pedal.abs();
-        let rolling = if paved { 1.05 } else { 2.3 };
-        let drag = if paved { 0.0017 } else { 0.031 };
+        let rolling = 1.05;
+        let drag = 0.0017;
         let speed = if self.brake > 0. {
             let force = if handbrake {
                 8.8
@@ -349,12 +371,7 @@ impl Driver {
             // tyres limit launch force. once torque falls with each shift the
             // engine becomes the limit, leaving room to build speed on straights.
             let drive = torque.min(RATIOS[0].1 * self.traction);
-            let engine = pedal
-                * drive
-                * tune.torque
-                * (1. - 0.28 * self.motor.damage)
-                * clutch
-                * if paved { 1. } else { 0.8 };
+            let engine = pedal * drive * tune.torque * (1. - 0.28 * self.motor.damage) * clutch;
             let resistance = if engine == 0. {
                 rolling
             } else {
@@ -468,6 +485,7 @@ impl Driver {
         self.handbrake = 0.;
         self.shift = 0.;
         self.reverse_delay = 0.;
+        self.curb_reset_distance = 0.;
         self.front_load = 0.;
         self.yaw_rate = 0.;
     }
@@ -965,13 +983,32 @@ mod tests {
     }
 
     #[test]
+    fn straight_line_speed_is_the_same_on_either_side_of_the_curb() {
+        for vehicle in ["sedan", "gt", "track", "trail"] {
+            let mut road = Driver::default();
+            let mut sidewalk = Driver::default();
+            for car in [&mut road, &mut sidewalk] {
+                car.heading = 0.;
+                car.configure(vehicle);
+            }
+            // isolate the drivetrain from the single impact and any obstacles.
+            for _ in 0..1800 {
+                road.drive(Vec2::Y, false, true, 1. / 60.);
+                sidewalk.drive(Vec2::Y, false, false, 1. / 60.);
+                assert_eq!(road.velocity, sidewalk.velocity, "{vehicle}");
+            }
+            assert_eq!(sidewalk.gear, 6);
+        }
+    }
+
+    #[test]
     fn steady_acceleration_uses_all_six_gears_without_chatter() {
         // hold the contact patch on asphalt to isolate transmission behavior.
         let mut d = Driver::default();
         let mut gear = 1;
         let mut shifts = 0;
         for _ in 0..1200 {
-            d.drive(Vec2::Y, false, 1. / 60.);
+            d.drive(Vec2::Y, false, true, 1. / 60.);
             d.update_rpm(1. / 60.);
             assert!((IDLE..=REDLINE).contains(&d.rpm));
             if d.gear != gear {
@@ -990,7 +1027,7 @@ mod tests {
             let mut d = Driver::default();
             d.velocity = d.forward() * speed;
             for _ in 0..25 {
-                d.drive(Vec2::X, handbrake, 1. / 60.);
+                d.drive(Vec2::X, handbrake, true, 1. / 60.);
             }
             d
         }
@@ -1001,7 +1038,7 @@ mod tests {
         let sideways = |d: &Driver| d.velocity.dot(right(d.forward())).abs();
         assert!(sideways(&drifting) > 3.);
         for _ in 0..45 {
-            drifting.drive(Vec2::ZERO, false, 1. / 60.);
+            drifting.drive(Vec2::ZERO, false, true, 1. / 60.);
         }
         assert!(sideways(&drifting) < 0.2);
         assert!(drifting.signed_speed() > 4.);
@@ -1014,18 +1051,18 @@ mod tests {
             let mut car = Driver::default();
             car.velocity = car.forward() * 12.5;
             for _ in 0..30 {
-                car.drive(Vec2::new(sign, 1.), false, 1. / 60.);
+                car.drive(Vec2::new(sign, 1.), false, true, 1. / 60.);
             }
             let angle = math::atan2(slide(&car), car.velocity.dot(car.forward()));
             assert!((0.095..0.19).contains(&angle), "angle {angle}");
             let mut peak: f32 = 0.;
             for _ in 0..180 {
-                car.drive(Vec2::new(sign, 1.), false, 1. / 60.);
+                car.drive(Vec2::new(sign, 1.), false, true, 1. / 60.);
                 peak = peak.max(slide(&car));
             }
             assert!(peak < 3.5, "peak sideways speed {peak}");
             for _ in 0..30 {
-                car.drive(Vec2::ZERO, false, 1. / 60.);
+                car.drive(Vec2::ZERO, false, true, 1. / 60.);
             }
             assert!(slide(&car) < 0.2);
         }
