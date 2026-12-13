@@ -1,10 +1,11 @@
 import { betterAuth } from "better-auth";
 import { getSessionCookie } from "better-auth/cookies";
 import { accountOptions, cookiePrefix, providers } from "./auth-config.js";
+import { driveKey } from "./drive-routing.js";
 
 const prefix = "/api/auth/";
 const error = status => new Response(null, { status, headers: { "Cache-Control": "no-store" } });
-const drive = env => env.DRIVES.getByName("toronto-1");
+const drive = (env, player) => env.DRIVES.getByName(driveKey(player.id), { locationHint: "enam" });
 
 export function accountOrigin(env, url) {
   return ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) ? url.origin : env.ACCOUNT_ORIGIN;
@@ -86,7 +87,7 @@ export async function authenticate(request, env, destination) {
   const auth = betterAuth(accountOptions(env, url.origin));
   const response = await auth.handler(new Request(url, { method: "POST", headers, body: JSON.stringify(body) }));
   if (player && response.ok) {
-    await drive(env).fetch(url.origin + "/leave", { method: "POST", headers: { "X-Player-Id": player.id } });
+    await drive(env, player).fetch(url.origin + "/leave", { method: "POST", headers: { "X-Player-Id": player.id } });
   }
   // forward cookies but never expose the session token or provider user object to page scripts.
   const result = new Headers(response.headers);
@@ -107,5 +108,5 @@ export async function joinDrive(request, env) {
   for (const name of ["Upgrade", "Connection", "Sec-WebSocket-Key", "Sec-WebSocket-Version"]) {
     if (request.headers.has(name)) headers.set(name, request.headers.get(name));
   }
-  return drive(env).fetch(request.url, { headers });
+  return drive(env, player).fetch(request.url, { headers });
 }

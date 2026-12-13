@@ -27,12 +27,14 @@
     "bindings": [
       { "name": "ROOMS", "class_name": "PhoneRooms" },
       { "name": "SIGNUPS", "class_name": "Signups" },
-      { "name": "DRIVES", "class_name": "DriveRooms" }
+      { "name": "DRIVES", "class_name": "DriveRooms" },
+      { "name": "DISTRICTS", "class_name": "DriveDistrict" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["PhoneRooms"] },
     { "tag": "v2", "new_sqlite_classes": ["Signups"] },
-    { "tag": "v3", "new_sqlite_classes": ["DriveRooms"] }
+    { "tag": "v3", "new_sqlite_classes": ["DriveRooms"] },
+    { "tag": "v4", "new_sqlite_classes": ["DriveDistrict"] }
   ]
 }

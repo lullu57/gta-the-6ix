@@ -10,6 +10,7 @@ import { flightFeed } from "../scene/air-feed.mjs";
 export { PhoneRooms } from "./rooms.js";
 export { Signups } from "./signups.js";
 export { DriveRooms } from "./drive-rooms.js";
+export { DriveDistrict } from "./district.js";
 
 const flights = flightFeed();
 const pages = new Set(["/play/", "/controller/"]);

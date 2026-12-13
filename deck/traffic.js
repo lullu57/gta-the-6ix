@@ -46,6 +46,11 @@ export function signalHeads(position) {
 
 function wheelSet(car, suv) {
   const wheels = splitWheels(car.geometry, suv, true);
+  return { ...wheels, paint: trafficPaint(car, suv, place.taxis) };
+}
+
+// preserve glass and trim on vehicles with saturated custom finishes.
+export function trafficPaint(car, suv, maskSedan = false) {
   const paint = car.material.clone();
   paint.normalScale.setScalar(0.48);
   paint.roughness = 0.61;
@@ -71,7 +76,7 @@ function wheelSet(car, suv) {
       `,
       );
     };
-  } else if (place.taxis) {
+  } else if (maskSedan) {
     // bright reflections on the sedan's glass share the body atlas, but are glossier.
     paint.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader.replace(
@@ -88,7 +93,7 @@ function wheelSet(car, suv) {
       );
     };
   }
-  return { ...wheels, paint };
+  return paint;
 }
 
 function lenses(suv, front) {

@@ -19,26 +19,46 @@ beforeAll(async () => {
   await reservation.stop(true);
   await mkdir(join(dir, "hosting"));
   await mkdir(join(dir, "deck"));
-  for (const path of ["hosting/drive-rooms.js", "deck/vehicle-options.js"]) {
+  for (const path of [
+    "hosting/drive-rooms.js", "hosting/district.js", "hosting/neighborhood.js", "deck/vehicle-options.js",
+  ]) {
     await copyFile(join(import.meta.dir, "..", path), join(dir, path));
   }
   // only this loopback fixture accepts identity headers directly and can advance deadlines.
   await Bun.write(join(dir, "fixture.mjs"), `
     import { DriveRooms as Relay } from "./hosting/drive-rooms.js";
+    export { DriveDistrict } from "./hosting/district.js";
     export class DriveRooms extends Relay {
+      async reserve(id) {
+        if (this.hold) await new Promise(resolve => { this.resume = resolve; });
+        return super.reserve(id);
+      }
       async fetch(req) {
         const path = new URL(req.url).pathname;
+        if (path === "/hold") {
+          this.hold = true;
+          return new Response(null, { status: 204 });
+        }
+        if (path === "/pending") return new Response(null, { status: this.resume ? 204 : 404 });
+        if (path === "/release") {
+          this.hold = false;
+          this.resume();
+          return new Response(null, { status: 204 });
+        }
         if (path === "/idle" || path === "/refresh") {
-          for (const driver of this.clients.values()) {
+          for (const { driver } of this.clients.values()) {
             if (driver.account === req.headers.get("X-Player-Id")) driver[path.slice(1)] = Date.now() - 1;
           }
           await this.alarm();
           return new Response(null, { status: 204 });
         }
         if (path === "/restore") {
-          const restored = new Relay(this.ctx, this.env);
-          this.clients = restored.clients;
-          this.rooms = restored.rooms;
+          this.clients.clear();
+          this.accounts.clear();
+          for (const socket of this.ctx.getWebSockets()) {
+            if (socket.readyState === WebSocket.OPEN) this.attach(socket, socket.deserializeAttachment());
+          }
+          this.schedule(10);
           return new Response(null, { status: 204 });
         }
         return super.fetch(req);
@@ -51,8 +71,11 @@ beforeAll(async () => {
   `);
   await Bun.write(join(dir, "wrangler.json"), JSON.stringify({
     name: "drive-rooms-test", main: "fixture.mjs", compatibility_date: "2026-06-01",
-    durable_objects: { bindings: [{ name: "DRIVES", class_name: "DriveRooms" }] },
-    migrations: [{ tag: "v1", new_sqlite_classes: ["DriveRooms"] }],
+    durable_objects: { bindings: [
+      { name: "DRIVES", class_name: "DriveRooms" },
+      { name: "DISTRICTS", class_name: "DriveDistrict" },
+    ] },
+    migrations: [{ tag: "v1", new_sqlite_classes: ["DriveRooms", "DriveDistrict"] }],
   }));
   worker = Bun.spawn([
     join(import.meta.dir, "node_modules/.bin/wrangler"), "dev", "--local",
@@ -102,9 +125,16 @@ function shard() {
       socket.onopen = resolve;
       socket.onerror = () => reject(Error("upgrade denied"));
     });
-    const next = async () => (await messages.read()).value;
+    async function next(type, matches = () => true) {
+      for (;;) {
+        const { value, done } = await messages.read();
+        if (done) throw Error("unexpected end of socket");
+        if ((!type || value.type === type) && matches(value)) return value;
+      }
+    }
     const welcome = await next();
     expect(welcome.type).toBe("welcome");
+    expect(welcome.nearby).toBe(true);
     expect(JSON.stringify(welcome)).not.toContain(account);
     return {
       account, welcome, next, socket,
@@ -112,10 +142,35 @@ function shard() {
       post: async path => (await fetch(base + path, { method: "POST", headers })).status,
     };
   }
+  open.post = async (path, account) => (await fetch(base + path, {
+    method: "POST", headers: { "X-Test-Shard": id, "X-Player-Id": account },
+  })).status;
   return open;
 }
 
-test("only a trusted identity can upgrade, with no room selection or private fields", async () => {
+const at = (x, z = -500) => ({ ...pose, x, z, carX: x, carZ: z });
+const has = driver => packet => packet.players.some(p => p.id === driver.welcome.me);
+const missing = driver => packet => !has(driver)(packet);
+const from = driver => m => m.id === driver.welcome.me;
+
+test("sign-out cancels a join still waiting for a starting colour", async () => {
+  const open = shard();
+  const account = crypto.randomUUID();
+  await open.post("/hold", account);
+  const attempt = open("Union", account).then(() => "admitted", () => "denied");
+  let pending;
+  for (let i = 0; i < 50; i++) {
+    pending = await open.post("/pending", account);
+    if (pending === 204) break;
+    await Bun.sleep(20);
+  }
+  expect(pending).toBe(204);
+  expect(await open.post("/leave", account)).toBe(204);
+  await open.post("/release", account);
+  expect(await attempt).toBe("denied");
+});
+
+test("only trusted identity upgrades, no private fields or forged identity in nearby data", async () => {
   const open = shard();
   await expect(open("Pilot", "")).rejects.toThrow("upgrade denied");
   await expect(open("Pilot", "guest")).rejects.toThrow("upgrade denied");
@@ -123,113 +178,126 @@ test("only a trusted identity can upgrade, with no room selection or private fie
   await expect(open("Pilot", undefined, "/drive?room=1")).rejects.toThrow("upgrade denied");
   const a = await open("Harbour-42");
   const b = await open("Yonge 73");
-  const players = b.welcome.players;
-  expect(players).toHaveLength(2);
-  expect(Object.keys(players[0]).sort()).toEqual(["color", "id", "name"]);
-  expect(players[0].id).toBe(a.welcome.me);
-  expect(players[0].name).toBe("Harbour-42");
-  expect(await a.next()).toEqual({ type: "state", players });
+  expect(b.welcome.players).toHaveLength(1);
   a.send("pose", { id: b.welcome.me, pose: { ...pose, name: "spoof", email: "private" } });
-  const move = await b.next();
-  expect(move).toEqual({ type: "pose", id: a.welcome.me, pose, timestamp: expect.any(Number) });
+  b.send("pose", { pose });
+  const roster = await b.next("state", has(a));
+  const driver = roster.players.find(from(a));
+  expect(Object.keys(driver).sort()).toEqual(["color", "id", "name"]);
+  expect(driver.name).toBe("Harbour-42");
+  expect(JSON.stringify(roster)).not.toContain(a.account);
+  expect(await b.next("pose", from(a))).toEqual({ type: "pose", id: a.welcome.me, pose, timestamp: expect.any(Number) });
   a.send("ping", { echo: 55.5 });
-  expect(await a.next()).toEqual({ type: "pong", echo: 55.5, now: expect.any(Number) });
-  expect(await a.post("/restore")).toBe(204);
-  const c = await open("Dundas");
-  expect(c.welcome.poses).toEqual([{ id: a.welcome.me, pose, timestamp: move.timestamp }]);
-  expect((await a.next()).type).toBe("state");
-  a.send("away");
-  expect(await c.next()).toEqual({ type: "away", id: a.welcome.me });
-  const d = await open("York");
-  expect(d.welcome.poses).toEqual([]);
-  a.send("pose", { pose: { ...pose, walking: true, x: 30 } });
-  expect((await d.next()).pose.walking).toBe(true);
+  expect(await a.next("pong")).toEqual({ type: "pong", echo: 55.5, now: expect.any(Number) });
 });
 
-test("garage changes reach both rosters and persist through late joins, restore and refresh", async () => {
+test("different socket hosts meet across a district corner, separate and rediscover stopped peers", async () => {
+  const a = await shard()("West");
+  const b = await shard()("East");
+  a.send("view", { limit: 12 });
+  b.send("pose", { pose: at(-1500, -470) });
+  a.send("pose", { pose: at(-3100) });
+  const initial = await a.next("state");
+  expect(has(b)(initial)).toBe(false);
+  a.send("pose", { pose: at(-1570, -505) });
+  await a.next("state", has(b));
+  expect((await a.next("frame")).poses.find(from(b)).pose).toEqual(at(-1500, -470));
+  await b.next("state", has(a));
+  a.send("pose", { pose: at(-1540, -498) });
+  await b.next("pose", m => from(a)(m) && m.pose.x === -1540);
+  a.send("pose", { pose: at(-2000) });
+  await a.next("state", missing(b));
+  await b.next("state", missing(a));
+  a.send("pose", { pose: at(-1550) });
+  await a.next("state", has(b));
+  expect((await a.next("frame")).poses.find(from(b)).pose).toEqual(at(-1500, -470));
+  b.send("away");
+  await a.next("state", missing(b));
+  b.send("pose", { pose: { ...at(-1500), walking: true, x: -100 } });
+  await a.next("state", has(b));
+  expect((await a.next("frame")).poses.find(from(b)).pose.walking).toBe(true);
+}, 10000);
+
+test("garage and pose survive late joins, socket restoration and refresh without changing identity", async () => {
   const open = shard();
   const a = await open("Harbour");
   const b = await open("York");
-  const car = { ...pose, vehicle: "gt", track: false, paint: "#dc283a" };
-  expect(b.welcome.players.map(p => p.color)).toEqual([car.paint, "#2852db"]);
-  await a.next();
+  expect(a.welcome.players[0].color).not.toBe(b.welcome.players[0].color);
+  const car = { ...at(-2480), vehicle: "gt", track: false, paint: "#dc283a" };
+  b.send("pose", { pose: car });
   a.send("pose", { pose: { ...car, owned: true, credits: 5000 } });
-  expect((await b.next()).pose).toEqual(car);
-
-  // an explicit choice can match another driver's paint.
+  expect((await b.next("pose", from(a))).pose).toEqual(car);
   const track = { ...car, track: true, paint: "#2852db" };
   a.send("pose", { pose: track });
-  const roster = await a.next();
-  expect(roster.type).toBe("state");
-  expect(roster.players.map(p => p.color)).toEqual([track.paint, track.paint]);
-  expect(await b.next()).toEqual(roster);
-  const changed = await b.next();
-  expect(changed).toEqual({ type: "pose", id: a.welcome.me, pose: track, timestamp: expect.any(Number) });
-
+  b.send("pose", { pose: track });
+  let roster, changed;
+  while (!roster || !changed) {
+    const packet = await b.next();
+    if (packet.type === "state" && packet.players.find(from(a))?.color === track.paint &&
+        packet.players.find(from(b))?.color === track.paint) roster = packet;
+    if (packet.type === "pose" && from(a)(packet)) changed = packet;
+  }
+  expect(roster.players.filter(p => p.color === track.paint)).toHaveLength(2);
+  expect(changed.pose).toEqual(track);
   expect(await a.post("/restore")).toBe(204);
   const c = await open("King");
-  expect(c.welcome.players.find(p => p.id === a.welcome.me).color).toBe(track.paint);
-  expect(c.welcome.players.find(p => p.id === c.welcome.me).color).toBe(car.paint);
-  const snapshot = [{ id: a.welcome.me, pose: track, timestamp: changed.timestamp }];
-  expect(c.welcome.poses).toEqual(snapshot);
+  c.send("pose", { pose: car });
+  await c.next("state", has(a));
+  expect(await c.next("pose", from(a))).toEqual(changed);
   const fresh = await open("Harbour", a.account);
-  expect(fresh.welcome.poses).toEqual(snapshot);
-  expect(fresh.welcome.players.find(p => p.id === fresh.welcome.me).color).toBe(track.paint);
-
-  // a model change alone needs no duplicate roster update.
+  expect(fresh.welcome.me).toBe(a.welcome.me);
+  expect(fresh.welcome.players[0].color).toBe(track.paint);
+  expect((await a.next("close-event")).code).toBe(4002);
   for (const vehicle of ["sedan", "trail"]) {
     const next = { ...track, vehicle, track: false };
     fresh.send("pose", { pose: next });
-    expect((await c.next()).pose).toEqual(next);
+    expect((await c.next("pose", from(fresh))).pose).toEqual(next);
   }
+  expect(await fresh.post("/leave")).toBe(204);
+  await c.next("state", missing(fresh));
+  expect((await fresh.next("closed")).code).toBe(4001);
+  expect(await fresh.post("/leave")).toBe(204);
 });
 
-test("groups of eight stay isolated and refresh in place even when full", async () => {
+test("the ninth arrival shares the same street, and dense traffic respects the requested budget", async () => {
   const open = shard();
-  const a = await open("Driver0");
-  let eighth;
-  for (let i = 1; i < 8; i++) {
-    eighth = await open("Driver" + i);
-    expect(eighth.welcome.room).toBe(a.welcome.room);
-    expect((await a.next()).players).toHaveLength(i + 1);
+  const observer = await open("Observer");
+  observer.send("view", { limit: 9 });
+  observer.send("pose", { pose: at(-3100) });
+  for (let i = 1; i <= 13; i++) {
+    const car = await open("Driver" + i);
+    car.send("pose", { pose: at(-3100 + i * 5) });
   }
-  expect(new Set(eighth.welcome.players.map(p => p.color)).size).toBe(8);
-  const ninth = await open("Driver8");
-  expect(ninth.welcome.room).not.toBe(a.welcome.room);
-  expect(ninth.welcome.players).toHaveLength(1);
-  a.send("pose", { pose });
-  expect((await eighth.next()).pose).toEqual(pose);
-  ninth.send("ping", { echo: 3 });
-  expect((await ninth.next()).type).toBe("pong");
-  const fresh = await open("Driver0", a.account);
-  expect(await a.next()).toEqual({ type: "close-event", code: 4002 });
-  expect(fresh.welcome.me).toBe(a.welcome.me);
-  expect(fresh.welcome.room).toBe(a.welcome.room);
-  expect(fresh.welcome.players).toHaveLength(8);
-  expect(fresh.welcome.poses[0].pose).toEqual(pose);
-  expect(await fresh.post("/leave")).toBe(204);
-  expect((await eighth.next()).players).toHaveLength(7);
-  expect(await fresh.next()).toEqual({ type: "closed", code: 4001 });
-  expect(await fresh.post("/leave")).toBe(204);
-  const replacement = await open("Driver9");
-  expect(replacement.welcome.room).toBe(a.welcome.room);
-  expect(replacement.welcome.poses).toHaveLength(0);
+  // the city counter and nearby roster arrive independently.
+  let full, pop;
+  while (!full || !pop) {
+    const packet = await observer.next();
+    if (packet.type === "state") {
+      expect(packet.players.length).toBeLessThanOrEqual(10);
+      if (packet.players.length === 10) full = packet;
+    }
+    if (packet.type === "population" && packet.total >= 14) pop = packet;
+  }
+  expect(new Set(full.players.map(p => p.id)).size).toBe(10);
+  expect(full.players.every(p => /^#[0-9a-f]{6}$/i.test(p.color))).toBe(true);
+  expect(pop.total).toBeGreaterThan(full.players.length);
 });
 
-test("idle, session deadline, voluntary leave and socket close clear the seat", async () => {
+test("idle, session deadline, voluntary leave and socket close clear visible seats", async () => {
   const open = shard();
   const a = await open("Observer");
+  a.send("pose", { pose: at(0) });
   for (const [action, code] of [["/idle", 4000], ["/refresh", 4003], ["leave", 1000], ["close", 1000]]) {
     const b = await open("Friend");
-    expect((await a.next()).players).toHaveLength(2);
+    b.send("pose", { pose: at(0) });
+    await a.next("state", has(b));
     if (action === "leave") b.send("leave");
     else if (action === "close") b.socket.close(1000);
     else expect(await b.post(action)).toBe(204);
-    expect(await a.next()).toEqual({ type: "state", players: a.welcome.players });
-    if (action.startsWith("/")) expect(await b.next()).toEqual({ type: "closed", code });
+    await a.next("state", missing(b));
+    if (action.startsWith("/")) expect(await b.next("closed")).toEqual({ type: "closed", code });
   }
 });
-
 test("rapid reconnections are bounded without evicting the active seat", async () => {
   const open = shard();
   const first = await open("Harbour");
@@ -237,7 +305,7 @@ test("rapid reconnections are bounded without evicting the active seat", async (
   for (let i = 0; i < 9; i++) active = await open("Harbour", first.account);
   await expect(open("Harbour", first.account)).rejects.toThrow("upgrade denied");
   active.send("ping", { echo: 4 });
-  expect((await active.next()).type).toBe("pong");
+  expect((await active.next("pong")).type).toBe("pong");
   expect(active.welcome.me).toBe(first.welcome.me);
   expect(active.welcome.players).toHaveLength(1);
 });
@@ -247,7 +315,7 @@ test("invalid, excessive or non-driving data cannot be broadcast", async () => {
   const a = await open("Observer");
   const car = { vehicle: "gt", track: false, paint: "#dc283a" };
   for (const data of [
-    "invalid", "x".repeat(769), new Uint8Array([0]), JSON.stringify({ type: "chat", text: "hello" }),
+    JSON.stringify({ type: "view", limit: 32 }), "invalid", "x".repeat(769), new Uint8Array([0]), JSON.stringify({ type: "chat", text: "hello" }),
     ...[
       { x: -8000 }, { x: 24 }, { heading: null }, { rpm: 1e9 }, { roadPitch: 23 }, { gear: "1" },
       { vehicle: "gt" }, { paint: car.paint }, { ...car, track: 1 }, { ...car, paint: "#123456" },
@@ -256,12 +324,10 @@ test("invalid, excessive or non-driving data cannot be broadcast", async () => {
       .map(fields => JSON.stringify({ type: "pose", pose: { ...pose, ...fields } })),
   ]) {
     const b = await open("Driver");
-    expect((await a.next()).players).toHaveLength(2);
     b.socket.send(data);
-    expect(await b.next()).toEqual({ type: "close-event", code: 1008 });
-    expect(await a.next()).toEqual({ type: "state", players: a.welcome.players });
+    expect(await b.next("close-event")).toEqual({ type: "close-event", code: 1008 });
   }
   const b = await open("Driver");
   for (let i = 0; i < 32; i++) b.send("away");
-  expect(await b.next()).toEqual({ type: "close-event", code: 1008 });
+  expect(await b.next("close-event")).toEqual({ type: "close-event", code: 1008 });
 });

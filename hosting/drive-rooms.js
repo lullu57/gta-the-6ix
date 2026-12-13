@@ -1,10 +1,10 @@
 import { DurableObject } from "cloudflare:workers";
 import { finishes, isPaint, vehicles } from "../deck/vehicle-options.js";
+import { coverage, home } from "./district.js";
+import { distanceSquared, exitRadius } from "./neighborhood.js";
 
 const colors = finishes.map(([, color]) => color);
 const models = new Set(vehicles.map(([id]) => id).filter(id => id !== "track"));
-const roomLimit = 8;
-const shardLimit = 6 * roomLimit;
 const idleMs = 25_000;
 const refreshMs = 600_000;
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -36,48 +36,53 @@ function cleanPose(value) {
   };
 }
 
-function send(socket, packet) {
-  if (socket.readyState === WebSocket.OPEN) socket.send(packet);
+const socketLimit = 56;
+const frameMs = 80;
+// allow a short network stall to drain in one burst. sustained input stays at 20 hz.
+const burst = 24;
+const publicInfo = ({ id, name, color }) => ({ id, name, color });
+
+function send(socket, message) {
+  if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
 }
 
-function directory(room) {
-  return Array.from(room.values(), ({ id, name, color }) => ({ id, name, color }));
-}
-
-function share(room, message, except) {
-  const packet = JSON.stringify(message);
-  for (const socket of room.keys()) if (socket !== except) send(socket, packet);
-}
-
-// each object is a bounded matchmaking shard. the worker verifies a session on every upgrade.
-// account ids are private, while public ids and colors last only for a seat in one drive.
+// a single socket follows the driver through the city. only public snapshots
+// cross into districts. private identity and session deadlines stay here.
 export class DriveRooms extends DurableObject {
+  clients = new Map();
+  accounts = new Map();
+  joins = new Map();
+  districts = new Map();
+  joining = new Map();
+  nextCount = 0;
+
   constructor(ctx, env) {
     super(ctx, env);
-    this.clients = new Map();
-    this.rooms = new Map();
-    this.joins = new Map();
+    this.host = ctx.id.toString();
     for (const socket of ctx.getWebSockets()) {
       if (socket.readyState === WebSocket.OPEN) this.attach(socket, socket.deserializeAttachment());
     }
+    if (this.clients.size) this.schedule(0);
   }
 
-  attach(socket, player) {
-    if (!this.rooms.has(player.room)) this.rooms.set(player.room, new Map());
-    this.rooms.get(player.room).set(socket, player);
-    this.clients.set(socket, player);
+  attach(socket, driver) {
+    // derived subscriptions are rebuilt on wake. keep socket attachments small.
+    const entry = { socket, driver, seen: new Map(), roster: "", synced: Date.now() };
+    this.clients.set(socket, entry);
+    this.accounts.set(driver.account, entry);
+    this.nextCount = 0;
   }
 
-  match() {
-    // resume the fullest available group, independent of socket restore order.
-    let best;
-    let occupied = 0;
-    for (const [id, room] of this.rooms) {
-      if (room.size >= roomLimit || room.size <= occupied) continue;
-      best = id;
-      occupied = room.size;
+  presence() {
+    return this.env.DISTRICTS.getByName("toronto:presence", { locationHint: "enam" });
+  }
+
+  async reserve(id) {
+    try {
+      return await this.presence().reserve(id);
+    } catch {
+      return colors[parseInt(id[0], 16) % colors.length];
     }
-    return best ?? crypto.randomUUID();
   }
 
   admit(account, now) {
@@ -97,51 +102,54 @@ export class DriveRooms extends DurableObject {
     const url = new URL(request.url);
     const account = request.headers.get("X-Player-Id");
     if (!uuid.test(account) || url.search) return new Response(null, { status: 403 });
-    const [old, previous] = [...this.clients].find(([, p]) => p.account === account) ?? [];
+    const old = this.accounts.get(account);
     if (url.pathname === "/leave" && request.method === "POST") {
-      if (old) this.remove(old, 4001, "signed out");
+      this.joining.delete(account);
+      if (old) this.remove(old.socket, 4001, "signed out");
       return new Response(null, { status: 204 });
     }
     const name = request.headers.get("X-Driver-Name");
     if (url.pathname !== "/drive" || request.method !== "GET" ||
         request.headers.get("Upgrade")?.toLowerCase() !== "websocket" ||
         !name || !/^[a-z0-9 _-]{1,32}$/i.test(name)) return new Response(null, { status: 403 });
-    if (!old && this.clients.size >= shardLimit) return new Response(null, { status: 503 });
-    const now = Date.now();
-    if (!this.admit(account, now)) return new Response(null, { status: 429 });
+    if (!this.admit(account, Date.now())) return new Response(null, { status: 429 });
+    if (!old && this.clients.size >= socketLimit) return new Response(null, { status: 503 });
 
-    // overlapping refreshes keep the seat, last pose and public id without a leave/join flash.
-    const roomId = previous?.room ?? this.match();
-    const seated = Array.from(this.rooms.get(roomId)?.values() ?? []);
-    const player = {
-      account, name, room: roomId,
-      id: previous?.id ?? crypto.randomUUID(),
-      color: previous?.color ?? colors.find(color => !seated.some(p => p.color === color)) ?? colors[0],
+    const id = old?.driver.id ?? crypto.randomUUID();
+    const previous = old?.driver;
+    let color = previous?.color;
+    if (!old) {
+      // a later tab or sign-out invalidates this join during the remote call.
+      this.joining.set(account, id);
+      color = await this.reserve(id);
+      if (this.joining.get(account) !== id) return new Response(null, { status: 409 });
+      this.joining.delete(account);
+      if (this.clients.size >= socketLimit) return new Response(null, { status: 503 });
+    }
+    const now = Date.now();
+    const driver = {
+      account, name, id, color,
       pose: previous?.pose ?? null, timestamp: previous?.timestamp ?? 0,
-      idle: now + idleMs, refresh: now + refreshMs, credits: 12, updated: now,
+      idle: now + idleMs, refresh: now + refreshMs, credits: burst, updated: now, limit: 12, frames: false,
     };
     const [browser, socket] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(socket);
-    socket.serializeAttachment(player);
-    this.attach(socket, player);
-    if (old) this.remove(old, 4002, "connected elsewhere", false);
-    const room = this.rooms.get(roomId);
-    const players = directory(room);
-    const poses = [];
-    for (const { id, pose, timestamp } of room.values()) if (pose) poses.push({ id, pose, timestamp });
-    send(socket, JSON.stringify({ type: "welcome", me: player.id, room: roomId, now, players, poses }));
-    if (!old || name !== previous.name) share(room, { type: "state", players }, socket);
-    if (this.clients.size === 1) await this.ctx.storage.setAlarm(player.idle);
+    socket.serializeAttachment(driver);
+    if (old) this.remove(old.socket, 4002, "connected elsewhere");
+    this.attach(socket, driver);
+    send(socket, { type: "welcome", nearby: true, me: driver.id, now, players: [publicInfo(driver)], poses: [] });
+    this.schedule(10);
+    if (this.clients.size === 1) await this.ctx.storage.setAlarm(driver.idle);
     return new Response(null, { status: 101, webSocket: browser });
   }
 
   webSocketMessage(socket, raw) {
-    const player = this.clients.get(socket);
-    if (!player) return;
+    const entry = this.clients.get(socket);
+    if (!entry) return;
+    const player = entry.driver;
     const now = Date.now();
     if (this.expired(socket, player, now)) return;
-    // allow brief mobile delivery bursts while bounding sustained fan-out.
-    player.credits = Math.min(12, player.credits + (now - player.updated) / 50) - 1;
+    player.credits = Math.min(burst, player.credits + (now - player.updated) / 50) - 1;
     player.updated = now;
     const invalid = () => this.remove(socket, 1008, "invalid drive message");
     if (player.credits < 0 || typeof raw !== "string" || raw.length > 768) return invalid();
@@ -151,27 +159,152 @@ export class DriveRooms extends DurableObject {
     } catch {
       return invalid();
     }
-    const room = this.rooms.get(player.room);
-    const id = player.id;
     if (msg?.type === "leave") return this.remove(socket);
     if (msg?.type === "ping" && Number.isFinite(msg.echo)) {
-      send(socket, JSON.stringify({ type: "pong", echo: msg.echo, now }));
+      send(socket, { type: "pong", echo: msg.echo, now });
+    } else if (msg?.type === "view" && !player.frames &&
+               Number.isInteger(msg.limit) && msg.limit >= 1 && msg.limit <= 31) {
+      player.frames = true;
+      player.limit = msg.limit;
     } else if (msg?.type === "away") {
-      if (player.pose) share(room, { type: "away", id }, socket);
       player.pose = null;
+      this.deliver(entry, [], now);
+      this.schedule(frameMs);
     } else if (msg?.type === "pose") {
       const pose = cleanPose(msg.pose);
       if (!pose) return invalid();
       player.pose = pose;
-      player.timestamp = now;
-      if (pose.paint && pose.paint !== player.color) {
-        player.color = pose.paint;
-        share(room, { type: "state", players: directory(room) });
-      }
-      share(room, { type: "pose", id, pose, timestamp: now }, socket);
+      player.timestamp = Math.max(now, player.timestamp + 1);
+      if (pose.paint) player.color = pose.paint;
+      this.schedule(frameMs);
     } else return invalid();
     player.idle = now + idleMs;
     socket.serializeAttachment(player);
+  }
+
+  // coalesce movement from a socket host into one exchange per touched district.
+  // never queue ticks behind a slow exchange. quiet streets poll less often.
+  schedule(delay) {
+    const due = Date.now() + delay;
+    if (this.timer && this.due <= due) return;
+    clearTimeout(this.timer);
+    this.due = due;
+    this.timer = setTimeout(() => this.tick(), delay);
+  }
+
+  tick() {
+    this.timer = null;
+    const now = Date.now();
+    const groups = new Map();
+    const viewers = new Map();
+    for (const entry of this.clients.values()) {
+      const { driver } = entry;
+      const { id, pose, timestamp, limit } = driver;
+      if (!pose) continue;
+      viewers.set(id, entry);
+      const district = home(pose);
+      for (const key of coverage(pose)) {
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push({ ...publicInfo(driver), pose, timestamp, limit: key === district ? limit : 0 });
+      }
+    }
+    // explicitly withdraw a host's last driver from a district on exit.
+    for (const key of this.districts.keys()) if (!groups.has(key)) groups.set(key, []);
+    if (now >= this.nextCount && !this.counting) {
+      this.nextCount = now + 3000;
+      this.counting = true;
+      this.ctx.waitUntil(this.count().catch(() => {
+        // a missed population count should never stop movement.
+      }).finally(() => { this.counting = false; }));
+    }
+    let delay = 300;
+    for (const [key, group] of groups) {
+      // at most one request per district in flight. drop intermediate samples
+      // behind a slow district instead of blocking the entire socket host.
+      const link = this.districts.get(key) ?? { since: 0, due: 0, busyUntil: 0 };
+      if (link.pending) {
+        delay = frameMs;
+        continue;
+      }
+      if (group.length !== link.size || group.some(p => p.timestamp >= link.since)) link.busyUntil = now + 500;
+      const due = link.busyUntil > now ? link.since + frameMs : link.due;
+      if (group.length && now < due) {
+        delay = Math.min(delay, due - now);
+        continue;
+      }
+      link.since = now;
+      link.size = group.length;
+      link.due = now + (group.some(p => p.limit) ? 260 : 1200);
+      link.pending = true;
+      this.districts.set(key, link);
+      this.ctx.waitUntil(this.exchange(key, group, viewers, link).catch(() => {
+        // a broken stub must be replaced before the next exchange.
+        link.stub = null;
+      }).finally(() => {
+        link.pending = false;
+        if (!group.length) this.districts.delete(key);
+        else if (link.busyUntil > Date.now()) this.schedule(Math.max(10, link.since + frameMs - Date.now()));
+      }));
+      if (link.busyUntil > now) delay = frameMs;
+    }
+    for (const entry of viewers.values()) {
+      if (entry.seen.size && now - entry.synced > 2500) this.deliver(entry, [], now);
+    }
+    if (viewers.size || this.districts.size || !this.nextCount) this.schedule(delay);
+    else if (this.clients.size) this.schedule(3000);
+  }
+
+  async count() {
+    const seats = Array.from(this.clients.values(), ({ driver }) => [driver.id, driver.color]);
+    const total = await this.presence().population(this.host, seats);
+    for (const entry of this.clients.values()) {
+      if (entry.total === total) continue;
+      entry.total = total;
+      send(entry.socket, { type: "population", total });
+    }
+  }
+
+  async exchange(key, group, viewers, link) {
+    link.stub ??= this.env.DISTRICTS.getByName(key, { locationHint: "enam" });
+    const { rows, peers } = await link.stub.exchange(this.host, group);
+    const now = Date.now();
+    for (const [id, ids] of rows) {
+      const entry = viewers.get(id);
+      if (!entry || !this.clients.has(entry.socket)) continue;
+      const { driver } = entry;
+      if (!driver.pose || home(driver.pose) !== key) continue;
+      const visible = ids.map(id => peers.get(id)).filter(peer =>
+        distanceSquared(driver, peer) <= exitRadius ** 2);
+      if (this.deliver(entry, visible.slice(0, driver.limit), now)) link.busyUntil = now + 500;
+    }
+  }
+
+  deliver(entry, visible, now) {
+    const { socket, driver, seen } = entry;
+    entry.synced = now;
+    // keep the roster stable when two nearby cars trade places.
+    const roster = driver.color + visible.map(p => p.id + p.color + p.name).sort().join("|");
+    if (roster !== entry.roster) {
+      entry.roster = roster;
+      const ids = new Set(visible.map(p => p.id));
+      for (const id of seen.keys()) if (!ids.has(id)) seen.delete(id);
+      send(socket, { type: "state", players: [publicInfo(driver), ...visible.map(publicInfo)] });
+    }
+    const poses = [];
+    for (const [rank, peer] of visible.entries()) {
+      const { id, pose, timestamp } = peer;
+      const last = seen.get(id);
+      if (last?.timestamp === timestamp) continue;
+      const distance = distanceSquared(driver, peer);
+      const delay = distance > 165 ** 2 || rank >= 16 ? 240 : distance > 85 ** 2 || rank >= 8 ? 145 : 0;
+      if (last && now - last.sent < delay) continue;
+      seen.set(id, { timestamp, sent: now });
+      poses.push({ id, pose, timestamp });
+    }
+    if (!poses.length) return;
+    if (driver.frames) send(socket, { type: "frame", poses });
+    else for (const pose of poses) send(socket, { type: "pose", ...pose });
+    return true;
   }
 
   expired(socket, player, now) {
@@ -181,17 +314,15 @@ export class DriveRooms extends DurableObject {
     return true;
   }
 
-  remove(socket, code = 1000, reason = "", announce = true) {
-    const player = this.clients.get(socket);
-    if (!player) return;
+  remove(socket, code = 1000, reason = "") {
+    const entry = this.clients.get(socket);
+    if (!entry) return;
     this.clients.delete(socket);
-    const room = this.rooms.get(player.room);
-    room.delete(socket);
-    if (!room.size) this.rooms.delete(player.room);
-    else if (announce) share(room, { type: "state", players: directory(room) });
+    this.accounts.delete(entry.driver.account);
+    this.nextCount = 0;
+    this.schedule(10);
     if (socket.readyState === WebSocket.OPEN) {
-      // the browser may wait for transport teardown before firing its close event.
-      if (code === 4000 || code === 4001 || code === 4003) socket.send(JSON.stringify({ type: "closed", code }));
+      if (code === 4000 || code === 4001 || code === 4003) send(socket, { type: "closed", code });
       socket.close(code, reason);
     }
   }
@@ -202,8 +333,9 @@ export class DriveRooms extends DurableObject {
   async alarm() {
     const now = Date.now();
     let next = Infinity;
-    for (const [socket, player] of this.clients) {
-      if (!this.expired(socket, player, now)) next = Math.min(next, player.idle, player.refresh);
+    for (const [socket, entry] of this.clients) {
+      const driver = entry.driver;
+      if (!this.expired(socket, driver, now)) next = Math.min(next, driver.idle, driver.refresh);
     }
     if (Number.isFinite(next)) await this.ctx.storage.setAlarm(next);
   }

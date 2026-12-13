@@ -30,7 +30,12 @@ try {
     page.on("websocket", socket => {
       if (new URL(socket.url()).pathname !== "/drive") return;
       socket.on("framereceived", ({ payload }) => {
-        if (typeof payload === "string") frames[i].push(JSON.parse(payload));
+        if (typeof payload !== "string") return;
+        const packet = JSON.parse(payload);
+        frames[i].push(packet);
+        if (packet.type === "frame") {
+          for (const move of packet.poses) frames[i].push({ type: "pose", ...move });
+        }
       });
     });
     step = "open sign-in " + i;
@@ -101,17 +106,19 @@ try {
     assert(!JSON.stringify(batch).includes("@example.invalid"));
     assert(batch.some(m => m.type === "welcome"));
   }
+  for (let i = 0; i < 50 && !frames[1].some(m => m.type === "pose" && m.pose.speed > 0); i++) await Bun.sleep(50);
   assert(frames[1].some(m => m.type === "pose" && m.pose.speed > 0));
+  assert(frames.every(batch => batch.some(m => m.type === "frame")));
   step = "pause and return to the same public drive";
   await car.keyboard.press("Escape");
   await car.locator(".game-pause[open] .pause-online").waitFor();
   const stopped = await car.getByTestId("city-pose").textContent();
-  const away = () => frames[1].findLastIndex(m => m.type === "away");
-  for (let i = 0; i < 50 && away() < 0; i++) await car.waitForTimeout(100);
-  assert(away() >= 0);
+  await mobile.waitForFunction(() => document.querySelectorAll("#drive-players li").length === 1);
+  const away = frames[1].findLastIndex(m => m.type === "state" && m.players.length === 1);
+  assert(away >= 0);
   await car.waitForTimeout(250);
   assert.equal(await car.getByTestId("city-pose").textContent(), stopped);
-  const returned = () => frames[1].slice(away() + 1).some(m => m.type === "pose");
+  const returned = () => frames[1].slice(away + 1).some(m => m.type === "pose");
   assert(!returned());
   await car.keyboard.press("Escape");
   for (let i = 0; i < 50 && !returned(); i++) await car.waitForTimeout(100);

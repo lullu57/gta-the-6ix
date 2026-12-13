@@ -12,6 +12,7 @@
   padding: 0 14px !important;
   font-size: 13px !important;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .online-drive i, .online-drive li::before {
   content: "";
@@ -27,6 +28,7 @@
 }
 .online-drive li::before {
   box-shadow: 0 0 0 1px #ffffff80;
+  flex: none;
 }
 .online-drive button[aria-expanded="true"] svg {
   transform: rotate(180deg);
@@ -45,6 +47,12 @@
   padding: 14px;
   font-size: 14px;
 }
+.online-drive section strong {
+  color: #a4fae6;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
 .online-drive section[hidden],
 [data-clean] .online-drive,
 [data-flight="true"] .online-drive,
@@ -54,6 +62,9 @@
 }
 .online-drive ul {
   overflow: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+  max-height: 270px;
   touch-action: pan-y;
   list-style: none;
   padding: 0;
@@ -64,9 +75,12 @@
   align-items: center;
   gap: 10px;
   padding: 5px 1px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
 }
 .online-drive nav {
   display: flex;
+  flex: none;
   gap: 8px;
 }
 .road-view .online-drive a {
@@ -95,9 +109,9 @@
     right: 58px;
   }
   .road-view .online-drive button {
-    max-width: calc(100vw - 242px);
-    padding: 0 10px !important;
-    gap: 6px;
+    max-width: calc(100vw - 240px);
+    padding: 0 9px !important;
+    gap: 5px;
   }
   .road-view .online-drive button span {
     overflow: hidden;
@@ -107,8 +121,11 @@
   .online-drive section {
     right: -47px;
   }
+  .online-drive ul {
+    max-height: clamp(60px, round(down, 100dvh - 409px, 30px), 270px);
+  }
 }
-@media (max-width: 350px) {
+@media (max-width: 357px) {
   .road-view .online-drive {
     top: 151px;
     right: 11px;
@@ -120,16 +137,20 @@
     right: 0;
     max-height: calc(100dvh - 242px);
   }
+  .online-drive ul {
+    max-height: clamp(60px, round(down, 100dvh - 500px, 30px), 270px);
+  }
 }
 @media (pointer: coarse) and (max-height: 520px) {
   .online-drive section {
     padding: 10px 12px;
-    max-height: max(86px, calc(100dvh - 254px));
+    max-height: max(112px, calc(100dvh - 247px));
   }
-  .online-drive section strong {
-    display: none;
+  .online-drive li {
+    padding: 3px 1px;
   }
   .online-drive ul {
-    margin-top: 0;
+    margin: 4px 0;
+    max-height: max(26px, round(down, 100dvh - 319px, 26px));
   }
 }
