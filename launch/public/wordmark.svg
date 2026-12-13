@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 548 120" fill="#fffdf8">
+  <title>The 6ix</title>
+  <g transform="translate(26 0) skewX(-12)" fill-rule="evenodd">
+    <path d="M0 0H83V25H55V120H27V25H0Z"/>
+    <path transform="translate(89)" d="M0 0H28V46H55V0H83V120H55V71H28V120H0Z"/>
+    <path transform="translate(181)" d="M0 0H78V24H28V47H70V71H28V96H78V120H0Z"/>
+    <g fill="#70ffda">
+      <path transform="translate(294)" d="M0 18L18 0H84V24H33L28 29V45H69L85 61V102L67 120H18L0 102ZM28 68V92L33 97H52L57 92V73L52 68Z"/>
+      <path transform="translate(388)" d="M0 0H28V120H0Z"/>
+      <path transform="translate(421)" d="M0 0H31L47 36L64 0H94L63 59L95 120H63L46 82L29 120H-1L30 59Z"/>
+    </g>
+  </g>
+</svg>

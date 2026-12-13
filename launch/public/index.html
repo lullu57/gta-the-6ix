@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>The 6ix | Toronto, playable in your browser</title>
+  <meta name="description" content="Race down Queen Street, catch the 501 in a snowstorm and take off from Billy Bishop. Play The 6ix, an open-world Toronto driving and flight game.">
+  <meta name="theme-color" content="#0b0d10">
+  <meta property="og:title" content="The 6ix | Toronto is your playground">
+  <meta property="og:description" content="Race the streets and fly the skyline of Toronto. Play right in your browser.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="./media/cover.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="mark.svg">
+  <link rel="preload" href="media/skyline.jpg" as="image" fetchpriority="high">
+  <link rel="preload" href="fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="page.js"></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" hidden>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="go" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 2 22 12 5 22Z"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 4v16m8-16v16"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+    <symbol id="pin" viewBox="0 0 24 24"><path d="M19.5 10C19.5 15 12 22 12 22S4.5 15 4.5 10a7.5 7.5 0 0 1 15 0Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+  </svg>
+  <main>
+    <section class="hero" id="home" aria-label="The 6ix">
+      <div class="screen" aria-hidden="true">
+        <video muted playsinline loop poster="media/skyline.jpg" data-scene="skyline"></video>
+      </div>
+      <header>
+        <a class="brand" href="#home" aria-label="The 6ix home"><img src="mark.svg" width="57" height="46" alt=""></a>
+        <nav aria-label="Main">
+          <a class="active" href="#home">Overview</a>
+          <a href="#explore">Explore</a>
+          <button data-open="controls">Controls</button>
+        </nav>
+        <button class="sound" aria-pressed="false" aria-label="Background sound">
+          <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          <span>Sound off</span>
+        </button>
+        <a class="btn start" href="./play/">Play now <svg><use href="#go"/></svg></a>
+      </header>
+      <div class="intro">
+        <div class="eyebrow"><span class="slashes"></span>Greater Toronto Area</div>
+        <h1><img src="wordmark.svg" alt="The 6ix" width="548" height="120"></h1>
+        <p>Race downtown. Fly the skyline.<br>Explore Toronto in your browser.</p>
+        <button class="btn watch" data-open="cinema"><svg><use href="#play"/></svg>Watch trailer<span>1:00</span></button>
+      </div>
+      <div class="lower">
+        <a class="discover" href="#explore"><span><svg><use href="#arrow"/></svg></span>Explore the city</a>
+        <div class="picker">
+          <div class="location" aria-live="polite"><svg><use href="#pin"/></svg><span>CN Tower</span></div>
+          <div class="frames" role="group" aria-label="Choose the view">
+            <button data-view="skyline" aria-label="CN Tower" aria-pressed="true"><img src="media/skyline-small.jpg" alt=""></button>
+            <button data-view="expressway" aria-label="Gardiner Expressway" aria-pressed="false"><img src="media/expressway-small.jpg" alt=""></button>
+            <button data-view="queen" aria-label="Queen Street" aria-pressed="false"><img src="media/queen-small.jpg" alt=""></button>
+            <button data-view="harbour" aria-label="Toronto Harbour" aria-pressed="false"><img src="media/harbour-small.jpg" alt=""></button>
+          </div>
+          <button class="motion" aria-label="Pause background"><svg><use href="#pause"/></svg></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="explore" id="explore" aria-labelledby="explore-title">
+      <div class="eyebrow"><span class="slashes"></span>Explore the city</div>
+      <h2 id="explore-title">Toronto is your <em>playground.</em></h2>
+      <div class="features">
+        <div class="still"><img loading="lazy" width="1920" height="1080" src="media/drive.jpg" alt="A red Vector GT on Queen Street"></div>
+        <div class="activities">
+          <details name="mode" open data-image="drive" data-alt="A red Vector GT on Queen Street">
+            <summary>Street racing</summary>
+            <p>Line up against three rivals on Queen Street. Slip past them on the straight, then use the handbrake to slide through a turn.</p>
+            <button data-open="controls"><kbd>R</kbd> City events</button>
+          </details>
+          <details name="mode" data-image="cockpit" data-alt="The dashboard and windscreen of the Vector GT in a downpour">
+            <summary>Behind the wheel</summary>
+            <p>Get in the driver’s seat, turn the weather to rain and take the Gardiner at dusk. Watch the city lights sweep across the windshield.</p>
+            <button data-open="controls"><kbd>I</kbd> Driver view</button>
+          </details>
+          <details name="mode" data-image="subway" data-alt="A Line 1 train pulling into Union Station">
+            <summary>Life on the TTC</summary>
+            <p>Leave the car behind. Follow the red 501 streetcar through a snowstorm on Queen or head underground for a ride on Line 1.</p>
+            <button data-open="controls"><kbd>B</kbd> Transit</button>
+          </details>
+          <details name="mode" data-image="fly" data-alt="Banking over Rogers Centre with the CN Tower in view">
+            <summary>Above the islands</summary>
+            <p>Take off from Billy Bishop in a Dash 8 and bank toward the waterfront. For a bigger jet, start at Pearson in an A220.</p>
+            <button data-open="controls"><kbd>F</kbd> Fly from Billy Bishop</button>
+          </details>
+        </div>
+      </div>
+    </section>
+    <section class="last">
+      <img loading="lazy" src="media/snow.jpg" width="1920" height="1080" alt="Three cars racing down a snowy street in Toronto">
+      <div>
+        <h2>Meet you on <em>Queen.</em></h2>
+        <a href="./play/" class="btn start">Play now <svg><use href="#go"/></svg></a>
+        <button class="text-link" data-open="controls">View controls</button>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <a href="#home" aria-label="Back to top"><img src="wordmark.svg" width="117" height="26" alt="The 6ix"></a>
+    <span>Built with Exact</span>
+    <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+    <button data-open="credits">Credits</button>
+  </footer>
+  <dialog id="cinema" aria-label="The 6ix official trailer">
+    <button class="dismiss" aria-label="Close trailer"><svg><use href="#close"/></svg></button>
+    <video controls playsinline preload="none" poster="media/cover.jpg" src="media/trailer.mp4" aria-label="One minute of The 6ix with original music and gameplay sounds">
+      <track kind="captions" src="media/trailer.vtt" srclang="en" label="English">
+    </video>
+    <a href="media/trailer.mp4" download="The-6ix-Trailer.mp4">Download trailer</a>
+  </dialog>
+  <dialog id="controls" class="sheet" aria-labelledby="keys">
+    <button class="dismiss" aria-label="Close controls"><svg><use href="#close"/></svg></button>
+    <h2 id="keys">Controls</h2>
+    <p>Start on Bremner Boulevard beside Rogers Centre. Use the on-screen controls, a keyboard or a gamepad.</p>
+    <dl>
+      <div><dt>Accelerate / brake</dt><dd><kbd>W</kbd> <kbd>S</kbd></dd></div>
+      <div><dt>Steer</dt><dd><kbd>A</kbd> <kbd>D</kbd></dd></div>
+      <div><dt>Handbrake</dt><dd><kbd>Space</kbd></dd></div>
+      <div><dt>Look around</dt><dd>Drag</dd></div>
+      <div><dt>Driver view / cycle cameras</dt><dd><kbd>I</kbd> <kbd>C</kbd></dd></div>
+      <div><dt>Map / city events</dt><dd><kbd>M</kbd> <kbd>R</kbd></dd></div>
+      <div><dt>Garage when stopped</dt><dd><kbd>V</kbd></dd></div>
+      <div><dt>Walk / go inside</dt><dd><kbd>E</kbd> <kbd>J</kbd></dd></div>
+      <div><dt>Transit / time of day</dt><dd><kbd>B</kbd> <kbd>N</kbd></dd></div>
+      <div><dt>Billy Bishop / Pearson</dt><dd><kbd>F</kbd> <kbd>P</kbd></dd></div>
+      <div><dt>Controller guide</dt><dd><kbd>K</kbd></dd></div>
+    </dl>
+    <p>Use a browser with WebGPU and WebGL 2 enabled. Hold W through liftoff when flying.</p>
+    <a href="./play/" class="btn start">Play now <svg><use href="#go"/></svg></a>
+  </dialog>
+  <dialog id="credits" class="sheet" aria-labelledby="about">
+    <button class="dismiss" aria-label="Close credits"><svg><use href="#close"/></svg></button>
+    <h2 id="about">Credits</h2>
+    <p>The 6ix is an independent game set in Toronto, built with Exact. The footage includes in-engine cinematic replays. The original score is “Last Exit East”.</p>
+    <p>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Contains information licensed under the <a href="https://open.toronto.ca/open-data-licence/">Open Government Licence – Toronto</a>.</p>
+    <p>Vector GT and Vector R adapt <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept">Car Concept</a> by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. The game changes the branding, finish, lights, plates and wheel rigging.</p>
+    <p>Additional cars from Mint. Environments and textures from Poly Haven. Type set in <a href="fonts/manrope-license.txt">Manrope</a> and <a href="fonts/anton-license.txt">Anton</a>.</p>
+  </dialog>
+  <audio preload="none" loop src="media/ambience.m4a"></audio>
+</body>
+</html>
