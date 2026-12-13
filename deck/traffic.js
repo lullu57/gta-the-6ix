@@ -246,6 +246,7 @@ const paints = [0xf3f6f8, 0x355682, 0xf3f0ea, 0x273949, 0x89817c, 0xa03939, 0xab
 const crossover = [0xc12a30, 0x9aacbc, 0x272a30, 0xecdfba, 0x1b4263, 0xa2221d].map((t) => new T.Color(t));
 
 export function createTraffic(scene, district, cars, trafficData, services) {
+  let fleet = [];
   const streetCapacity = 32;
   const elevatedCapacity = place.key === "toronto-drive" ? 32 : 0;
   const expressway = elevatedCapacity && gardinerFlow(elevatedCapacity);
@@ -320,7 +321,7 @@ export function createTraffic(scene, district, cars, trafficData, services) {
       transfer(flight || pose.spectating || pose.replay ? null : pose, streets, dt, (hit) =>
         trafficImpact([++contacts, ...hit.map((n) => n.toFixed(5))].join(",")),
       );
-    const fleet = expressway && !closedRoad ? streets.concat(expressway(pose, dt, flight)) : streets;
+    fleet = expressway && !closedRoad ? streets.concat(expressway(pose, dt, flight)) : streets;
     const { lights } = sunlight(hour);
     frontColor.setRGB(0.35 + 0.85 * lights, 0.4 + 0.82 * lights, 0.46 + 0.72 * lights);
     spill.material.opacity = lights;
@@ -434,6 +435,9 @@ export function createTraffic(scene, district, cars, trafficData, services) {
     dispose,
     signal: flow.signal,
     obstacles: flow.obstacles,
+    get fleet() {
+      return fleet;
+    },
     get count() {
       return count;
     },

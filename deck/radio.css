@@ -1,0 +1,363 @@
+.car-radio {
+  --dial: #9ff3df;
+  --sky: #8786eb;
+  --sun: #ffbb78;
+  --ink: #17254c;
+  position: absolute;
+  z-index: 12;
+  left: 45%;
+  top: 20px;
+  transform: translateX(-50%);
+  color: #f8fbff;
+  font:
+    500 13px/1.25 -apple-system,
+    BlinkMacSystemFont,
+    system-ui,
+    sans-serif;
+  cursor: default;
+}
+.car-radio[data-station="junction"] {
+  --dial: #ffb789;
+  --sky: #eb845f;
+  --sun: #ffe294;
+  --ink: #4b2232;
+}
+.car-radio[data-station="islands"] {
+  --dial: #a1dbff;
+  --sky: #74d9e1;
+  --sun: #fff3ae;
+  --ink: #115069;
+}
+:is([data-walking="true"], [data-flight="true"], [data-clean], [data-transit]) .car-radio,
+.road-view:is([data-garage], [data-replay], [data-transit-open="true"]) .car-radio,
+.road-view:has(
+    .atlas[aria-expanded="true"],
+    .event-picker:not([hidden]),
+    .event-result:not([hidden]),
+    .time-panel:not([hidden]),
+    .loading
+  )
+  .car-radio,
+.car-radio [hidden] {
+  display: none !important;
+}
+.fm-name {
+  white-space: nowrap;
+}
+.fm-title:not(:empty) {
+  color: #d0dce8;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 12px;
+  max-width: 128px;
+  text-overflow: ellipsis;
+  border-left: 1px solid #ffffff42;
+  padding-left: 9px;
+}
+.fm-meter {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--dial);
+  height: 18px;
+}
+.fm-meter i {
+  background: currentColor;
+  border-radius: 2px;
+  width: 2px;
+  height: 7px;
+}
+.fm-meter i:nth-child(2n) {
+  height: 13px;
+  animation-delay: -0.3s;
+}
+.fm-meter i:nth-child(3) {
+  height: 18px;
+  animation-delay: -0.6s;
+}
+.fm-meter i:nth-child(4) {
+  animation-delay: -0.2s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .on-air .fm-meter i {
+    animation-name: fm-pulse;
+    animation-duration: 0.7s;
+    animation-iteration-count: infinite;
+  }
+}
+@keyframes fm-pulse {
+  0%,
+  100% {
+    transform: scaleY(0.45);
+  }
+  40% {
+    transform: scaleY(1);
+  }
+  60% {
+    transform: scaleY(0.75);
+  }
+}
+.fm-panel {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 9px);
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: min(352px, 100vw - 24px);
+  background: linear-gradient(150deg, #1b2d44f7, #0b1523fa 70%);
+  border-radius: 23px;
+  box-shadow:
+    inset 0 0 0 1px #ffffff26,
+    0 12px 36px #0005;
+  padding: 10px 17px 12px;
+  font-variant-numeric: tabular-nums;
+}
+.fm-panel header,
+.fm-panel footer,
+.fm-current,
+.fm-panel label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.fm-brand {
+  letter-spacing: 2px;
+  font-size: 12px;
+  font-weight: 800;
+  margin-right: auto;
+}
+.fm-brand b,
+.fm-status,
+.car-radio .fm-power[aria-pressed="true"] svg {
+  color: var(--dial);
+}
+.fm-panel button svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.road-view .car-radio .fm-panel button {
+  background: #ffffff0d !important;
+  box-shadow: inset 0 0 0 1px #ffffff12;
+  height: 38px;
+  min-width: 38px;
+  padding: 0 !important;
+}
+.road-view .car-radio .fm-panel button:hover {
+  background: #ffffff20 !important;
+}
+.fm-current {
+  gap: 13px;
+  padding: 13px 0 15px;
+}
+.fm-art {
+  width: 68px;
+  border-radius: 12px;
+  background: var(--sky);
+  flex-shrink: 0;
+}
+.fm-current div {
+  min-width: 0;
+}
+.fm-status {
+  font-size: 10px;
+  font-weight: 720;
+  text-transform: uppercase;
+  letter-spacing: 1.3px;
+}
+.fm-current strong {
+  display: block;
+  font-size: 18px;
+  letter-spacing: -0.5px;
+  margin: 4px 0 2px;
+  line-height: 1.12;
+}
+.fm-current span,
+.fm-panel label span,
+.fm-panel footer {
+  color: #bdcddd;
+}
+.fm-skip {
+  margin-left: auto;
+}
+.fm-stations {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 11px;
+}
+.road-view .car-radio .fm-stations button {
+  flex-direction: column;
+  height: 56px;
+  gap: 1px;
+  font-size: 11px !important;
+  border-radius: 13px;
+}
+.road-view .car-radio .fm-stations button[aria-pressed="true"] {
+  color: #101c28;
+  background: var(--dial) !important;
+}
+.fm-stations b {
+  font-size: 16px;
+  font-weight: 720;
+}
+.fm-panel label {
+  height: 35px;
+  justify-content: space-between;
+}
+.fm-panel label span {
+  width: 37px;
+  text-align: right;
+  font-size: 12px;
+}
+.fm-panel input[type="range"] {
+  appearance: none;
+  -webkit-appearance: none;
+  background: linear-gradient(to right, var(--dial) var(--level), #ffffff30 var(--level)) center/100% 4px
+    no-repeat;
+  width: calc(100% - 100px);
+  margin: 0 0 0 auto;
+  height: 100%;
+  cursor: pointer;
+  touch-action: none;
+}
+.fm-panel input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 15px;
+  height: 15px;
+  background: white;
+  border-radius: 50%;
+}
+.fm-panel footer {
+  border-top: 1px solid #ffffff1f;
+  margin-top: 8px;
+  padding-top: 9px;
+  justify-content: space-between;
+  font-size: 12px;
+}
+.road-view .car-radio .fm-panel .fm-horn {
+  font-size: 13px !important;
+  padding: 0 15px !important;
+}
+.road-view:has(.timing:not([hidden])) .car-radio {
+  top: auto;
+  bottom: 26px;
+  left: 50%;
+}
+.road-view:has(.timing:not([hidden])) .fm-panel {
+  top: auto;
+  bottom: calc(100% + 9px);
+}
+.road-view:has(.timing:not([hidden])) .road-help {
+  display: none;
+}
+@media (max-width: 1320px), (max-height: 540px), (pointer: coarse) {
+  .road-view .car-radio,
+  .road-view:has(.timing:not([hidden])) .car-radio {
+    left: 50%;
+    top: auto;
+    bottom: max(28px, env(safe-area-inset-bottom));
+  }
+  .car-radio .fm-panel {
+    top: auto;
+    bottom: calc(100% + 9px);
+  }
+  .road-view:has(.car-radio) .road-help {
+    display: none;
+  }
+}
+@media (pointer: coarse), (max-width: 700px) {
+  .car-radio .fm-title,
+  .fm-panel footer span,
+  .fm-horn kbd {
+    display: none;
+  }
+  .road-view .car-radio .fm-panel .fm-horn {
+    width: 100%;
+  }
+  .road-view .car-radio .fm-toggle {
+    padding: 0 13px !important;
+    font-size: 13px !important;
+  }
+  .road-view .car-radio,
+  .road-view:has(.timing:not([hidden])) .car-radio {
+    bottom: max(40px, env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 360px) {
+  .fm-name {
+    display: none;
+  }
+  .fm-art {
+    width: 53px;
+  }
+  .fm-current strong {
+    font-size: 16px;
+  }
+}
+@media (pointer: coarse) and (min-height: 521px) {
+  .road-view .car-radio .fm-panel,
+  .road-view:has(.timing:not([hidden])) .fm-panel {
+    bottom: clamp(100px, 100vh - 535px, 174px);
+  }
+}
+@media (pointer: coarse) and (max-height: 704px) and (max-width: 920px) {
+  [data-testid="world"]:has(.fm-panel:not([hidden])) :is([data-testid="dashboard"], .tach) {
+    visibility: hidden;
+  }
+}
+@media (max-height: 520px) {
+  .road-view .car-radio,
+  .road-view:has(.timing:not([hidden])) .car-radio {
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 615px) {
+  .fm-panel {
+    padding: 7px 14px;
+  }
+  .fm-current {
+    padding: 6px 0;
+    gap: 10px;
+  }
+  .fm-current strong {
+    font-size: 16px;
+  }
+  .fm-art {
+    width: 51px;
+  }
+  .fm-stations {
+    margin-bottom: 4px;
+  }
+  .road-view .car-radio .fm-stations button {
+    height: 46px;
+  }
+  .fm-panel label {
+    height: 30px;
+  }
+  .fm-panel footer {
+    padding-top: 4px;
+    margin-top: 3px;
+  }
+}
+@media (max-height: 410px) {
+  .fm-panel footer {
+    position: absolute;
+    top: 7px;
+    right: 108px;
+    padding: 0;
+    margin: 0;
+    border: 0;
+  }
+  .fm-panel footer span,
+  .fm-horn kbd {
+    display: none;
+  }
+  .road-view .car-radio .fm-panel .fm-horn {
+    padding: 0 10px !important;
+  }
+}

@@ -55,10 +55,10 @@ export function subwayAudio() {
     });
   }
 
-  function play(t, velocity, door, onboard, enabled) {
+  function play(t, velocity, door, onboard, level) {
     const last = lastTime;
     lastTime = t;
-    if (!enabled || document.hidden) {
+    if (!level || document.hidden) {
       mute();
       return;
     }
@@ -74,7 +74,7 @@ export function subwayAudio() {
     const now = context.currentTime,
       v = Math.min(1, velocity / 19.4);
     const hiss = 4 * door * (1 - door);
-    master.gain.setTargetAtTime(onboard ? 0.72 : 1, now, 0.07);
+    master.gain.setTargetAtTime((onboard ? 0.72 : 1) * level, now, 0.07);
     fan.setTargetAtTime(0.029, now, 0.12);
     low.setTargetAtTime(0.66 * v + 0.018, now, 0.05);
     high.setTargetAtTime(0.04 * v + 0.063 * hiss, now, 0.037);

@@ -78,6 +78,9 @@ All four games use the same map controls. Use the crosshair to find your positio
 | W / S and A / D on foot | Walk forward or backward and turn. The gold dot marks the parked car. |
 | V or Garage | When stopped in free drive, choose a car, change its paint or repair damage. |
 | I | Switch between the driver's seat and chase view. |
+| O or the radio dial | Open the tuner, skip the song, switch the radio off or adjust music and effects separately. |
+| [ / ] | Previous or next station while driving. These keys still control simulation speed in flight. |
+| Z or Horn in the tuner | Sound the car horn. |
 | G / Shift+G | In street mode, jump to the eastbound or westbound Gardiner approach. |
 | J | Enter the place shown nearby, ride the lift or take the ferry. Escape returns to the street. |
 | C | Cycle through chase, driver and cinematic cameras. |
@@ -90,7 +93,19 @@ All four games use the same map controls. Use the crosshair to find your positio
 | R or Races | Open City events, choose a solo time trial, play Street scramble or return to free drive. |
 | Restart | Reset the car, parked vehicles and street furniture, then return to Bremner in chase view. |
 
-On a touchscreen, drag the drive stick up or down for speed and sideways for steering. The Brake button applies the handbrake. After getting out, the stick controls walking. The speaker button toggles synthesized engine, tyre and impact sounds, which begin on the first driving input.
+On a touchscreen, drag the drive stick up or down for speed and sideways for steering. The Brake button applies the handbrake. After getting out, the stick controls walking. Tap the radio dial between those controls to change the music.
+
+### The 6ix FM
+
+Start driving or tap the speaker to enable sound. The speaker mutes everything. The power button inside the tuner turns off just the music. The browser remembers your mix, station and song. Music pauses when you leave your car, fly or ride transit, then resumes when you return. Pausing the game or leaving the tab silences both music and effects.
+
+| Station | Style | Original tracks |
+| --- | --- | --- |
+| 88.6 Afterhours | House and synthwave | Gardiner Glow, Last Ferry |
+| 94.9 Junction | Hip-hop and R&B | Westbound Glass, Warm Signal |
+| 103.5 Islands | Funk and soul | Hanlan’s Point, Lanterns on the Lake |
+
+Each station cycles through two original instrumentals. The game streams one track at a time. The in-game artist names are fictional. The [scores and synthesizers](scene/music/) need only uv and FFmpeg to render again. For example, run `uv run scene/music/islands.py` from the checkout to rebuild the Islands tracks.
 
 ### Gamepad and phone
 
@@ -257,6 +272,7 @@ bun exact.mjs contract build app.contract --json
 bun exact.mjs test web
 # run against the local game with the checkout's playwright chromium installed
 bun scene/check.mjs
+bun scene/check-radio.mjs
 bun scene/check-world.mjs
 bun scene/check-transit.mjs
 bun scene/check-plane.mjs

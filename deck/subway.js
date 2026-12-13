@@ -176,7 +176,7 @@ export function createSubway(scene, data) {
     pan = clamp(pan - dx * 0.0043, -Math.PI, Math.PI);
     tilt = clamp(tilt - dy * 0.0043, -1.06, 1.06);
   }
-  function render(renderer, dt, audioEnabled = false) {
+  function render(renderer, dt, effectsLevel = 0) {
     if (!active) return;
     if (!world) init(renderer);
     seconds += dt;
@@ -207,7 +207,7 @@ export function createSubway(scene, data) {
     station.group.visible = Math.abs(z) < 210;
     tracks.position.z = -(frame.distance % 20);
     train.open(frame.door);
-    audio.play(seconds, frame.velocity, frame.door, onboard, audioEnabled);
+    audio.play(seconds, frame.velocity, frame.door, onboard, effectsLevel);
     riders.animate(approach ? frame.distance - section : seconds, z, dt, !station.group.visible);
     if (seconds < 0) state = dest() + " · Arriving";
     else if (seconds < 0.5) state = dest() + " · Stopped";

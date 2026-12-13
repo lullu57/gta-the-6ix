@@ -56,6 +56,7 @@ export async function stageGame(repo, root, city) {
   }
   await cp(join(repo, "deck/materials"), join(root, "deck/materials"), { recursive: true });
   await cp(join(repo, "deck/mobile"), join(root, "deck/mobile"), { recursive: true });
+  await cp(join(repo, "deck/radio"), join(root, "deck/radio"), { recursive: true });
   for (const name of ["realistic-modern-car.glb", "red-crossover-suv.glb", "vector-gt.glb"])
     await copy(join(repo, "deck", name), "deck/" + name);
   for (const name of await readdir(join(import.meta.dir, "world")))

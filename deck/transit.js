@@ -32,7 +32,7 @@ export function cityTransit(view, scene, renderer, cars, district, assets, contr
         const driving = traffic.update(pose, dt, flight, hour, walkers.people, [], closedRoad, trafficCamera(camera));
         view.dataset.traffic = String(traffic.count);
         view.dataset.pedestrians = String(walkers.count);
-        return { eye: pose, active: moving || driving };
+        return { eye: pose, fleet: traffic.fleet, active: moving || driving };
       },
     };
   }
@@ -127,7 +127,7 @@ export function cityTransit(view, scene, renderer, cars, district, assets, contr
     clock.close();
     rail.leave();
     subway.exit();
-    sound.rail(0, 120);
+    sound.leaveStreet();
     mode = kind;
     world.dataset.transit = kind;
     pane.hidden = false;
@@ -217,7 +217,7 @@ export function cityTransit(view, scene, renderer, cars, district, assets, contr
   );
   function underground(dt) {
     if (!subway.active) return false;
-    subway.render(renderer, dt, view.querySelector(".sound").ariaPressed === "true");
+    subway.render(renderer, dt, sound.effectsLevel);
     redraw();
     return true;
   }
@@ -248,7 +248,7 @@ export function cityTransit(view, scene, renderer, cars, district, assets, contr
     ]) {
       if (view.dataset[key] !== String(value)) view.dataset[key] = String(value);
     }
-    return { eye, active: moving || driving || rail.count > 0 || Boolean(mode) };
+    return { eye, fleet: traffic.fleet, active: moving || driving || rail.count > 0 || Boolean(mode) };
   }
   return {
     get active() {

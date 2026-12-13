@@ -49,7 +49,7 @@ function mount(world) {
   world.dataset.city = place.key;
   view.innerHTML = `
     <div class="tools">
-      <button class="sound" type="button" title="Mute sound" aria-label="Sound" aria-pressed="true">
+      <button class="sound" type="button" title="Enable sound" aria-label="Sound" aria-pressed="false">
         <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="mute" d="m16 9 6 6m0-6-6 6"/></svg>
       </button>
       <button class="camera" type="button" title="Switch camera (C)" aria-label="Switch camera">
@@ -135,7 +135,7 @@ function mount(world) {
     },
   });
   const conditions = cityConditions(view, { schedule, signal });
-  for (const file of ["conditions", "events", "controllers", "garage", "flight-speed", "map-explorer", "pause"]) {
+  for (const file of ["conditions", "events", "controllers", "garage", "flight-speed", "map-explorer", "pause", "radio"]) {
     const css = document.createElement("link");
     css.rel = "stylesheet";
     css.href = new URL(file + ".css", import.meta.url).href;
@@ -215,7 +215,7 @@ function mount(world) {
       look.title = viewName + " (T)";
     }
 
-    const { eye, active: peopleMoving } = transit.update(
+    const { eye, fleet, active: peopleMoving } = transit.update(
       driver,
       dt,
       flight,
@@ -226,7 +226,9 @@ function mount(world) {
     );
     lighting.update(eye, hour, flight, damage);
     regional?.light(camera, hour, flight);
-    const precipitation = weather.update(camera, dt, replay?.weather ?? conditions.kind, hour, flight, eye);
+    const sky = replay?.weather ?? conditions.kind;
+    const precipitation = weather.update(camera, dt, sky, hour, flight, eye);
+    if (!flight) sound.street(eye, fleet, camera, sky, rig.mode === "driver");
     trees?.(flight || eye);
     if (mobile) parking.detail(camera.position);
     if (lastBroken !== damage) {
@@ -246,7 +248,7 @@ function mount(world) {
     // the cockpit reads the corner map's canvas in this same frame.
     const zooming =
       !flight && !transit.active && !replay && !regional?.outside(pose) && drawMap(pose, races.state, dt);
-    if (!flight && !transit.active) roadRig.cabin(driver, hour, replay?.weather ?? conditions.kind, dt);
+    if (!flight && !transit.active) roadRig.cabin(driver, hour, sky, dt);
     if (status.isConnected && arrival?.station) {
       transit.openStation(arrival.station);
       transit.underground(dt);
@@ -505,7 +507,7 @@ function mount(world) {
   world.addEventListener(
     "dblclick",
     (e) => {
-      if (!transit?.active && !e.target.closest("button,a,.time-panel")) setMode(driveMode);
+      if (!transit?.active && !e.target.closest("button,a,.time-panel,.car-radio")) setMode(driveMode);
     },
     { signal },
   );
@@ -513,6 +515,8 @@ function mount(world) {
     "keydown",
     (e) => {
       if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || !ready) return;
+      if (sound.radio.key(e)) return;
+      if (["KeyM", "KeyR", "KeyN", "KeyV", "KeyB", "KeyH"].includes(e.code)) sound.radio.close();
       if (map.ariaExpanded === "true" && drawMap.explorer.key(e)) return;
       if (e.code === "KeyV" && !flight) {
         garage?.toggle();
@@ -587,7 +591,7 @@ function mount(world) {
         e.code.startsWith("Arrow")
       ) {
         clock.close();
-        sound.activate(flight || pose);
+        if (!transit.active) sound.activate(flight || pose);
         if (map.ariaExpanded === "true") toggleMap();
       }
     },
@@ -605,15 +609,21 @@ function mount(world) {
     { signal },
   );
   window.addEventListener("blur", releaseGlance, { signal });
+  // a touch can grant playback at release, after the initial pointerdown.
+  world.addEventListener("pointerup", (e) => {
+    if (ready && e.pointerType === "touch" && e.target.closest("[data-action]") && !transit.active) {
+      sound.activate(flight || pose);
+    }
+  }, { signal });
   world.addEventListener(
     "pointerdown",
     (e) => {
       if (!ready || e.button !== 0) return;
-      if (e.target.closest("[data-action]")) sound.activate(flight || pose);
+      if (!transit.active && !e.target.closest(".sound,.car-radio,.game-pause")) sound.activate(flight || pose);
       if (
         drag ||
         e.target.closest(
-          "button,a,.map-tools,.garage,[role=slider],.event-picker,.series-panel,.event-result,.replay,.time-panel,.rail-ticket,.rail-switch",
+          "button,a,.car-radio,.map-tools,.garage,[role=slider],.event-picker,.series-panel,.event-result,.replay,.time-panel,.rail-ticket,.rail-switch",
         )
       )
         return;
@@ -908,7 +918,7 @@ function mount(world) {
       },
       activate() {
         clock.close();
-        sound.activate(flight || pose);
+        if (!transit.active) sound.activate(flight || pose);
       },
       move(dx, dy) {
         (transit.active ? transit : rig).drag(dx, dy);

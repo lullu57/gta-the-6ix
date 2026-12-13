@@ -32,11 +32,13 @@ async function tree(source, prefix = "") {
 // refuse stale local-only builds before replacing the disposable staging directory.
 for (const name of [
   "hosted.js", "live-air.js", "controller-panel.js", "controllers.css", "location.js", "city.js", "transit.js",
+  "audio.js", "radio.js", "radio.css", "traffic.js", "subway.js", "subway-audio.js",
+  ...(await readdir(join(root, "deck/radio"))).filter(name => name.endsWith(".mp3")).map(name => "radio/" + name),
 ]) {
   const source = Bun.file(join(root, "deck", name));
   const output = Bun.file(join(game, "deck", name));
-  if (!(await output.exists()) || await source.text() !== await output.text()) {
-    throw Error("rebuild Toronto first with bun exact.mjs web-build");
+  if (!(await output.exists()) || !Buffer.from(await source.arrayBuffer()).equals(await output.bytes())) {
+    throw Error("rebuild Toronto first to include " + name);
   }
 }
 await rm(assets, { recursive: true, force: true });

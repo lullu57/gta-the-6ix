@@ -84,7 +84,7 @@ bun run wrangler deploy --dry-run
 bun run deploy
 ```
 
-Staging builds the public allowlist only from `launch/public/`. Keep private files out of that folder. The game and controller remain behind the Worker. Large models, MP4 clips and M4A audio use the Worker's byte-range handler. The phone relay and signup list have separate Durable Object bindings and migrations.
+Staging builds the public allowlist only from `launch/public/`. Keep private files out of that folder. The game and controller remain behind the Worker. Large models, MP4 clips, M4A audio and MP3 radio tracks use the Worker's byte-range handler. The phone relay and signup list have separate Durable Object bindings and migrations.
 
 ## Verification
 

@@ -12,8 +12,10 @@ site=target/web-dist
 # refresh the cached game when entry points, vehicles or landmarks change.
 city_build_current() {
   local file
-  for file in city.js location.js transit.js vehicle.js traffic.js wheels.js bremner.glb district.json surfaces.js time.js cn-tower.js; do
-    cmp -s "deck/$file" "$site/deck/$file" || return 1
+  for file in deck/{city.js,location.js,transit.js,subway.js,vehicle.js,traffic.js,wheels.js} \
+    deck/{bremner.glb,district.json,surfaces.js,time.js,cn-tower.js} \
+    deck/{audio.js,radio.js,radio.css,subway-audio.js} deck/radio/*.mp3; do
+    cmp -s "$file" "$site/$file" || return 1
   done
 }
 if [[ ! -f "$site/index.html" || ! -f "$site/deck/controllers.js" ]] || ! phone_build_current "$site" || ! city_build_current; then
