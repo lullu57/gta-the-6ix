@@ -281,7 +281,7 @@ export function createCameraRig(scene, camera, cars, district, parking, gt, rend
     hood.visible = !walking && arm < 0.55;
     const settling = vehicle.update(pose, dt, !hood.visible);
     const suspension = vehicle.body.rotation;
-    const road = walking ? 0 : vehicle.elevation;
+    const road = walking ? (pose.roadY ?? 0) : vehicle.elevation;
     const incline = slope * Math.cos(pan - heading);
     if (pose.paint) hood.material.color.set(pose.paint);
     // the hood mesh includes the lateral offset from the left-hand seat.

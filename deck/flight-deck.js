@@ -1,3 +1,4 @@
+import { place } from "./location.js";
 // the flight resource owns all motion. these instruments only read its published state.
 
 const heading = (angle) => ((Math.round((angle * 180) / Math.PI + 90) % 360) + 360) % 360;
@@ -80,12 +81,12 @@ export function createInstruments(view) {
     const site = strip.code;
     const scheduled = site === (p.jet ? "YYZ" : "YTZ");
     const number = p.jet ? (arriving ? "AC 403" : "AC 402") : arriving ? "PD 2458" : "PD 2457";
-    set(service.querySelector("strong"), scheduled ? number : "Dash 8-400");
+    set(service.querySelector("strong"), scheduled ? number : p.jet ? "A220-300" : "Dash 8-400");
     set(
       service.querySelector("span"),
       scheduled ? (arriving ? "YUL → " + site : site + " → YUL") : site + " · Free flight",
     );
-    set(service.querySelector("small"), p.jet ? "Air Canada · A220-300" : "Porter · Dash 8-400");
+    set(service.querySelector("small"), place.regional ? place.city + " · " + strip.name : p.jet ? "Air Canada · A220-300" : "Porter · Dash 8-400");
     const runway = strip.name.split("/")[0];
     const direction = heading(p.heading);
     set(airspeed, String(Math.round(p.speed * 3.6)));
@@ -105,7 +106,7 @@ export function createInstruments(view) {
             : "Press X to return to the runway",
       );
     if (p.state === 4 && p.throttle < 0.05)
-      return notice("Touchdown", p.speed > 0 ? "Brake to a stop" : "Ready to take off again");
+      return notice("Touchdown", p.speed > 0 ? "Brake to a stop" : place.regional ? "Street to exit at the terminal" : "Ready to take off again");
     if (p.state === 3)
       return notice(
         "Stall",
@@ -132,7 +133,7 @@ export function createInstruments(view) {
             ? "Hold Brake through touchdown"
             : "Hold Space through touchdown",
       );
-    if (p.y >= 1599) return notice("Altitude limit", "1,600 m");
+    if (p.y >= (place.regional ? 7999 : 1599)) return notice("Altitude limit", place.regional ? "8,000 m" : "1,600 m");
     if (p.y < 95 && !inbound && p.x < 510)
       return notice(
         "Low altitude",
@@ -148,7 +149,7 @@ export function createInstruments(view) {
   }
   render.setAirports = (sites) => {
     strips = sites.flatMap((s) =>
-      s.runways.map((r) => ({ ...r, code: s.code, airport: s.code === "YTZ" ? "Billy Bishop" : "Pearson" })),
+      s.runways.map((r) => ({ ...r, code: s.code, airport: place.regional ? s.code : s.code === "YTZ" ? "Billy Bishop" : "Pearson" })),
     );
   };
   return render;

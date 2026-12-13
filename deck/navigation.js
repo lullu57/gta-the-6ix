@@ -85,7 +85,7 @@ export function navigation(button, district, region) {
       );
     }
   }
-  if (place.flight) {
+  if (place.flight && !place.regional) {
     for (const lane of carriageways) {
       path(lane);
       pen.lineWidth = 10;

@@ -24,6 +24,8 @@ pub struct Options {
     #[live]
     pub visit: String,
     #[live]
+    pub journey: String,
+    #[live]
     pub vehicle: String,
     #[live]
     pub traffic: String,
@@ -166,6 +168,7 @@ impl Game for TorontoDrive {
     fn setup(w: &mut World, options: &Options) {
         w.insert_resource(Driver::at_grid(&options.grid));
         w.insert_resource(flight::Flight::default());
+        w.insert_resource(flight::Journey::default());
         w.publish("flight", "");
         if !cfg!(target_arch = "wasm32") {
             spawn_scenery(w);
@@ -184,6 +187,10 @@ impl Game for TorontoDrive {
     }
 
     fn tick(w: &mut World, input: &Input, options: &Options) {
+        if location::REGIONAL && flight::travel(w, &options.journey) {
+            publish_position(w, w.tick_end().tick);
+            return;
+        }
         if options.holding {
             if w.resource::<Driver>().signed_speed() != 0. {
                 w.resource_mut::<Driver>().stop();
@@ -201,7 +208,7 @@ impl Game for TorontoDrive {
             let configured = driver.configure(&options.vehicle);
             let before = driver.impact;
             let contact = driver.traffic_contact(&options.traffic);
-            let moved = location::FLIGHT && driver.highway == 0 && driver.enter(&options.visit);
+            let moved = !location::REGIONAL && driver.highway == 0 && driver.enter(&options.visit);
             let weather = if driver.visit.room.is_empty() {
                 &options.weather
             } else {

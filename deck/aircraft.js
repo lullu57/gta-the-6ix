@@ -1,3 +1,4 @@
+import { place } from "./location.js";
 import * as T from "./three.js";
 import { makeAirframe } from "./airframe.js";
 import { cockpit } from "./airliner-cockpit.js";
@@ -75,8 +76,8 @@ export function createAircraft(scene, camera) {
       const swing = Math.sin(orbit) * 0.29;
       const distance = (pearson ? 620 : 300) * (1 + portrait * 0.32);
       const angle = (pearson ? -0.568 : 0.23) + swing;
-      const u = pearson ? -4500 : 989;
-      const v = pearson ? 17752 : 312;
+      const u = place.regional ? x : pearson ? -4500 : 989;
+      const v = place.regional ? z : pearson ? 17752 : 312;
       camera.position.set(u + Math.cos(angle) * distance, pearson ? 151 : 54, v + Math.sin(angle) * distance);
       camera.lookAt(u, 10, v);
       camera.near = 8;
@@ -94,10 +95,10 @@ export function createAircraft(scene, camera) {
       const cinema = mode === "cinematic" && !glance;
       if (!glance && mode !== "free") {
         if (mode === "tower") {
-          const dx = (pearson ? -4500 : -209) - x;
-          const dz = (pearson ? 17752 : -357) - z;
+          const dx = (place.regional ? place.tower[0] : pearson ? -4500 : -209) - x;
+          const dz = (place.regional ? place.tower[1] : pearson ? 17752 : -357) - z;
           yaw = wrap(Math.atan2(dx, -dz) - heading + 0.32 - 0.13 * portrait);
-          elevation = clamp(Math.atan2(y - (pearson ? 15 : 350), Math.hypot(dx, dz)), -1.2, 1.2);
+          elevation = clamp(Math.atan2(y - (place.regional ? place.tower[2] * 0.7 : pearson ? 15 : 350), Math.hypot(dx, dz)), -1.2, 1.2);
         } else if (cinema) {
           orbit = wrap(orbit + dt * 0.19);
           yaw = 0.86 + orbit;
@@ -154,7 +155,7 @@ export function createAircraft(scene, camera) {
     hide,
     reset,
     get landmark() {
-      return terminal ? "Terminal" : pearson ? "Pearson" : "CN Tower";
+      return terminal ? "Terminal" : place.regional ? place.towerName : pearson ? "Pearson" : "CN Tower";
     },
     get mode() {
       return mode;

@@ -692,7 +692,14 @@ static CELLS: LazyLock<Vec<Cell>> = LazyLock::new(|| {
     cells
 });
 
+fn in_district(p: Vec2) -> bool {
+    p.x >= BOUNDS[0] && p.y >= BOUNDS[1] && p.x <= BOUNDS[2] && p.y <= BOUNDS[3]
+}
+
 fn on_road(point: Vec2) -> bool {
+    if super::location::REGIONAL && !in_district(point) {
+        return true;
+    }
     nearby(point).roads.iter().any(|&index| {
         let [x, z, u, v, width] = ROADS[index];
         segment_delta(point, Vec2::new(x, z), Vec2::new(u, v)).length_squared() <= width * width
@@ -760,7 +767,11 @@ fn footprint(hit: &mut Option<Contact>, p: Vec2, radius: f32, polygon: &[[f32; 2
 
 fn contact(p: Vec2, radius: f32, knocked_down: &[u8]) -> Option<Contact> {
     let mut hit = None;
-    let [min_x, min_z, max_x, max_z] = BOUNDS;
+    let [min_x, min_z, max_x, max_z] = if super::location::REGIONAL {
+        super::airports::BOUNDS
+    } else {
+        BOUNDS
+    };
     for (normal, distance) in [
         (Vec2::X, p.x - min_x),
         (-Vec2::X, max_x - p.x),
@@ -776,6 +787,24 @@ fn contact(p: Vec2, radius: f32, knocked_down: &[u8]) -> Option<Contact> {
                 parked: None,
             },
         );
+    }
+    if super::location::REGIONAL && !in_district(p) {
+        for [x, z, w, d, _, angle] in super::location::nearby(p.x, p.y) {
+            let center = Vec2::new(x, z);
+            if p.distance_squared(center) > (w + d + radius) * (w + d + radius) {
+                continue;
+            }
+            let axis = Vec2::new(math::cos(angle), math::sin(angle));
+            let u = axis * (w * 0.5);
+            let v = right(axis) * (d * 0.5);
+            let corners = [
+                center - u - v,
+                center + u - v,
+                center + u + v,
+                center - u + v,
+            ];
+            footprint(&mut hit, p, radius, &corners.map(|a| a.to_array()));
+        }
     }
     let cell = nearby(p);
     for &id in &cell.obstacles {
@@ -1032,12 +1061,11 @@ mod tests {
             }
         }
         assert!(!d.parked_pose().is_empty());
-        assert!(
-            d.parked
-                .iter()
-                .enumerate()
-                .any(|(id, c)| (c.heading + PARKING[id][2]).abs() > 0.02)
-        );
+        assert!(d
+            .parked
+            .iter()
+            .enumerate()
+            .any(|(id, c)| (c.heading + PARKING[id][2]).abs() > 0.02));
         assert!(d.parked.iter().all(|c| !c.moving()));
     }
 

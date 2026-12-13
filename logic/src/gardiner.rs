@@ -59,7 +59,7 @@ impl Driver {
     }
 
     pub(super) fn on_highway(&mut self, last: Vec2, dt: f32) -> bool {
-        if !super::super::location::FLIGHT || self.walking || !self.visit.room.is_empty() {
+        if super::super::location::REGIONAL || self.walking || !self.visit.room.is_empty() {
             return false;
         }
         // crossing the signed entry line joins the deck. merely driving
@@ -126,7 +126,7 @@ mod tests {
 
     #[test]
     fn both_lake_shore_mouths_are_entered_by_driving_and_return_to_street_grade() {
-        if !super::super::super::location::FLIGHT {
+        if super::super::super::location::REGIONAL {
             return;
         }
         for (index, grid) in ["294.47,217,-0.189", "-577.92,-1746.16,2.868"]
@@ -179,7 +179,7 @@ mod tests {
 
     #[test]
     fn standing_on_the_expressway_cannot_drop_the_driver_through_the_deck() {
-        if !super::super::super::location::FLIGHT {
+        if super::super::super::location::REGIONAL {
             return;
         }
         let mut car = Driver::default();

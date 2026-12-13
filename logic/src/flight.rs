@@ -2,10 +2,11 @@ use super::{
     airports::{self, BOUNDS, RUNWAYS},
     airspace,
     controller::Controls,
+    location,
 };
 use exact_game::*;
 
-const CEILING: f32 = 1600.;
+const CEILING: f32 = if location::REGIONAL { 8000. } else { 1600. };
 const GLIDE: f32 = 0.05236;
 
 // local flight profiles are tuned for the game's scale. speeds are metres per
@@ -87,7 +88,7 @@ impl Runway {
 
     fn accepts(&self, jet: bool) -> bool {
         if jet {
-            self.pearson && self.length >= 1700.
+            (location::REGIONAL || self.pearson) && self.length >= 1700.
         } else {
             self.length >= 1000.
         }
@@ -98,7 +99,14 @@ impl Runway {
 fn base(jet: bool) -> u8 {
     RUNWAYS
         .iter()
-        .position(|row| (row[5] == 1.) == jet)
+        .position(|row| {
+            if location::REGIONAL {
+                Vec2::new(row[2] - row[0], row[3] - row[1]).length()
+                    >= if jet { 1700. } else { 1000. }
+            } else {
+                (row[5] == 1.) == jet
+            }
+        })
         .expect("missing airport") as u8
 }
 
@@ -133,6 +141,91 @@ pub(super) struct Flight {
     manual_gear: Option<bool>,
 }
 
+#[derive(Default, Resource)]
+pub(super) struct Journey(String);
+
+fn disembark(driver: &mut super::Driver, point: Vec2, heading: f32, walking: bool) {
+    driver.walking = walking;
+    driver.highway = 0;
+    driver.position = point;
+    driver.heading = heading;
+    driver.car = point
+        + if walking {
+            Vec2::new(math::cos(heading), math::sin(heading)) * 2.2
+        } else {
+            Vec2::ZERO
+        };
+    driver.car_heading = heading;
+    driver.stop();
+}
+
+fn inside(p: Vec2) -> bool {
+    let [north, east, south, west] = BOUNDS;
+    (north..south).contains(&p.x) && (east..west).contains(&p.y)
+}
+
+// contract inputs persist between ticks. consume each numbered journey only once.
+pub(super) fn travel(w: &mut World, command: &str) -> bool {
+    if command == w.resource::<Journey>().0 {
+        return false;
+    }
+    w.resource_mut::<Journey>().0 = command.to_owned();
+    let mut fields = command.split(',');
+    let (Some(_), Some(mode)) = (fields.next(), fields.next()) else {
+        return false;
+    };
+    let args: Vec<_> = fields.filter_map(|s| s.parse::<f32>().ok()).collect();
+    if !args.iter().all(|v| v.is_finite()) || args.len() + 2 != command.split(',').count() {
+        return false;
+    }
+    let next = match (mode, args.as_slice()) {
+        ("drive" | "walk", &[x, z, h]) if inside(Vec2::new(x, z)) => {
+            disembark(
+                &mut w.resource_mut::<super::Driver>(),
+                Vec2::new(x, z),
+                h,
+                mode == "walk",
+            );
+            Flight::default()
+        }
+        ("fly" | "approach" | "taxi", &[index, kind])
+            if index >= 0. && index < RUNWAYS.len() as f32 =>
+        {
+            let runway = index as u8;
+            let jet = kind == 1.;
+            let strip = Runway::at(runway);
+            if !strip.accepts(jet) {
+                return false;
+            }
+            let mut f = Flight::spawn(jet, runway);
+            if mode == "approach" {
+                f = Flight::final_approach(jet, runway);
+            } else if mode == "taxi" {
+                f.position =
+                    Vec2::from_array(location::GATES[RUNWAYS[runway as usize][5] as usize]);
+            }
+            f
+        }
+        ("cruise", &[x, z, h, y]) if inside(Vec2::new(x, z)) => {
+            let mut f = Flight::spawn(true, base(true));
+            f.position = Vec2::new(x, z);
+            f.heading = h;
+            f.altitude = y
+                .max(airports::roof(x, z).max(airspace::roof(x, z)) + 250.)
+                .clamp(150., CEILING);
+            f.phase = Phase::Airborne;
+            f.throttle = 0.86;
+            f.speed = f.profile().cruise;
+            f
+        }
+        _ => return false,
+    };
+    w.resource_mut::<super::Driver>().stop();
+    w.publish("flight", next.pose());
+    *w.resource_mut::<Flight>() = next;
+    true
+}
+
 // the ground simulation is frozen while flying, including the parked car and props.
 pub(super) fn tick(w: &mut World, input: &Input, controls: &Controls) -> bool {
     let active = w.resource::<Flight>().active;
@@ -143,9 +236,28 @@ pub(super) fn tick(w: &mut World, input: &Input, controls: &Controls) -> bool {
         return false;
     }
     let dt = w.dt();
+    if location::REGIONAL && toggle && active {
+        let f = w.resource::<Flight>();
+        if f.phase == Phase::Landed && f.speed < 1. {
+            let [x, z, h] = location::ACCESS[RUNWAYS[f.runway as usize][5] as usize];
+            disembark(
+                &mut w.resource_mut::<super::Driver>(),
+                Vec2::new(x, z),
+                h,
+                true,
+            );
+            drop(f);
+            super::publish_position(w, w.tick_end().tick);
+        }
+    }
     let mut flight = w.resource_mut::<Flight>();
     if bishop || pearson {
-        *flight = Flight::spawn(pearson, base(pearson));
+        let runway = if location::REGIONAL && active && Runway::at(flight.runway).accepts(pearson) {
+            flight.runway
+        } else {
+            base(pearson)
+        };
+        *flight = Flight::spawn(pearson, runway);
     } else if toggle {
         *flight = if active {
             Flight::default()
@@ -295,7 +407,13 @@ impl Flight {
             0.
         };
         self.pitch += (nose_up - self.pitch) * (model.response * dt);
-        if !Runway::at(self.runway).contains(self.position) {
+        let runway = Runway::at(self.runway);
+        let delta = self.position - runway.start;
+        let on_apron = location::REGIONAL
+            && self.speed < 16.
+            && (0.0..=240.).contains(&delta.dot(runway.direction))
+            && (0.0..=92.).contains(&runway.direction.perp_dot(delta));
+        if !runway.contains(self.position) && !on_apron {
             self.crash();
         } else if self.speed >= model.rotate && self.throttle > 0.55 {
             self.phase = Phase::Airborne;

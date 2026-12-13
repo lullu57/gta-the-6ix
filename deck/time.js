@@ -18,7 +18,7 @@ function smooth(a, b, x) {
 export function sunlight(hour) {
   const declination = 23.452 * radians;
   const equationOfTime = -1.33;
-  const offset = equationOfTime + 4 * longitude + 60 * 4;
+  const offset = equationOfTime + 4 * longitude - 60 * (place.utcOffset ?? -4);
   const angle = (15 * hour + offset / 4 - 180) * radians;
   const noon = Math.cos(declination) * Math.cos(angle);
   const x = noon * Math.sin(latitude) - Math.cos(latitude) * Math.sin(declination);
