@@ -193,3 +193,88 @@ fn rail_strikes_keep_the_car_on_its_own_deck() {
         }
     }
 }
+
+// mapped straight sections on hyde street (russian hill) and shotwell street
+// (mission district). compare the same stock car in both directions and on level ground.
+const HYDE: Vec2 = Vec2::new(-1057.89, 2020.54);
+const UPHILL: f32 = 1.41376;
+const DOWNHILL: f32 = UPHILL - std::f32::consts::PI;
+const SHOTWELL: Vec2 = Vec2::new(3220.21, 1707.34);
+
+fn street_cars(speed: f32) -> [Driver; 3] {
+    [(HYDE, UPHILL), (SHOTWELL, 1.4922), (HYDE, DOWNHILL)].map(|(position, heading)| Driver {
+        position,
+        car: position,
+        heading,
+        car_heading: heading,
+        velocity: forward(heading) * speed,
+        ..Driver::default()
+    })
+}
+
+#[test]
+fn hyde_street_grade_changes_acceleration_and_coasting() {
+    for (speed, pedal) in [(0., Vec2::Y), (9., Vec2::ZERO)] {
+        let [up, flat, down] = street_cars(speed).map(|mut car| {
+            for _ in 0..120 {
+                car.step(pedal, false, false, DT);
+            }
+            assert_eq!(car.highway, 0);
+            assert_eq!(car.impact, 0.);
+            car.signed_speed()
+        });
+        assert!((2.5..5.5).contains(&(flat - up)), "up {up}, level {flat}");
+        assert!(
+            (2.5..5.5).contains(&(down - flat)),
+            "down {down}, level {flat}"
+        );
+        assert!(up > 0. && down > speed);
+    }
+}
+
+#[test]
+fn hyde_street_braking_distance_depends_on_grade() {
+    for handbrake in [false, true] {
+        let [up, flat, down] = street_cars(17.).map(|mut car| {
+            let start = car.position;
+            let pedal = if handbrake { Vec2::ZERO } else { -Vec2::Y };
+            for _ in 0..180 {
+                car.step(pedal, handbrake, false, DT);
+                if car.signed_speed().abs() <= 0.05 {
+                    assert_eq!(car.impact, 0.);
+                    let end = car.position;
+                    for _ in 0..60 {
+                        car.step(Vec2::ZERO, false, false, DT);
+                    }
+                    assert!(car.position.distance(end) < 0.01, "rolled after braking");
+                    return end.distance(start);
+                }
+            }
+            panic!("car did not stop from {start:?}");
+        });
+        assert!(
+            up + 1. < flat && flat + 1. < down,
+            "distances {up}, {flat}, {down}"
+        );
+        assert!(up > 0.7 * flat && down < 1.5 * flat);
+    }
+}
+
+#[test]
+fn stopped_car_holds_on_hyde_until_the_driver_selects_a_direction() {
+    for direction in [-1., 1.] {
+        for mut car in street_cars(0.) {
+            let start = car.position;
+            car.step(Vec2::ZERO, true, false, DT);
+            for _ in 0..120 {
+                car.step(Vec2::ZERO, false, false, DT);
+            }
+            assert_eq!(car.position, start);
+            assert_eq!(car.velocity, Vec2::ZERO);
+            for _ in 0..60 {
+                car.step(Vec2::Y * direction, false, false, DT);
+            }
+            assert!(car.signed_speed() * direction > 1.);
+        }
+    }
+}
