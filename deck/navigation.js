@@ -19,6 +19,14 @@ const landmarks = place.landmarks ?? [
   [-2200.4, 439.2, "U of T"],
   [-897.44, -1640.67, "St. Lawrence"],
 ];
+
+// horizontal metres in the corner map and the driver's gps. keep low-speed
+// manoeuvres steady, then ease into a wider view between 10 and 150 km/h.
+function drivingSpan(speed) {
+  const t = Math.max(0, Math.min(1, (Math.abs(speed) * 3.6 - 10) / 140));
+  return 180 + 480 * t * t * (3 - 2 * t);
+}
+
 export function navigation(button, district, region) {
   const {
     roads,
@@ -109,13 +117,24 @@ export function navigation(button, district, region) {
   let transform;
   const targets = [],
     pins = [];
-  function draw(pose, nav) {
+  function draw(pose, nav, dt) {
     const full = button.getAttribute("aria-expanded") === "true";
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
-    if (!w || !h) return;
+    if (!w || !h) return false;
+
+    const target = full ? width : pose.walking ? 118 : drivingSpan(pose.speed);
+    let span = target;
+    if (!full && !pose.walking && last && !last.full && !last.walking && pose.ticks >= last.ticks) {
+      // widen promptly under power and keep the next turn in view while braking.
+      const rate = target > last.span ? 3.6 : 2.4;
+      span += (last.span - target) * Math.exp(-rate * dt);
+      if (Math.abs(span - target) < 0.3) span = target;
+    }
+    const zooming = span !== target;
     if (
       last &&
+      last.span === span &&
       last.route === nav.route &&
       last.pins === nav.pins &&
       last.selected === nav.selected &&
@@ -129,9 +148,10 @@ export function navigation(button, district, region) {
       Math.hypot(pose.x - last.x, pose.z - last.z) < 0.15 &&
       Math.abs(pose.heading - last.heading) < 0.01
     )
-      return;
+      return zooming;
     last = {
       ...pose,
+      span,
       w,
       h,
       full,
@@ -152,7 +172,7 @@ export function navigation(button, district, region) {
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
     }
-    const scale = full ? Math.min((w - 20) / width, (h - 20) / height) : w / (pose.walking ? 118 : 332);
+    const scale = full ? Math.min((w - 20) / width, (h - 20) / height) : w / span;
     const left = full ? (w - width * scale) / 2 : w / 2 - (west - pose.z) * scale;
     const top = full ? (h - height * scale) / 2 : h / 2 - (pose.x - north) * scale;
     transform = { left, top, scale };
@@ -177,8 +197,8 @@ export function navigation(button, district, region) {
       ctx.moveTo(X(az), Y(ax));
       for (let j = 1; j < points.length; j++) {
         if (lengths[j] < nav.along) continue;
-        if (!full && lengths[j] - nav.along > 450) break;
         ctx.lineTo(X(points[j][1]), Y(points[j][0]));
+        if (!full && lengths[j] - nav.along > Math.max(450, span)) break;
       }
       ctx.strokeStyle = "#0d3344";
       ctx.lineWidth = full ? 6 : 5;
@@ -376,6 +396,7 @@ export function navigation(button, district, region) {
     ctx.restore();
     ctx.font = "bold 11px system-ui";
     labelAt("N", w - 17, 19, "#fff");
+    return zooming;
   }
   draw.location = (cx, cy) => {
     if (!transform) return null;

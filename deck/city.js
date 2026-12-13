@@ -187,6 +187,8 @@ function mount(world) {
     const racing = replay
       ? races.replay.playing
       : !transit.active && !flight && races.update(pose, now, broken, parked, hour);
+    // the cockpit reads the corner map's canvas in this same frame.
+    const zooming = !flight && !transit.active && !replay && drawMap(pose, races.state, dt);
     if (!flight && !transit.active) roadRig.cabin(driver, hour, replay?.weather ?? conditions.kind, dt);
     renderer.render(scene, camera);
     if (status.isConnected) {
@@ -194,8 +196,8 @@ function mount(world) {
       focus();
     }
     if (flight) drawMap.flight(flight);
-    else if (!transit.active && !replay) drawMap(pose, races.state);
     if (
+      zooming ||
       precipitation ||
       peopleMoving ||
       animating ||

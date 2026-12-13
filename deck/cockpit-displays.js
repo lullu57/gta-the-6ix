@@ -162,9 +162,16 @@ export function dashboardGPS(source) {
     material.color.setScalar(1 - 0.33 * night);
     const minutes = Math.floor(hour * 60);
     const label = pose.replay ? "Event replay" : pose.indoor ? "Parking" : street?.textContent || place.city;
-    const bucket = Math.floor(performance.now() / 100);
-    if (previous?.bucket === bucket && previous.minutes === minutes && previous.label === label) return;
-    previous = { bucket, minutes, label };
+    const bucket = Math.floor(performance.now() / (pose.indoor || pose.replay ? 100 : 50));
+    const width = source?.width;
+    if (
+      previous?.bucket === bucket &&
+      previous.minutes === minutes &&
+      previous.label === label &&
+      previous.width === width
+    )
+      return;
+    previous = { bucket, minutes, label, width };
     const clock = timeText(hour);
     ctx.fillStyle = "#0d1926";
     ctx.fillRect(0, 0, 600, 320);
