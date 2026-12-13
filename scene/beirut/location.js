@@ -30,8 +30,6 @@ export const place = {
     return "Runway 17 ahead";
   },
   taxis: false,
-  airline: "LEVANT AIR",
-  registration: "OD-BEY",
   flight: true,
   regional: true,
   rail: false,

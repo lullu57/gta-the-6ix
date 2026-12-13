@@ -58,7 +58,7 @@ export function cockpit(plane) {
     since += dt;
     if (!visible || since < 1 / 20) return;
     since = 0;
-    enclosure.position.set(0, spec.center + 0.723, -spec.length / 2 + 3.65);
+    enclosure.position.set(0, spec.center + 0.723, -spec.length / 2 + spec.cockpit);
     instruments(c, pose);
     map.needsUpdate = true;
   };
@@ -102,7 +102,7 @@ function instruments(c, pose) {
     "IAS  " + knots,
     "HDG  " + bearing,
     "ALT  " + feet,
-    jet ? "A220-300" : "Q400",
+    jet ? pose.airline.model : "Q400",
     "V/S  " + Math.round(verticalSpeed * 196.85),
     "HDG  " + bearing,
     "IAS  " + knots,
@@ -114,7 +114,8 @@ function instruments(c, pose) {
     rect(x - 63, 7, 126, 43, "#202833");
     rect(x - 60, 10, 120, 36, "#060e17");
 
-    label(x, 36, values[(x - 82) / 218], 21, "#b3e9fd");
+    const text = values[(x - 82) / 218];
+    label(x, 36, text, Math.min(21, 184 / text.length), "#b3e9fd");
     const knob = x + 108;
     arc(knob, 32, 17, 0, 6.29, "#101722", 15);
     arc(knob, 30, 10, 0, 6.29, "#637589", 15);

@@ -247,7 +247,7 @@ function mount(world) {
     const raw = world.querySelector("[data-testid=flight]")?.textContent || "";
     if (!ready || raw === lastFlight) return false;
     const previous = flight;
-    flight = flightPose(raw);
+    flight = flightPose(raw, regional?.runways, previous);
     lastFlight = raw;
     if (Boolean(previous) !== Boolean(flight)) {
       drag = null;
@@ -290,7 +290,7 @@ function mount(world) {
       if (flight.state === 5 && previous?.state !== 5) sound.crash(previous || flight);
       if (flight.state === 4 && previous?.state !== 4) sound.beep(true);
       world.dataset.aircraft = flight.jet ? "jet" : "prop";
-      world.dataset.airport = regional?.runways[flight.runway].code ?? (flight.jet ? "YYZ" : "YTZ");
+      world.dataset.airport = flight.airport;
       instruments(flight);
     }
     sound.update(flight || pose);

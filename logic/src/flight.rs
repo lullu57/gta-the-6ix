@@ -120,6 +120,21 @@ fn base(jet: bool) -> u8 {
         .expect("missing airport") as u8
 }
 
+// a flyover keeps the dropped pin and uses the closest jet-capable airport for the aircraft and runway.
+fn flyover_runway(position: Vec2) -> u8 {
+    let mut nearest = base(true);
+    let mut distance = f32::INFINITY;
+    for (i, strip) in RUNWAYS.iter().enumerate() {
+        let gate = Vec2::from_array(location::GATES[strip[5] as usize]);
+        let d = position.distance_squared(gate);
+        if d < distance && Runway::at(i as u8).accepts(true) {
+            nearest = i as u8;
+            distance = d;
+        }
+    }
+    nearest
+}
+
 // quick actions can use different strips at the same airport. explicit atlas
 // selections go straight to spawn or final_approach and keep the chosen strip.
 fn preferred_runways(current: u8) -> [u8; 2] {
@@ -261,8 +276,9 @@ pub(super) fn travel(w: &mut World, options: &super::Options) -> bool {
             f
         }
         ("cruise", &[x, z, h, y]) if inside(Vec2::new(x, z)) => {
-            let mut f = Flight::spawn(true, base(true));
-            f.position = Vec2::new(x, z);
+            let position = Vec2::new(x, z);
+            let mut f = Flight::spawn(true, flyover_runway(position));
+            f.position = position;
             f.heading = h;
             f.altitude = y
                 .max(airports::roof(x, z).max(airspace::roof(x, z)) + 250.)
@@ -318,7 +334,7 @@ pub(super) fn tick(w: &mut World, input: &Input, controls: &Controls) -> bool {
         *flight = if active {
             Flight::default()
         } else {
-            Flight::spawn(false, base(false))
+            Flight::spawn(location::REGIONAL, base(location::REGIONAL))
         };
     } else if input.pressed("relaunch") {
         *flight = Flight::spawn(flight.jet, departure);
@@ -674,6 +690,12 @@ impl Flight {
 
     fn hits_building(&self) -> bool {
         let model = self.profile();
+        let [half_span, wing_root, rise, half_length, center] = if self.jet && location::REGIONAL {
+            let airport = RUNWAYS[self.runway as usize][5] as usize;
+            location::JET_DIMENSIONS[airport]
+        } else {
+            [model.half_span, model.wing_height, 0., model.nose, 2.]
+        };
         let nose = self.forward();
         let across = Vec2::new(-nose.y, nose.x) * math::cos(self.bank);
         let drop = math::sin(self.bank);
@@ -687,16 +709,15 @@ impl Flight {
         for i in 1..=7 {
             let fraction = i as f32 / 7.;
             for sign in [-1., 1.] {
-                let span = sign * model.half_span * fraction;
+                let span = sign * half_span * fraction;
                 let wing = self.position + span * across;
-                if hits(wing, self.altitude + model.wing_height - span * drop) {
+                let height = self.altitude + wing_root + rise * fraction - span * drop;
+                if hits(wing, height) {
                     return true;
                 }
-                let body = self.position + sign * model.nose * fraction * nose;
-                if hits(
-                    body,
-                    self.altitude + 2. + sign * model.nose * fraction * math::sin(self.pitch),
-                ) {
+                let along = sign * half_length * fraction;
+                let body = self.position + along * nose;
+                if hits(body, self.altitude + center + along * math::sin(self.pitch)) {
                     return true;
                 }
             }

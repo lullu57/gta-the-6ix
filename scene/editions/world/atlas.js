@@ -1,3 +1,4 @@
+import { airlineFor } from "./airlines.js";
 import { mapCamera, mapGestures, drawRoadPin } from "./map-camera.js";
 import { startTrial } from "./trial.js";
 
@@ -239,7 +240,7 @@ export function createAtlas({
       </div>
       <div class="journey-air">
         <label>Runway<select aria-label="Runway"></select></label>
-        <label>Aircraft<select aria-label="Aircraft"><option value="1">Jet</option><option value="0">Prop</option></select></label>
+        <label><span class="journey-carrier">Aircraft</span><select aria-label="Aircraft"><option value="1">Jet</option><option value="0">Prop</option></select></label>
         <button type="button" data-do="fly">Fly</button>
         <button type="button" data-do="approach">Approach</button>
       </div>
@@ -413,8 +414,12 @@ export function createAtlas({
     const auto = runway.value === "auto";
     action("fly").textContent = auto ? "Fly · " + strip(outbound)[0] : "Fly";
     action("approach").textContent = auto ? "Approach · " + strip(inbound)[0] : "Approach";
+    const jet = airlineFor(selected.airport.id, true);
+    aircraft.options[0].text = jet.model;
+    aircraft.options[1].text = "Dash 8-400";
     aircraft.options[0].disabled = length < 1700;
     if (length < 1700) aircraft.value = "0";
+    $(".journey-carrier").textContent = aircraft.value === "1" ? jet.short : "Free flight";
     action("fly").disabled = action("approach").disabled = length < 1000;
   }
   function select(pin, reveal = false) {
@@ -573,6 +578,7 @@ export function createAtlas({
     },
     { signal },
   );
+  aircraft.addEventListener("change", runwayDetails, { signal });
   choice.addEventListener("change", () => select(pins[Number(choice.value)], true), { signal });
   runway.addEventListener("change", runwayDetails, { signal });
   open.addEventListener("click", () => toggle(true), { signal });

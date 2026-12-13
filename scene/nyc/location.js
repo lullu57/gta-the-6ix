@@ -20,8 +20,6 @@ export const place = {
   tower: [1053, 17, 443],
   towerName: "Empire State",
   taxis: true,
-  airline: "HUDSON AIR",
-  registration: "N718NY",
   flight: true,
   regional: true,
   utcOffset: -4,

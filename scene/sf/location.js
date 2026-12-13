@@ -20,8 +20,6 @@ export const place = {
   tower: [-157, -300, 74],
   towerName: "Ferry Building",
   taxis: false,
-  airline: "PACIFIC AIR",
-  registration: "N415SF",
   flight: true,
   regional: true,
   utcOffset: -8,

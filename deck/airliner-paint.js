@@ -1,4 +1,13 @@
-import { place } from "./location.js";
+import { usBody, usFin, usTitles } from "./airliner-us.js";
+import {
+  meaBody,
+  meaFin,
+  meaTitles,
+  emiratesBody,
+  emiratesFin,
+  emiratesTitles,
+  engineMark,
+} from "./airliner-middle-east.js";
 import { canvasMap } from "./surfaces.js";
 import { mobile } from "./mobile.js";
 
@@ -29,26 +38,6 @@ function maple(c, x, y, r, ground) {
   c.scale(r, r);
   c.beginPath();
   c.arc(0, 0, 1, 0, tau);
-  if (place.regional) {
-    if (place.badge) place.badge(c, 0, 0, 1);
-    else {
-      c.fillStyle = place.city === "Dubai" ? "#c99443" : "#21639d";
-      c.fill();
-      shape(c, white, [
-        [-0.76, 0.53],
-        [0.05, -0.77],
-        [0.81, 0.49],
-        [0.06, -0.04],
-      ]);
-      shape(c, white, [
-        [-0.36, 0.59],
-        [0.06, 0.18],
-        [0.51, 0.59],
-      ]);
-    }
-    c.restore();
-    return;
-  }
   c.fillStyle = red;
   c.fill();
   const half = [
@@ -69,11 +58,11 @@ function maple(c, x, y, r, ground) {
   shape(c, ground, half.concat(half.map(([x, y]) => [-x, y]).reverse()));
   c.restore();
 }
-function stencil(c, x, y, side, label, height, width, colour, bold = false) {
+function stencil(c, x, y, side, label, height, width, colour, bold = false, font = "Arial") {
   c.save();
   c.translate(x, y);
   c.scale(-side, 1);
-  c.font = (bold ? "bold " : "") + "120px Arial";
+  c.font = (bold ? "bold " : "") + "120px " + font;
   c.textAlign = "center";
   c.fillStyle = colour;
   c.scale(width / c.measureText(label).width, height / 86);
@@ -93,8 +82,12 @@ function rounded(c, x, y, w, h, r, fill, outline, lw = 0.018) {
 }
 
 // coordinates in metres along and around the fuselage, measured from the nose.
-export function fuselagePaint(jet, length) {
-  const radius = jet ? 1.85 : 1.35,
+export function fuselagePaint(profile, spec) {
+  const { id, jet, type, registration, cargo } = profile;
+  const us = ["delta", "southwest", "united"].includes(id);
+  const emirates = id === "emirates" || id === "skycargo";
+  const length = spec.body.at(-1)[0] - spec.body[0][0];
+  const radius = spec.fuselageRadius,
     girth = tau * radius;
   return paintMap(4096, 1024, (c, w, h) => {
     c.fillStyle = white;
@@ -104,7 +97,10 @@ export function fuselagePaint(jet, length) {
       c.translate(0, side > 0 ? h * 0.25 : h * 0.75);
       c.scale(w / length, (side * h) / girth);
       const low = girth / 4;
-      if (jet) {
+      if (us) usBody(c, id, side, length, low);
+      else if (id === "mea") meaBody(c, side);
+      else if (emirates) emiratesBody(c, side, low, cargo, stencil);
+      else if (id === "canada") {
         shape(c, ink, [
           [0, low],
           [0, low - 0.06],
@@ -128,7 +124,17 @@ export function fuselagePaint(jet, length) {
       c.fillStyle = "#4454682a";
       for (let x = 1.25; x < length; x += 2.05) c.fillRect(x, -low, 0.008, girth / 2);
       const door = (x, y, h, w) => {
-        rounded(c, x - w / 2, y - h / 2, w, h, 0.12, white, "#768292", 0.035);
+        rounded(
+          c,
+          x - w / 2,
+          y - h / 2,
+          w,
+          h,
+          0.12,
+          "transparent",
+          id === "southwest" ? white : "#768292",
+          0.035,
+        );
         rounded(c, x - 0.125, y - 0.34, 0.25, 0.29, 0.09, "#183048", "#b3b6b8");
         c.fillStyle = "#566277";
         c.fillRect(x - 0.15, y + 0.04, 0.3, 0.047);
@@ -137,49 +143,79 @@ export function fuselagePaint(jet, length) {
         c.fillStyle = "#959da5";
         c.fillRect(x - w / 2, y + h / 2 - 0.08, w, 0.05);
       };
+      const doors = {
+        "A220-300": [5, 19.6, 32.15],
+        "A320-200": [5, 16.68, 17.65, 29.88],
+        "737-800": [5.17, 17.97, 18.93, 32.92],
+        "777-300ER": cargo ? [7.38] : [7.38, 23.8, 36.61, 49.1, 61.74],
+        "Dash 8-400": [5.12, 6.78, 22.2],
+      }[type];
       if (jet) {
-        door(5, -0.06, 2.15, 0.91);
-        door(32.15, -0.06, 2.15, 0.91);
-        door(19.6, -0.21, 1.31, 0.78);
+        for (const x of doors) {
+          const overwing = !emirates && x > 10 && x < 26;
+          if (overwing) door(x, -0.21, 1.31, 0.78);
+          else door(x, -0.06, 2.15, emirates ? 1.18 : 0.91);
+        }
       } else {
-        door(5.12, -0.06, 1.84, 0.84);
-        door(6.78, -0.06, 1.56, 0.59);
-        door(22.2, -0.1, 1.8, 0.82);
+        door(doors[0], -0.06, 1.84, 0.84);
+        door(doors[1], -0.06, 1.56, 0.59);
+        door(doors[2], -0.1, 1.8, 0.82);
         if (side < 0) rounded(c, 23.04, -0.72, 1.51, 1.55, 0.08, white, "#738192");
       }
       const glass = c.createLinearGradient(0, -0.61, 0, 0.02);
       glass.addColorStop(0, "#6295b5");
       glass.addColorStop(0.42, "#263e5a");
       glass.addColorStop(1, "#091628");
-      for (let i = 0; i < (jet ? 34 : 26); i++) {
-        const x = jet ? 6.12 + i * 0.74 + (i >= 18 ? 0.85 : 0) : 7.83 + i * 0.539;
+      const pitch = type === "A220-300" ? 0.74 : jet ? 0.535 : 0.539;
+      for (let x = doors[0] + 1.12; x < doors.at(-1) - 0.78; x += pitch) {
+        if (doors.some((d) => Math.abs(d - x) < 0.77)) continue;
         const width = jet ? 0.343 : 0.275;
         rounded(c, x - width / 2 - 0.022, -0.57, width + 0.044, 0.474, 0.13, "#c1c6cb", "#9aa6b3");
         rounded(c, x - width / 2, -0.548, width, 0.431, 0.11, glass, "#ebeff4", 0.022);
       }
-      if (jet) {
+      if (us) {
+        usTitles(c, id, side, length, low);
+        stencil(c, 30, -0.8, side, registration, 0.31, 1.94, navy, true);
+        c.fillStyle = "#fff";
+        c.fillRect(28.25, -1.11, 0.57, 0.32);
+        c.fillStyle = "#bb2030";
+        for (let i = 0; i < 7; i++) c.fillRect(28.25, -1.11 + 0.049 * i, 0.57, 0.025);
+        c.fillStyle = navy;
+        c.fillRect(side < 0 ? 28.25 : 28.57, -1.11, 0.25, 0.177);
+      } else if (id === "mea") {
+        meaTitles(c, side, stencil);
+        stencil(c, 31.52, -0.01, side, registration, 0.32, 1.57, ink, true);
+      } else if (emirates) {
+        emiratesTitles(c, side, cargo, stencil);
+        if (registration) stencil(c, 56.1, -1.01, side, registration, 0.43, 2.51, ink);
+      } else if (id === "canada") {
         maple(c, 6.72, -1.27, 0.585, white);
-        stencil(c, 12.23, -0.885, side, place.airline ?? "AIR CANADA", 0.83, 9.12, ink, true);
-        stencil(c, 29.9, 0.21, side, place.registration ?? "C-GROV", 0.31, 1.88, ink);
-        stencil(c, 3.95, 0.185, side, "A220-300", 0.15, 0.88, ink);
-      } else {
-        stencil(c, 9.13, 0.55, side, place.airline ?? "porter", 0.67, 2.83, navy);
-        stencil(c, 3.54, 0.05, side, place.airline ?? "porter", 0.18, 0.78, navy);
-        stencil(c, 26.15, -0.455, side, place.registration ?? "C-GLQK", 0.35, 1.92, navy);
+        stencil(c, 12.23, -0.885, side, "AIR CANADA", 0.83, 9.12, ink, true);
+        stencil(c, 29.9, 0.33, side, registration, 0.31, 1.88, ink);
+        stencil(c, 3.95, 0.185, side, type, 0.15, 0.88, ink);
+      } else if (id === "porter") {
+        stencil(c, 9.13, 0.55, side, "porter", 0.67, 2.83, navy);
+        stencil(c, 3.54, 0.05, side, "porter", 0.18, 0.78, navy);
+        stencil(c, 26.15, -0.455, side, registration, 0.35, 1.92, navy);
       }
-      const flag = jet ? 30.99 : 27.26;
-      c.fillStyle = red;
-      c.fillRect(flag, -0.12, 0.115, 0.29);
-      c.fillRect(flag + 0.44, -0.12, 0.115, 0.29);
-      maple(c, flag + 0.278, 0.025, 0.104, white);
+      if (id === "canada" || id === "porter") {
+        const flag = jet ? 30.99 : 27.26;
+        c.fillStyle = red;
+        c.fillRect(flag, 0.02, 0.115, 0.29);
+        c.fillRect(flag + 0.44, 0.02, 0.115, 0.29);
+        maple(c, flag + 0.278, 0.165, 0.104, white);
+      }
       c.restore();
     }
     // wrap the visor continuously over the curved nose, leaving a central post.
     for (const side of [-1, 1]) {
       c.save();
       c.translate(0, side > 0 ? 0 : h);
-      c.scale((w / length) * (jet ? 1 : 0.92), ((side * h) / girth) * (jet ? 1 : 0.78));
-      if (jet)
+      c.scale(
+        (w / length) * (jet ? spec.cockpit / 3.65 : 0.92),
+        ((side * h) / girth) * (jet ? radius / 1.85 : 0.78),
+      );
+      if (type === "A220-300")
         shape(c, "#0c121a", [
           [1.94, -0.04],
           [2.29, 1.29],
@@ -225,12 +261,15 @@ export function fuselagePaint(jet, length) {
   });
 }
 
-export function finPaint(jet) {
+export function finPaint({ id, jet }) {
   return paintMap(768, 640, (c, w, h) => {
     c.fillStyle = jet ? ink : navy;
     c.fillRect(0, 0, w, h);
-    if (jet) maple(c, 499, 342, 151, ink);
-    else {
+    if (id === "canada") maple(c, 499, 342, 151, ink);
+    else if (id === "mea") meaFin(c);
+    else if (id === "emirates" || id === "skycargo") emiratesFin(c);
+    else if (["delta", "united", "southwest"].includes(id)) usFin(c, id, w, h);
+    else if (id === "porter") {
       c.save();
       c.translate(w / 2, h / 2);
       c.rotate(-0.71);
@@ -241,14 +280,27 @@ export function finPaint(jet) {
             i * 247 + (j % 2) * 96,
             j * 81,
             -1,
-            place.airline ?? "porter",
+            "porter",
             58,
             217,
             (i + j) % 3 === 0 ? "#fbffff" : "#9baeca",
           );
       c.restore();
+    } else {
+      shape(c, "#5296ba", [
+        [0, 445],
+        [w, 65],
+        [w, 222],
+        [0, 607],
+      ]);
+      shape(c, white, [
+        [0, 428],
+        [w, 48],
+        [w, 75],
+        [0, 455],
+      ]);
     }
-    shape(c, "#040d1aa6", [
+    shape(c, "#040d1a56", [
       [638, 0],
       [650, 0],
       [581, h],
@@ -256,6 +308,34 @@ export function finPaint(jet) {
     ]);
     c.fillStyle = "#d4e0e933";
     for (let y = 52; y < h; y += 98) c.fillRect(0, y, w, 1);
+  });
+}
+
+export function wingletPaint(id) {
+  return paintMap(128, 256, (c, w, h) => {
+    if (id === "mea") {
+      c.fillStyle = white;
+      c.fillRect(0, 0, w, h);
+      for (const [i, colour] of ["#1475b4", "#db1d35", "#007450"].entries()) {
+        c.fillStyle = colour;
+        c.fillRect(0.13 * w, (0.03 + i * 0.327) * h, 0.87 * w, 0.278 * h);
+      }
+    } else {
+      c.fillStyle = "#294bb1";
+      c.fillRect(0, 0, w, h);
+      shape(c, "#ffbf27", [
+        [0, h * 0.68],
+        [w, h * 0.86],
+        [w, h],
+        [0, h],
+      ]);
+      shape(c, "#ed232f", [
+        [0, h * 0.46],
+        [w, h * 0.68],
+        [w, h * 0.84],
+        [0, h * 0.66],
+      ]);
+    }
   });
 }
 
@@ -294,7 +374,7 @@ export function wingPaint(jet) {
   });
 }
 
-export function nacellePaint() {
+export function nacellePaint({ id, jet }) {
   return paintMap(1024, 512, (c, w, h) => {
     c.fillStyle = white;
     c.fillRect(0, 0, w, h);
@@ -302,7 +382,12 @@ export function nacellePaint() {
       c.save();
       c.translate(0, side > 0 ? h / 4 : h * 0.75);
       c.scale(1, side);
-      stencil(c, 354, -2, side, place.airline ?? "www.flyporter.com", 28, 304, navy);
+      if (jet) {
+        engineMark(c, side, id, stencil);
+        c.restore();
+        continue;
+      }
+      if (id === "porter") stencil(c, 354, -2, side, "www.flyporter.com", 28, 304, navy);
       c.fillStyle = "#a3b2c0";
       c.fillRect(0, 33, w, 6);
       c.fillStyle = "#66788a";

@@ -1,87 +1,38 @@
+import { airlineFor } from "./airlines.js";
+import { aircraftShape } from "./airliner-shapes.js";
 import * as T from "./three.js";
 import { canvasMap } from "./surfaces.js";
-import { shape, fuselagePaint, wingPaint, finPaint, nacellePaint } from "./airliner-paint.js";
+import { shape, fuselagePaint, wingPaint, finPaint, wingletPaint, nacellePaint } from "./airliner-paint.js";
 
 const tau = 2 * Math.PI;
 const clamp = (t) => Math.min(1, Math.max(0, t));
-// principal dimensions in metres from the de havilland dash 8-400 spec sheet and airbus a220 facts and figures.
-// cross sections and paint are original approximations. each station stores z, radius, centre, top, bottom.
-const specs = [
-  {
-    length: 32.83,
-    span: 28.42,
-    height: 8.34,
-    center: 2.04,
-    track: 4.4,
-    axle: 1.08,
-    nose: -14.39,
-    radius: 0.409,
-    wing: [14.21, 3.44, -2.61, 3.89, 1.56, 2.56, 0.51],
-    tail: [4.49, 8.01, 12.59, 2.69, 2.29, 1.21, 0.025],
-    body: [
-      [-16.415, 0.01, 1.2, 1.21, 1.19],
-      [-16.28, 0.314, 1.2, 1.39, 1.07],
-      [-15.86, 0.583, 1.28, 1.65, 0.93],
-      [-15.16, 0.86, 1.46, 2.05, 0.81],
-      [-14.55, 1.013, 1.57, 2.25, 0.73],
-      [-13.79, 1.19, 1.91, 2.99, 0.704],
-      [-13.1, 1.304, 2.02, 3.31, 0.69],
-      [-12.2, 1.35, 2.04, 3.39, 0.69],
-      [5.82, 1.35, 2.04, 3.39, 0.69],
-      [7.67, 1.32, 2.08, 3.39, 0.77],
-      [9.42, 1.16, 2.19, 3.39, 1.05],
-      [11.16, 0.9, 2.37, 3.38, 1.42],
-      [13.99, 0.442, 2.768, 3.25, 2.28],
-      [15.13, 0.15, 2.991, 3.16, 2.824],
-    ],
-  },
-  {
-    length: 38.7,
-    span: 35.1,
-    height: 11.5,
-    center: 3.27,
-    track: 3.35,
-    axle: 2.37,
-    nose: -14.99,
-    radius: 0.53,
-    wing: [16.61, 2.18, -5.09, 8.69, 9.57, 7.03, 1.48],
-    tail: [6.13, 4.08, 12.36, 4.54, 5.2, 2.78, 0.83],
-    body: [
-      [-19.35, 0.01, 2.996, 3.006, 2.986],
-      [-19.27, 0.335, 2.96, 3.23, 2.66],
-      [-19.02, 0.69, 2.867, 3.54, 2.23],
-      [-18.53, 1.045, 2.87, 3.84, 1.867],
-      [-17.39, 1.41, 2.94, 4.09, 1.58],
-      [-16.53, 1.62, 3.11, 4.792, 1.48],
-      [-15.41, 1.76, 3.22, 5.073, 1.434],
-      [-13.45, 1.85, 3.27, 5.12, 1.42],
-      [8.86, 1.85, 3.27, 5.12, 1.42],
-      [10.53, 1.82, 3.331, 5.12, 1.544],
-      [12.44, 1.62, 3.47, 5.09, 1.881],
-      [14.59, 1.2, 3.739, 4.98, 2.52],
-      [16.82, 0.766, 4.015, 4.86, 3.19],
-      [18.66, 0.362, 4.294, 4.714, 3.88],
-      [19.35, 0.159, 4.39, 4.551, 4.229],
-    ],
-  },
-];
 const paint = (color, props) =>
   new T.MeshStandardMaterial({ color, metalness: 0.165, roughness: 0.34, envMapIntensity: 1.15, ...props });
-const paints = [];
-function palette(jet) {
-  const spec = specs[+jet];
-  return (paints[+jet] ??= {
-    body: paint(0xffffff, { map: fuselagePaint(jet, spec.body.at(-1)[0] - spec.body[0][0]) }),
-    fin: paint(0xffffff, { map: finPaint(jet) }),
-    wing: paint(0xffffff, { map: wingPaint(jet) }),
+const paints = new Map();
+const wings = [];
+function palette(profile, spec) {
+  if (paints.has(profile)) return paints.get(profile);
+  const { jet } = profile;
+  const materials = {
+    body: paint(0xffffff, { map: fuselagePaint(profile, spec) }),
+    fin: paint(0xffffff, { map: finPaint(profile) }),
+    tip: ["mea", "southwest"].includes(profile.id)
+      ? paint(0xffffff, { map: wingletPaint(profile.id) })
+      : paint(profile.tip),
+    wing: (wings[+jet] ??= paint(0xffffff, { map: wingPaint(jet) })),
     white: paint(0xf5f8fb),
     black: paint(0x12171d),
     blue: paint(0x0a1c42),
-    pod: jet ? paint(0x15191c) : paint(0xffffff, { map: nacellePaint() }),
+    pod:
+      jet && !["mea", "emirates", "skycargo"].includes(profile.id)
+        ? paint(profile.pod)
+        : paint(0xffffff, { map: nacellePaint(profile) }),
     silver: paint(0xb2c3cf, { metalness: 0.64, roughness: 0.24 }),
     tyre: paint(0x10141a, { metalness: 0, roughness: 0.89 }),
     fan: paint(0x454f5a, { side: T.DoubleSide }),
-  });
+  };
+  paints.set(profile, materials);
+  return materials;
 }
 // loft a regular grid with independent paint coordinates for every curved panel.
 function skin(rows, cols, point, reverse = false) {
@@ -109,13 +60,13 @@ function skin(rows, cols, point, reverse = false) {
 }
 
 // stations run nose to tail, with independent upper and lower radii.
-function hull(stations, segments = 40) {
+function hull(stations, segments = 40, floor = -Infinity) {
   return skin(stations.length - 1, segments, (s, t) => {
     const [z, r, mid, top, bottom] = stations[Math.round(s * (stations.length - 1))];
     const h = Math.cos(t * tau);
     return [
       r * Math.sin(t * tau),
-      mid + h * (h > 0 ? top - mid : mid - bottom),
+      Math.max(floor, mid + h * (h > 0 ? top - mid : mid - bottom)),
       z,
       (z - stations[0][0]) / (stations.at(-1)[0] - stations[0][0]),
       t,
@@ -227,25 +178,31 @@ function liftingSurface(model, side, tail) {
   if (tail) return;
   const tip = point(1, 0, 0);
   if (jet) {
-    for (const sign of [-1, 1])
+    // the 777 extends its wing outwards into a raked tip. narrowbodies turn up into winglets.
+    const end = spec.winglet ?? spec.rake;
+    const extent = spec.span / 2 - span;
+    for (const sign of [-1, 1]) {
       add(
         plane,
         skin(
           low ? 4 : 10,
           low ? 3 : 10,
-          (s, t) => [
-            tip.x + side * (0.932 * Math.pow(s, 0.65) + sign * 0.09 * (1 - 0.82 * s) * foil(t)),
-            tip.y + 1.76 * s,
-            tip.z + 1.75 * s + (1.66 - 1.17 * s) * t,
-            t,
-            s,
-          ],
-          side * sign < 0,
+          (s, t) => {
+            const len = chord - taper + (end.chord - chord + taper) * s;
+            const thick = sign * (1 - s) * foil(t);
+            const dx = spec.rake ? extent * s : extent * s ** end.curve + thick * 0.09;
+            const dy = end.rise * s + (spec.rake ? 0.33 * thick : 0);
+            return [tip.x + side * dx, tip.y + dy, tip.z + end.sweep * s + len * t, t, s];
+          },
+          spec.rake ? side * sign > 0 : side * sign < 0,
         ),
-        m.black,
+        spec.rake ? m.white : m.tip,
       );
+    }
+    if (spec.rake) tip.add(new T.Vector3(side * (extent - 0.082), end.rise, end.sweep - 0.1));
   }
   if (!low) {
+    if (!jet) tip.x -= side * 0.082;
     const color = side > 0 ? 0x14f483 : 0xe90f18;
     strut(
       plane,
@@ -256,15 +213,32 @@ function liftingSurface(model, side, tail) {
     );
   }
 }
-function stabilizer({ plane, low, jet, m }, side) {
-  const y = jet ? 4.51 : 3.21;
+function stabilizer({ plane, low, jet, m, spec }, side) {
+  const [y, root, sweep, chord, tip, thickness] = spec.fin;
+  const height = (jet ? spec.height : 8.17) - y;
   const shapeAt = (s, t) => {
-    const z = (jet ? 11.02 : 10.375) + (jet ? 5.4 : 2.93) * s + (jet ? 6.65 - 4.62 * s : 3.97 - 0.86 * s) * t;
-    const width = (jet ? 0.53 : 0.38) * (1 - 0.8 * s) * foil(t);
-    const u = jet ? (z - 11) / 7.6 : (z - 10.37) / 6.04;
-    return [side * width, y + s * ((jet ? 11.5 : 8.17) - y), z, jet || side < 0 ? u : 1 - u, 1 - s];
+    const z = root + sweep * s + (chord + (tip - chord) * s) * t;
+    const width = thickness * (1 - 0.8 * s) * foil(t);
+    const u = jet ? (z - root) / (sweep + tip) : (z - 10.37) / 6.04;
+    return [side * width, y + s * height, z, jet || side < 0 ? u : 1 - u, 1 - s];
   };
   add(plane, skin(low ? 3 : 11, low ? 7 : 28, shapeAt, side < 0), m.fin);
+  if (spec.dorsal) {
+    // the long dorsal fillet ahead of the 737 fin curves into its leading edge.
+    add(
+      plane,
+      skin(
+        8,
+        2,
+        (s, t) => {
+          const z = root + sweep * s * 0.26 - spec.dorsal * (1 - s) ** 2;
+          return [side * 0.18 * (1 - s) * t, y + 0.68 + (height * 0.26 - 0.68) * s - t, z, 0, 0];
+        },
+        side < 0,
+      ),
+      m.white,
+    );
+  }
   if (side === 1) {
     add(
       plane,
@@ -272,7 +246,7 @@ function stabilizer({ plane, low, jet, m }, side) {
         const [x, y, z] = shapeAt(1, t);
         return [x * (2 * k - 1), y, z, 0, 0];
       }),
-      jet ? m.black : m.blue,
+      jet ? m.tip : m.blue,
     );
     if (!jet) {
       add(
@@ -302,11 +276,12 @@ function rotor(model, x, y, z) {
   const blades = low ? plane : new T.Object3D();
   if (!low) {
     blades.position.set(x, y, z);
+    if (jet) blades.scale.setScalar(model.spec.engine.radius / 1.335);
     plane.add(blades);
     rotors.push(blades);
   }
   if (low && jet) return;
-  const n = jet ? 20 : 6;
+  const n = jet ? (model.spec.engine.blades ?? 20) : 6;
   for (let i = 0; i < n; i++) {
     const angle = (tau * i) / n;
     function blade(start, end, finish) {
@@ -336,14 +311,25 @@ function rotor(model, x, y, z) {
 
 function engine(model, side) {
   const { jet, plane, m, low, spec } = model;
-  const x = side * (jet ? 6.15 : spec.track),
-    y = jet ? 1.865 : 3.044;
+  const pod = spec.engine;
+  const x = side * (jet ? pod.x : spec.track);
+  const y = jet ? pod.y : 3.044;
+  // the inlet, fan, exhaust and pylon share a local coordinate system based on the a220 nacelle.
+  const radial = jet ? pod.radius / 1.335 : 1;
+  const along = (z) => (jet ? pod.front + ((z + 5.95) * pod.length) / 6.43 : z);
   function ring(mat, ...rings) {
     add(
       plane,
       hull(
-        rings.map(([z, r, dh = 0]) => [z, r, y + dh, y + dh + r, y + dh - r]),
+        rings.map(([z, r, dh = 0]) => [
+          along(z),
+          r * radial,
+          y + dh,
+          y + dh + r * radial,
+          y + dh - r * radial,
+        ]),
         low ? 12 : 36,
+        pod?.clearance,
       ),
       mat,
       x,
@@ -366,21 +352,19 @@ function engine(model, side) {
     ring(m.tyre, [-1.595, 1.01], [-1.598, 0.014]);
     ring(m.fan, [-1.705, 0.79], [-0.79, 0.692], [-0.19, 0.48], [-0.19, 0.002]);
     ring(m.silver, [-0.32, 0.345], [0.48, 0.108], [0.48, 0.002]);
-    add(
-      plane,
-      hull(
-        [
-          [-4.4, 0.022, 3.01, 3.11, 2.91],
-          [-3.65, 0.175, 3.102, 3.41, 2.78],
-          [-1.42, 0.271, 2.7, 3.28, 2.18],
-          [0.91, 0.101, 2.55, 2.67, 2.43],
-        ],
-        low ? 8 : 20,
-      ),
-      m.white,
-      x,
-    );
-    rotor(model, x, y, -5.361);
+    const [span, base, , , , , rise] = spec.wing;
+    const mount = base + (rise * pod.x) / span;
+    const pylon = [
+      [-4.4, 0.022, 3.01, 3.11, 2.91],
+      [-3.65, 0.175, 3.102, 3.41, 2.78],
+      [-1.42, 0.271, 2.7, 3.28, 2.18],
+      [0.91, 0.101, 2.55, 2.67, 2.43],
+    ].map(([z, radius, ...heights], i) => {
+      const anchor = i === 3 ? mount : y + radial * (heights[0] - 1.865);
+      return [along(z), radius * radial, ...heights.map((h) => anchor + radial * (h - heights[0]))];
+    });
+    add(plane, hull(pylon, low ? 8 : 20), m.white, x);
+    rotor(model, x, y, along(-5.361));
   } else {
     ring(m.black, [-5.497, 0.01], [-5.358, 0.226], [-5.115, 0.366], [-4.69, 0.408]);
     add(
@@ -411,8 +395,11 @@ function engine(model, side) {
   }
 }
 function gearLeg(model, x, z, r) {
-  const { gear, legs, low, m, jet } = model;
-  const high = x === 0 ? (jet ? 1.694 : 1.128) : jet ? 2.212 : 2.591;
+  const { gear, legs, low, m, jet, spec } = model;
+  const [span, base, , , , , rise] = spec.wing;
+  const noseMount = jet ? spec.center - spec.fuselageRadius + 0.274 : 1.128;
+  const mainMount = jet ? base + (rise * spec.track) / span : 2.591;
+  const high = x === 0 ? noseMount : mainMount;
   const leg = low ? gear : new T.Object3D();
   if (!low) {
     leg.position.set(x, high, z);
@@ -421,34 +408,41 @@ function gearLeg(model, x, z, r) {
   const at = (dx, y, dz) => (low ? [x + dx, y, z + dz] : [dx, y - high, dz]);
   strut(leg, at(0, r, 0), at(0, high, 0), r * 0.22, m.silver, r * 0.31);
   if (!low) strut(leg, at(0, r + 0.25, 0), at(0, high, 0.51), r * 0.107, m.silver);
-  const axle = low ? gear : new T.Object3D();
-  if (!low) {
-    axle.position.set(0, r - high, 0);
-    leg.add(axle);
-    legs.push({ leg, axle, x, r });
-  }
-  for (const side of [-1, 1]) {
-    const edge = (k, dy = 0) => (low ? at(k * side * r, r + dy, 0) : [k * side * r, dy, 0]);
-    strut(axle, edge(0.17), edge(0.789), r, m.tyre);
-    strut(axle, edge(0.161), edge(0.803), r * 0.544, m.silver);
+  const spacing = x && spec.bogieSpacing;
+  if (spacing) strut(leg, at(0, r, -spacing), at(0, r, spacing), r * 0.235, m.silver);
+  const axles = [];
+  for (const offset of spacing ? [-spacing, 0, spacing] : [0]) {
+    const axle = low ? gear : new T.Object3D();
     if (!low) {
-      strut(axle, edge(0.795), edge(0.83), r * 0.295, m.black);
-      strut(axle, edge(0.795, r * 0.365), edge(0.82, r * 0.365), r * 0.086, m.black);
+      axle.position.set(0, r - high, offset);
+      leg.add(axle);
+      axles.push(axle);
     }
+    for (const side of [-1, 1]) {
+      const edge = (k, dy = 0) => (low ? at(k * side * r, r + dy, offset) : [k * side * r, dy, 0]);
+      strut(axle, edge(0.17), edge(0.789), r, m.tyre);
+      strut(axle, edge(0.161), edge(0.803), r * 0.544, m.silver);
+      if (!low) {
+        strut(axle, edge(0.795), edge(0.83), r * 0.295, m.black);
+        strut(axle, edge(0.795, r * 0.365), edge(0.82, r * 0.365), r * 0.086, m.black);
+      }
+    }
+    if (!low) consolidate(axle);
   }
   if (!low) {
     consolidate(leg);
-    consolidate(axle);
+    legs.push({ leg, axles, x, r });
   }
 }
 
-function build(jet, low) {
+function build(profile, low) {
+  const { jet } = profile;
   const plane = new T.Object3D(),
     gear = new T.Object3D();
-  const m = palette(jet),
-    spec = specs[+jet];
-  const model = { plane, gear, spec, jet, m, low, controls: [], rotors: [], discs: [], legs: [] };
-  plane.name = jet ? "Air Canada Airbus A220-300" : "Porter Dash 8-400";
+  const spec = aircraftShape(profile.type),
+    m = palette(profile, spec);
+  const model = { plane, gear, spec, jet, profile, m, low, controls: [], rotors: [], discs: [], legs: [] };
+  plane.name = profile.name + " " + profile.model;
   gear.name = "gear";
   plane.add(gear);
   if (!jet) {
@@ -484,15 +478,18 @@ function build(jet, low) {
     engine(model, side);
     gearLeg(model, spec.track * side, spec.axle, spec.radius);
   }
-  gearLeg(model, 0, spec.nose, jet ? 0.357 : 0.286);
+  gearLeg(model, 0, spec.nose, spec.noseRadius ?? (jet ? 0.357 : 0.286));
   const [, r, y] = spec.body.at(-1),
     end = spec.body.at(-1)[0];
   strut(plane, [0, y, end - 0.056], [0, y, end], r, m.black);
   if (!low) {
     model.beacon = paint(0xbc1218, { emissive: 0xff1404 });
-    strut(plane, [0, jet ? 5.104 : 3.38, -3.32], [0, jet ? 5.228 : 3.49, -3.32], 0.101, model.beacon, 0.071);
-    for (const z of [-6.81, 4.42]) {
-      strut(plane, [0, jet ? 5.09 : 3.37, z], [0, jet ? 5.482 : 3.714, z + 0.147], 0.076, m.white, 0.04);
+    const roof = Math.max(...spec.body.map((station) => station[3]));
+    const scale = jet ? spec.length / 38.7 : 1;
+    const z = -3.32 * scale;
+    strut(plane, [0, roof - 0.02, z], [0, roof + 0.11, z], 0.101, model.beacon, 0.071);
+    for (const at of [-6.81 * scale, 4.42 * scale]) {
+      strut(plane, [0, roof - 0.03, at], [0, roof + (jet ? 0.362 : 0.324), at + 0.147], 0.076, m.white, 0.04);
     }
   }
 
@@ -515,11 +512,11 @@ function build(jet, low) {
   return model;
 }
 
-const traffic = [];
-export function createTrafficAircraft(jet = false) {
-  const key = +!!jet;
-  traffic[key] ??= build(!!jet, true).plane;
-  return traffic[key].clone();
+const traffic = new Map();
+export function createTrafficAircraft(jet, airport) {
+  const profile = airlineFor(airport, jet);
+  if (!traffic.has(profile)) traffic.set(profile, build(profile, true).plane);
+  return traffic.get(profile).clone();
 }
 
 function ground(model) {
@@ -548,14 +545,17 @@ function ground(model) {
     return mesh;
   }
   model.contact = patch((c) => {
-    for (const { leg, r } of model.legs) {
-      const { x, z } = leg.position;
-      const g = c.createRadialGradient(x, z, 0, x, z, r * 2.4);
-      g.addColorStop(0, "#000f");
-      g.addColorStop(0.35, "#000a");
-      g.addColorStop(1, "#0000");
-      c.fillStyle = g;
-      c.fillRect(x - 2, z - 2, 4, 4);
+    for (const { leg, axles, r } of model.legs) {
+      const x = leg.position.x;
+      for (const axle of axles) {
+        const z = leg.position.z + axle.position.z;
+        const g = c.createRadialGradient(x, z, 0, x, z, r * 2.4);
+        g.addColorStop(0, "#000f");
+        g.addColorStop(0.35, "#000a");
+        g.addColorStop(1, "#0000");
+        c.fillStyle = g;
+        c.fillRect(x - 2, z - 2, 4, 4);
+      }
     }
   });
   model.shadow = patch((c) => {
@@ -571,23 +571,28 @@ function ground(model) {
           [0, root + chord],
         ]);
       }
+      if (jet) {
+        const [span, , root, chord, sweep, taper] = spec.wing;
+        const end = spec.winglet ?? spec.rake;
+        const tipZ = root + sweep + end.sweep;
+        shape(c, "black", [
+          [span * side, root + sweep],
+          [(spec.span / 2) * side, tipZ],
+          [(spec.span / 2) * side, tipZ + end.chord],
+          [span * side, root + sweep + chord - taper],
+        ]);
+      }
+      const pod = spec.engine;
       c.beginPath();
-      c.ellipse(
-        (jet ? 6.15 : spec.track) * side,
-        jet ? -2.91 : -1,
-        jet ? 1.35 : 0.65,
-        jet ? 3.25 : 4.49,
-        0,
-        0,
-        tau,
-      );
+      if (jet) c.ellipse(pod.x * side, pod.front + pod.length / 2, pod.radius, pod.length / 2, 0, 0, tau);
+      else c.ellipse(spec.track * side, -1, 0.65, 4.49, 0, 0, tau);
       c.fill();
     }
   });
 }
 
 export function makeAirframe(scene) {
-  const models = [],
+  const models = new Map(),
     plane = new T.Object3D();
   scene.add(plane);
   const offset = new T.Vector3();
@@ -602,18 +607,18 @@ export function makeAirframe(scene) {
   }
   function update(pose, dt, inside) {
     const { x, y, z, heading, bank, pitch, state, speed, throttle } = pose;
-    const jet = !!pose.jet;
+    const { jet, airline: profile } = pose;
     const target = pose.gear == null ? clamp((65 - y) / 24) : clamp(+pose.gear);
-    if (active?.jet !== jet) {
+    if (active?.profile !== profile) {
       hide();
-      if (!models[+jet]) {
-        const model = build(jet, false);
+      if (!models.has(profile)) {
+        const model = build(profile, false);
         ground(model);
         plane.add(model.plane);
         scene.add(model.contact, model.shadow);
-        models[+jet] = model;
+        models.set(profile, model);
       }
-      active = models[+jet];
+      active = models.get(profile);
       extension = target;
     }
     const { spec, body, rotors, discs, beacon, controls, gear, legs, shadow, contact } = active;
@@ -626,8 +631,8 @@ export function makeAirframe(scene) {
     plane.position.set(x, y + spec.center, z).sub(offset);
     extension += Math.max(-dt * 0.44, Math.min(dt * 0.52, target - extension));
     gear.visible = extension > 0.08;
-    for (const { leg, axle, r, x } of legs) {
-      axle.rotation.x = (axle.rotation.x - (dt * speed) / r / (1 + y * 0.5)) % tau;
+    for (const { leg, axles, r, x } of legs) {
+      for (const axle of axles) axle.rotation.x = (axle.rotation.x - (dt * speed) / r / (1 + y * 0.5)) % tau;
       if (jet && x) leg.rotation.z = -Math.sign(x) * (1 - extension) * 1.57;
       else leg.rotation.x = (x ? -1 : 1) * (1 - extension) * 1.57;
     }

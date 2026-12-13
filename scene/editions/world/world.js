@@ -37,7 +37,6 @@ export async function loadWorld(signal) {
   ]);
   Object.assign(data, profile);
   place.activityAt = activityAt;
-  if (place.city === "Beirut") place.badge = (await import("./cedar.js")).cedar;
   let index = 0;
   const airports = data.airports.map((site, i) => {
     site.gate = profile.gates[i];

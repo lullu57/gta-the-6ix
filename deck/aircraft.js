@@ -86,7 +86,7 @@ export function createAircraft(scene, camera) {
       camera.fov = 56 + portrait * 20;
     } else if (inside) {
       seat
-        .set(-0.49, spec.center + 0.723, -spec.length / 2 + 3.65)
+        .set(-0.49, spec.center + 0.723, -spec.length / 2 + spec.cockpit)
         .applyQuaternion(airframe.plane.quaternion);
       camera.position.copy(airframe.plane.position).add(seat);
       look.rotation.set(viewPitch - 0.076, -viewYaw, 0, "YXZ");

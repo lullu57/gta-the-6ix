@@ -7,6 +7,7 @@ pub const REGIONAL: bool = false;
 pub const RUNWAY_PAIRS: &[[u8; 2]] = &[];
 pub const SCENIC_APPROACHES: &[(u8, f32)] = &[];
 pub const ACCESS: &[[f32; 3]] = &[];
+pub const JET_DIMENSIONS: &[[f32; 5]] = &[];
 pub const GATES: &[[f32; 2]] = &[];
 pub fn nearby(_: f32, _: f32) -> impl Iterator<Item = [f32; 6]> {
     std::iter::empty()

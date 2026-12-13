@@ -3,6 +3,8 @@
 import { readFile, writeFile, copyFile } from "node:fs/promises";
 import { join } from "node:path";
 import assert from "node:assert/strict";
+import { airlineFor } from "../../deck/airlines.js";
+import { aircraftShape } from "../../deck/airliner-shapes.js";
 
 const fixed = (n) => n.toFixed(5);
 const floats = (row) => "[" + row.map(fixed).join(",") + "]";
@@ -36,6 +38,11 @@ export async function geography(city, root, source, place) {
   if (lebanon) await copyFile(local("beirut-color.webp"), join(root, "deck/beirut-color.webp"));
   const runwayPairs = {};
   const scenicApproaches = [];
+  // use the same wing and body dimensions for roof collisions as for the rendered jet.
+  const jetDimensions = airports.map(({ id }) => {
+    const { span, length, center, wing } = aircraftShape(airlineFor(id, true).type);
+    return [span / 2, wing[1], wing[6], length / 2, center];
+  });
   const strips = [],
     gates = [],
     access = [];
@@ -88,6 +95,7 @@ pub const REGIONAL: bool = true;
 pub const FLIGHT: bool = true;
 pub const RUNWAY_PAIRS: &[[u8;2]] = &${JSON.stringify(Object.values(runwayPairs))};
 pub const SCENIC_APPROACHES: &[(u8,f32)] = &[${scenicApproaches.map(([strip, lead]) => `(${strip}, ${fixed(lead)})`).join(", ")}];
+pub const JET_DIMENSIONS: &[[f32;5]] = &[${jetDimensions.map(floats)}];
 pub const GATES: &[[f32;2]] = &[${gates.map(floats)}];
 pub const ACCESS: &[[f32;3]] = &[${access.map(floats)}];
 `,

@@ -86,6 +86,15 @@ fn plane(g: &Game, strip: usize, jet: u8, phase: u8) -> [f32; 16] {
 }
 
 #[test]
+fn fly_shortcut_boards_the_primary_jet_and_keeps_the_prop_available() {
+    let mut g = game();
+    tap(&mut g, "KeyF");
+    plane(&g, 0, 1, 0);
+    tap(&mut g, "KeyY");
+    plane(&g, 0, 0, 0);
+}
+
+#[test]
 fn survey_includes_every_airport_and_its_road_connection() {
     // catch a missing secondary airport, even if the remaining strips all work.
     let app = include_str!("../../app.json");
@@ -128,6 +137,8 @@ fn survey_includes_every_airport_and_its_road_connection() {
         near(taxi[0], taxi[2], gx, gz);
         tap(&mut g, "KeyF");
         assert_eq!(ground(&g), walker, "{code} gate return");
+        journey(&mut g, format!("cruise,{gx},{gz},0,1400"));
+        plane(&g, first, 1, 2);
     }
 }
 

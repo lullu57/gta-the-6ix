@@ -83,10 +83,10 @@ export async function stageGame(repo, root, city) {
   ];
   if (city === "beirut") {
     credits.push(join(import.meta.dir, "../lebanon/README-sources.md"));
-    await copy(join(import.meta.dir, "../lebanon/cedar.js"), "deck/cedar.js");
-    // superseded copies of the legacy two-scene flight mode in the build cache.
+    // remove obsolete flight artwork and the old two-scene mode from the build cache.
     for (const name of [
       "beirut-houses.bin",
+      "cedar.js",
       "chart.js",
       "chart.css",
       "cruise.js",

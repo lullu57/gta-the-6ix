@@ -21,7 +21,7 @@ function parked(site, group, jet) {
       pz = z + Math.cos(heading) * shift;
     if (placed.some(([u, v]) => Math.hypot(px - u, pz - v) < (jet ? 61 : 42))) continue;
     placed.push([px, pz]);
-    const plane = createTrafficAircraft(jet);
+    const plane = createTrafficAircraft(jet, jet ? "YYZ" : "YTZ");
     plane.position.set(px, 0.04, pz);
     plane.rotation.y = -heading;
     group.add(plane);
@@ -33,7 +33,7 @@ function movement(group, runway, jet, arrival, delay) {
   const len = Math.hypot(x2 - x, z2 - z);
   const dx = (x2 - x) / len,
     dz = (z2 - z) / len;
-  const plane = createTrafficAircraft(jet),
+  const plane = createTrafficAircraft(jet, jet ? "YYZ" : "YTZ"),
     gear = plane.getObjectByName("gear");
   group.add(plane);
   const speed = jet ? 76 : 62;

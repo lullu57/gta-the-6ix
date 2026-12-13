@@ -39,7 +39,7 @@ In Dubai, open **O**, select **E11 · Marina interchange** and choose **Drive he
 
 ## From street to runway
 
-Press **F** for a quick runway start. To board from the street, select an airport in the atlas and choose **Drive to terminal**. Stop and follow the **J** prompts for **Gate shuttle**, **Board aircraft** and **Line up**. You can also select a runway and compatible aircraft in the atlas, then choose **Fly** or **Approach**.
+Press **F** for a quick start in the primary airport’s jet. Use **Y** for a Dash 8-400 in free flight or **P** to switch back to the jet. To board from the street, select an airport in the atlas and choose **Drive to terminal**. Stop and follow the **J** prompts for **Gate shuttle**, **Board aircraft** and **Line up**. You can also select a runway and compatible aircraft in the atlas, then choose **Fly** or **Approach**.
 
 At Beirut, **Auto** uses runway 03 for departure (033°) and runway 17 for approach (177°). **Land** or **L** starts you 9.5 km from runway 17, over the Mediterranean facing the Corniche. The plane follows the descent over Beirut while you look around. Steering, pitching or changing throttle gives you manual control. When **Final approach** appears, hold **Space** or **Brake** through touchdown and until you stop. The flyover takes about 2 minutes in the jet and a little longer in the prop. **Reset** or **X** returns you to runway 03. Pick an individual runway in the atlas to override Auto for that launch or approach.
 
@@ -48,6 +48,22 @@ For the night approach, set the clock to **Night** and the weather to **Clear**.
 Hold **W** through liftoff. **W/S** change throttle, **A/D** steer or bank and the up and down arrows control pitch. **C** cycles cameras. **L** starts the landing approach. Hold **Space** through touchdown until stopped, then press **F** to leave on foot at the terminal and **E** to get into the car. Leaving flight early with **F** returns you to your previous ground position.
 
 At 65 m or higher, click the multiplier beside the compass to choose **1×, 2×, 4×, 8×, 10× or 20×**. Press **[** to slow down, **]** to speed up and **0** to restore normal time. See [flight controls](../../README.md#flying) for gamepad and phone shortcuts. Each game keeps its own flight boundaries.
+
+### Local aircraft
+
+The atlas shows the airline above the aircraft selector. **Fly**, **Approach** and the boarding gate use the selected airport. **Fly over** keeps the pin’s position and chooses the nearest airport with a compatible runway. A manual landing at another airport keeps the aircraft you took off in.
+
+| Airport | Default aircraft | Basis for the choice |
+| --- | --- | --- |
+| Beirut (BEY) | MEA Airbus A320-200 | [Passenger traffic in 2025](https://www.businessnews.com.lb/cms/Story/StoryDetails.aspx?ItemID=12463) and [Lebanon’s A320 fleet](https://www.icao.int/environmental-protection/Documents/ActionPlan/Lebanon%27s%20Action%20Plan%202023-Approved%20by%20DG.pdf#page=44) |
+| Dubai International (DXB) | Emirates Boeing 777-300ER | [Emirates hub](https://dubaiairports.ae/corporate/our-story/who-we-are) and [777 fleet](https://www.emirates.com/us/english/experience/our-fleet/boeing-777/) |
+| Al Maktoum (DWC) | Emirates SkyCargo Boeing 777-300ERSF | [Freight hub](https://www.emirates.com/english/skywards/partners/emirates-skycargo/) and [converted freighter](https://www.emirates.com/media-centre/a-cargo-makeover-introducing-emirates-skycargos-boeing-777-300-er-special-freighter/) |
+| JFK and LaGuardia (LGA) | Delta Airbus A220-300 | [Port Authority passenger shares, table 2.4.1](https://www.panynj.gov/content/dam/airports/statistics/statistics-general-info/annual-atr/ATR_2025.pdf#page=53) |
+| Newark (EWR) | United Boeing 737-800 | [Port Authority passenger shares, table 2.4.1](https://www.panynj.gov/content/dam/airports/statistics/statistics-general-info/annual-atr/ATR_2025.pdf#page=53) |
+| San Francisco (SFO) | United Boeing 737-800 | [Airport passenger shares](https://www.flysfo.com/sites/default/files/2025-12/2025DE%20FOS.pdf#page=35) |
+| Oakland (OAK) | Southwest Boeing 737-800 | [Port of Oakland passenger shares](https://www.portofoakland.com/wp-content/uploads/2025/07/FY-2026-Port-of-Oakland-Budget-Summary-Secured.pdf#page=81) |
+
+These are representative aircraft from each operator’s fleet. The game uses fixed airport defaults and draws the liveries locally. All jets share handling and cockpit controls. The exterior, camera placement and collision dimensions vary by aircraft. Unidentified live traffic and regional free-flight turboprops have neutral paint. Toronto retains Porter at Billy Bishop and Air Canada at Pearson.
 
 ## How the map works
 

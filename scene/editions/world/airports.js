@@ -1,3 +1,5 @@
+import { airlineFor } from "./airlines.js";
+import { aircraftShape } from "./airliner-shapes.js";
 import * as THREE from "./three.js";
 import { axis, equipment, layer } from "./airport-geometry.js";
 import { createTrafficAircraft } from "./airframe.js";
@@ -243,15 +245,17 @@ function concourse(site, lines, aircraft, parts, paint, labels, roads) {
     box(p(stand, 145 + i * 3.4), rise, 3.58, 1.49, 109, 0xdde1dd, angle);
   }
   labels.header.wall(p(stand + 19, 122.9), p(stand - 19, 122.9), 10.2, 15);
+  const { span, length: lengthAtGate } = aircraftShape(airlineFor(site.id, true).type);
   for (const side of [-1, 1]) {
-    const s = stand + side * 28;
-    if (!clear(p(s, 96), 23)) continue;
+    const s = stand + side * Math.max(28, span / 2 + 6);
+    const position = p(s, 113 - lengthAtGate / 2);
+    if (!clear(position, Math.max(23, lengthAtGate / 2))) continue;
     paint.yellow.strip(line, s - 4, 90, 8, 0.33);
     paint.yellow.strip(axis(p(s, 64), p(s, 108)), 0, 0, 44, 0.33);
     box(p(s - 5, 119), 5, 20, 3.2, 3.4, 0xd2d6da, angle);
     box(p(s - 5, 119), 5.1, 20.1, 1.22, 3.55, 0x355065, angle);
     box(p(s - 5, 111), 2.2, 1.6, 4.4, 1.64, 0x757d7d, angle);
-    aircraft(p(s, 94), angle - Math.PI / 2);
+    aircraft(position, angle - Math.PI / 2);
   }
   const mast = p(stand - 48, 148);
   box(mast, 22, 6, 22, 6, 0xa5a9aa, angle);
@@ -271,7 +275,7 @@ function createSite(scene, site, roads) {
   const labels = markings(group, lines, site);
   for (const strip of lines) runway(strip, parts, paint, labels);
   const planeAt = ([x, z], angle) => {
-    const plane = createTrafficAircraft(true);
+    const plane = createTrafficAircraft(true, site.id);
     plane.position.set(x, 0.078, z);
     plane.rotation.y = angle;
     plane.userData.airfieldTraffic = true;

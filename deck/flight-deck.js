@@ -1,3 +1,4 @@
+import { flightAirline } from "./airlines.js";
 import { mobile } from "./mobile.js";
 import { place } from "./location.js";
 import { tapKey } from "./drive-controls.js";
@@ -7,15 +8,29 @@ import { createFlightSpeed, rates } from "./flight-speed.js";
 const heading = (angle) => ((Math.round((angle * 180) / Math.PI + 90) % 360) + 360) % 360;
 const bearing = (angle) => String(heading(angle) || 360).padStart(3, "0") + "°";
 
-export function flightPose(raw) {
+export function flightPose(raw, runways, previous) {
   if (!raw) return null;
   const fields = raw.split(",").map(Number);
   if (fields.length !== 16 || !fields.every(Number.isFinite)) return null;
   const [
-    x, y, z, heading, pitch, bank, speed, throttle, verticalSpeed, state, turnback, type, runway, gear,
-    rate, available,
+    x,
+    y,
+    z,
+    heading,
+    pitch,
+    bank,
+    speed,
+    throttle,
+    verticalSpeed,
+    state,
+    turnback,
+    type,
+    runway,
+    gear,
+    rate,
+    available,
   ] = fields;
-  return {
+  const pose = {
     x,
     y,
     z,
@@ -32,7 +47,10 @@ export function flightPose(raw) {
     gear,
     rate,
     canFastForward: available === 1,
+    airport: runways?.[runway]?.code ?? (type === 1 ? "YYZ" : "YTZ"),
   };
+  pose.airline = flightAirline(pose.airport, pose, previous);
+  return pose;
 }
 
 export function createInstruments(view, signal) {
@@ -92,13 +110,15 @@ export function createInstruments(view, signal) {
     if (!previous || previous.jet !== p.jet || p.state === 0) arriving = false;
     if (p.state === 2 && along < 0 && inbound && p.y < 110 && p.verticalSpeed < 0) arriving = true;
     if (p.state === 4) arriving = true;
-    previous = p;
     const site = strip.code;
     const runway = strip.name.split("/")[0];
     const coastal = inbound && p.state === 2 && p.y < 530 && place.approachView?.(runway, -along);
     const scheduled = site === (p.jet ? "YYZ" : "YTZ");
     const number = p.jet ? (arriving ? "AC 403" : "AC 402") : arriving ? "PD 2458" : "PD 2457";
-    set(service.querySelector("strong"), scheduled ? number : p.jet ? "A220-300" : "Dash 8-400");
+    const { short, name, model } = p.airline;
+    set(service.querySelector("strong"), scheduled ? number : short);
+    if (previous?.airline !== p.airline) service.title = name + " · " + model;
+    previous = p;
     set(
       service.querySelector("span"),
       scheduled
@@ -109,14 +129,7 @@ export function createInstruments(view, signal) {
           ? site + " · Runway " + runway
           : site + " · Free flight",
     );
-    set(
-      service.querySelector("small"),
-      place.regional
-        ? place.city + " · " + strip.name
-        : p.jet
-          ? "Air Canada · A220-300"
-          : "Porter · Dash 8-400",
-    );
+    set(service.querySelector("small"), place.regional ? model + " · " + strip.name : name + " · " + model);
     const direction = heading(p.heading);
     set(airspeed, String(Math.round(p.speed * 3.6)));
     set(altitude, String(Math.round(p.y)));

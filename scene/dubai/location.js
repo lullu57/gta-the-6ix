@@ -19,8 +19,6 @@ export const place = {
   tower: [-2.27, 24.65, 828],
   towerName: "Burj Khalifa",
   taxis: false,
-  airline: "DUNE AIR",
-  registration: "A6-DXB",
   flight: true,
   regional: true,
   utcOffset: 4,
