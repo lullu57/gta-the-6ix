@@ -1,3 +1,6 @@
+import { createPlaces } from "./places.js";
+import { createGarage } from "./garage.js";
+import { approaches, highwaySigns } from "./gardiner.js";
 import { place } from "./location.js";
 // exact owns the simulation. this camera reads the published local pose in metres.
 import { createLiveAir } from "./live-air.js";
@@ -66,7 +69,7 @@ function mount(world) {
   const events = new AbortController();
   const { signal } = events;
   const sound = createAudio(el(".sound"), signal);
-  let walkers, transit, weather;
+  let walkers, transit, weather, places, garage;
   let renderer, rig, drag, frame, timer, lighting, drawMap, bounds, trees, races, props, parking, parked;
   let broken = "",
     lastBroken,
@@ -91,7 +94,7 @@ function mount(world) {
 
   const clock = cityClock(view, { schedule, focus, signal });
   const conditions = cityConditions(view, { schedule, signal });
-  for (const file of ["conditions", "events", "controllers"]) {
+  for (const file of ["conditions", "events", "controllers", "garage"]) {
     const css = document.createElement("link");
     css.rel = "stylesheet";
     css.href = new URL(file + ".css", import.meta.url).href;
@@ -118,13 +121,18 @@ function mount(world) {
       return;
     }
     const replay = races.replay.frame(now);
-    const driver = replay?.pose ?? pose;
+    garage?.update(pose, flight || transit.active || replay);
+    const driver = replay ? { ...replay.pose, replay: true } : pose;
     const damage = replay?.broken ?? broken;
     parking.sync(replay?.parked ?? parked);
     const subject = flight || driver;
     if (flight && !airRig) airRig = createAircraft(scene, camera);
     rig = flight ? airRig : roadRig;
     const hour = replay?.hour ?? clock.update(now);
+    if (places?.update(driver, dt, hour, flight || transit.active || replay, renderer)) {
+      schedule();
+      return;
+    }
     if (place.flight) {
       airfield(flight, dt, hour);
       airTraffic(flight, dt, liveAir(flight, dt, conditions.planes));
@@ -134,7 +142,7 @@ function mount(world) {
       view.dataset.camera = rig.mode;
       label(
         el(".camera span"),
-        flight && rig.mode === "driver"
+        rig.mode === "driver" && (flight || !pose.walking)
           ? "Cockpit"
           : { chase: "Chase", driver: "Driver", cinematic: "Cinema", free: "Free look" }[rig.mode] ||
               "Camera",
@@ -179,6 +187,7 @@ function mount(world) {
     const racing = replay
       ? races.replay.playing
       : !transit.active && !flight && races.update(pose, now, broken, parked, hour);
+    if (!flight && !transit.active) roadRig.cabin(driver, hour, replay?.weather ?? conditions.kind, dt);
     renderer.render(scene, camera);
     if (status.isConnected) {
       status.remove();
@@ -265,8 +274,18 @@ function mount(world) {
     const raw = world.querySelector("[data-testid=city-pose]")?.textContent;
     const nextParked = world.querySelector("[data-testid=parked]")?.textContent || "";
     const nextBroken = world.querySelector("[data-testid=broken]")?.textContent || "";
+    const damage = Number(world.querySelector("[data-testid=damage]")?.textContent) || 0;
+    const room = world.querySelector("[data-testid=room]")?.textContent || "";
     const ticks = Number(world.querySelector("[data-testid=ticks]")?.textContent) || 0;
-    if (!raw || (raw === lastPose && parked === nextParked && nextBroken === broken && ticks === pose?.ticks))
+    if (
+      !raw ||
+      (raw === lastPose &&
+        parked === nextParked &&
+        nextBroken === broken &&
+        damage === pose?.damage &&
+        room === pose?.room &&
+        ticks === pose?.ticks)
+    )
       return;
     broken = nextBroken;
     parked = nextParked;
@@ -290,6 +309,9 @@ function mount(world) {
       throttle,
       brake,
     ] = values;
+    const highway = world.querySelector("[data-testid=highway]")?.textContent;
+    const [carriageway, roadY, roadPitch] = highway ? highway.split(",").map(Number) : [];
+    if (carriageway && !pose?.carriageway && races) races.navigate(null, "");
     const walking = Boolean(onFoot);
     if (pose?.walking !== walking) {
       world.dataset.walking = String(walking);
@@ -297,7 +319,7 @@ function mount(world) {
       label(el(".turn"), walking ? "Turn" : "Steer");
     }
     const distance = Math.hypot(x - carX, z - carZ);
-    const canInteract = walking ? distance <= 3.5 : Math.abs(speed) <= 1.5;
+    const canInteract = walking ? distance <= 3.5 : !carriageway && Math.abs(speed) <= 1.5;
     if (world.dataset.near !== String(canInteract)) world.dataset.near = String(canInteract);
     const reverse = !walking && speed < -0.1;
     if (world.dataset.reverse !== String(reverse)) world.dataset.reverse = String(reverse);
@@ -309,6 +331,12 @@ function mount(world) {
     }
     label(el(".notice"), message);
     pose = {
+      room,
+      damage,
+      ...garage?.selection,
+      carriageway,
+      roadY,
+      roadPitch,
       x,
       z,
       heading,
@@ -413,6 +441,14 @@ function mount(world) {
     "keydown",
     (e) => {
       if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || !ready) return;
+      if (e.code === "KeyV" && !flight) {
+        garage?.toggle();
+        return;
+      }
+      if (garage?.open) {
+        garage.close();
+        if (e.key === "Escape") return;
+      }
       if (races.replay.active) {
         races.replay.key(e);
         return;
@@ -436,16 +472,39 @@ function mount(world) {
         else setMode(driveMode);
       }
       if (e.code === "Enter" && e.target === world && !flight && races.board.approachKey()) return;
+      if (e.code === "KeyG" && place.flight && !flight && !transit.active && !pose?.room) {
+        if (map.ariaExpanded === "true") toggleMap(false);
+        races.navigate(null, "");
+        clock.close();
+        roadRig.reset();
+        setMode(driveMode);
+        startGrid(approaches[Number(e.shiftKey)]);
+        return;
+      }
       if (e.code === "KeyN" && map.ariaExpanded !== "true") clock.next();
       if (e.code === "KeyB" && !flight && place.rail) transit.toggle();
       if (e.code === "KeyT") look.click();
+      if (e.code === "KeyI" && !flight && !pose.walking && !transit.active) {
+        setMode(rig.mode === "driver" ? "chase" : "driver");
+      }
       if (e.code === "KeyC") el(".camera").click();
       if (e.code === "KeyQ" && rig.rearView(true)) schedule();
       if (e.code === "KeyM") toggleMap();
       if (
-        ["KeyW", "KeyA", "KeyS", "KeyD", "KeyE", "KeyF", "KeyY", "KeyP", "KeyL", "KeyX", "KeyG", "Space"].includes(
-          e.code,
-        ) ||
+        [
+          "KeyW",
+          "KeyA",
+          "KeyS",
+          "KeyD",
+          "KeyE",
+          "KeyF",
+          "KeyY",
+          "KeyP",
+          "KeyL",
+          "KeyX",
+          "KeyG",
+          "Space",
+        ].includes(e.code) ||
         e.code.startsWith("Arrow")
       ) {
         clock.close();
@@ -475,7 +534,7 @@ function mount(world) {
       if (
         drag ||
         e.target.closest(
-          "button,a,[role=slider],.event-picker,.series-panel,.event-result,.replay,.time-panel,.rail-ticket,.rail-switch",
+          "button,a,.garage,[role=slider],.event-picker,.series-panel,.event-result,.replay,.time-panel,.rail-ticket,.rail-switch",
         )
       )
         return;
@@ -509,6 +568,8 @@ function mount(world) {
   size.observe(view);
 
   function dispose() {
+    roadRig?.dispose();
+    places?.dispose();
     weather?.dispose();
     transit?.dispose();
     walkers?.dispose();
@@ -532,7 +593,7 @@ function mount(world) {
     renderer = new T.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
     view.prepend(renderer.domElement);
-    const [region, asset, maps, sky, street, cars, district, activity, footways, transitAssets, pace] =
+    const [region, asset, maps, sky, street, cars, district, activity, footways, transitAssets, pace, gt] =
       await Promise.all([
         place.flight ? loadRegion(signal) : null,
         new T.GLTFLoader().loadAsync(new URL("bremner.glb", import.meta.url).href),
@@ -551,12 +612,14 @@ function mount(world) {
               .then((response) => response.json())
               .catch(() => ({}))
           : {},
+        new T.GLTFLoader().loadAsync(new URL("vector-gt.glb", import.meta.url).href),
       ]);
     if (signal.aborted) return;
     scene.background = sky;
     scene.environment = street;
     applyMaterials(asset.scene, maps, place.citySigns);
     scene.add(asset.scene);
+    if (place.flight) highwaySigns(scene);
     const scenery = asset.scene.getObjectByName("grass").userData;
     trees = plantTrees(scene, JSON.parse(scenery.trees), maps);
     const positions = JSON.parse(scenery.parking);
@@ -591,7 +654,7 @@ function mount(world) {
       reset: () => world.querySelector("[data-testid=restart]").click(),
     });
     drawMap = navigation(map, district, region);
-    roadRig = rig = createCameraRig(scene, camera, cars, district, parking);
+    roadRig = rig = createCameraRig(scene, camera, cars, district, parking, gt.scene, renderer, view);
     if (place.flight) {
       airfield = createAirfield(scene, { ...district, region }, maps, region.airports);
       airTraffic = createAirTraffic(scene, region.airports);
@@ -615,6 +678,34 @@ function mount(world) {
     });
     lighting = createTime(scene, renderer, sky, street, district);
     weather = createWeather(scene, renderer, district);
+    places = createPlaces(view, scene, camera, cars, {
+      signal,
+      focus,
+      schedule,
+      map: toggleMap,
+      clock,
+      races,
+      rig: roadRig,
+      sound,
+      lighting,
+      weather,
+      conditions,
+      maps,
+      airfield,
+    });
+    garage = createGarage(view, {
+      signal,
+      focus,
+      schedule,
+      clock,
+      races,
+      setMode,
+      read: () => pose,
+      rig: roadRig,
+      closeMap: () => toggleMap(false),
+    });
+    // the contract can publish its first pose while the vehicle assets are still loading.
+    if (pose) Object.assign(pose, garage.selection);
     resize();
     readPose();
     ready = true;

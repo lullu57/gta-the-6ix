@@ -1,0 +1,289 @@
+.road-view .vehicle-choice {
+  position: absolute;
+  right: 24px;
+  bottom: 114px;
+  gap: 9px;
+}
+.road-view .vehicle-choice svg {
+  color: #87f7dc;
+}
+.road-view :is(.vehicle-choice, .garage, .repair)[hidden],
+.road-view:has(.atlas[aria-expanded="true"], .time-panel:not([hidden]), .event-picker:not([hidden]))
+  .vehicle-choice,
+[data-transit] .vehicle-choice,
+[data-flight="true"] .vehicle-choice,
+[data-walking="true"] .vehicle-choice,
+[data-testid="world"]:has(.road-view[data-garage]) > :not(.road-view),
+.road-view[data-garage] > :not(canvas, .garage, a),
+.road-view[data-cabin] :is(.road-help, .tach),
+[data-testid="world"]:has(.road-view[data-cabin]) [data-testid="dashboard"] {
+  display: none !important;
+}
+.road-view[data-cabin] .atlas[aria-expanded="false"] {
+  opacity: 0;
+  pointer-events: none;
+}
+.road-view[data-cabin] .vehicle-choice {
+  bottom: 26px;
+}
+.road-view[data-cabin] .guide {
+  bottom: auto;
+  top: 105px;
+}
+.road-view[data-cabin] .places {
+  bottom: 28px;
+}
+.road-view .garage {
+  position: absolute;
+  top: 50%;
+  right: clamp(20px, 4vw, 72px);
+  transform: translateY(-50%);
+  background: linear-gradient(154deg, #152638fa, #0b1725fa);
+  border-radius: 22px;
+  box-shadow:
+    inset 0 1px 0 #ffffff2e,
+    0 12px 64px #08112266;
+  padding: 22px;
+  width: 315px;
+  max-height: calc(100% - 84px);
+  overflow: auto;
+  cursor: default;
+  z-index: 9;
+}
+.garage header,
+.garage .paint-label,
+.garage .swatches,
+.garage .use-car {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.garage h2 {
+  font: 700 27px system-ui;
+  letter-spacing: -1.1px;
+  margin: 0;
+}
+.road-view .garage .leave {
+  width: 34px;
+  height: 34px;
+  padding: 0 !important;
+  justify-content: center;
+  font-size: 23px !important;
+  background: #ffffff10 !important;
+}
+.garage .lineup-cars {
+  display: grid;
+  gap: 6px;
+  margin: 18px 0 12px;
+}
+.road-view .garage .lineup-cars button {
+  justify-content: start;
+  gap: 10px;
+  padding: 0 14px !important;
+  border-radius: 11px;
+  width: 100%;
+  height: 49px;
+  background: #ffffff07 !important;
+  box-shadow: inset 0 0 0 1px #ffffff10;
+}
+.garage .lineup-cars i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: linear-gradient(148deg, #fff9, transparent 64%, #0003), var(--paint);
+}
+.garage .lineup-cars span {
+  margin-left: auto;
+  color: #bdcbdc;
+  font-size: 13px;
+}
+.road-view .garage .lineup-cars button[aria-pressed="true"] {
+  background: #74ffcf16 !important;
+  box-shadow: inset 0 0 0 1px #71edcfab;
+  color: #91ffe4;
+}
+.garage p {
+  color: #bdccdd;
+  margin: 0 0 20px;
+  font-size: 13px;
+}
+.garage .paint-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #f5f7fa;
+}
+.garage .paint-label span {
+  font-size: 13px;
+  font-weight: 400;
+  color: #c1cede;
+}
+.garage .swatches {
+  margin: 12px 3px 20px;
+}
+.road-view .garage .swatches button {
+  width: 31px;
+  height: 31px;
+  padding: 0 !important;
+  border-radius: 50%;
+  background: linear-gradient(150deg, #fffa, transparent 54%, #0003), var(--paint) !important;
+}
+.road-view .garage .swatches button[aria-pressed="true"] {
+  outline: 2px solid #8affdc;
+  outline-offset: 3px;
+}
+.road-view .garage .use-car button {
+  flex: 1;
+  justify-content: center;
+  gap: 12px;
+  font-weight: 650;
+}
+.road-view .garage .use-car .drive {
+  background: #88f7d6 !important;
+  color: #09232b;
+}
+.garage kbd {
+  opacity: 0.8;
+  font: 600 13px system-ui;
+}
+.road-view .garage .repair {
+  color: #ffc69b;
+  width: 100%;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+.road-view .garage a {
+  position: static;
+  display: block;
+  text-align: center;
+  padding-top: 14px;
+  color: #9eafc4;
+}
+@media (max-width: 740px) and (min-height: 550px) {
+  .road-view .garage {
+    box-sizing: border-box;
+    transform: translateX(50%);
+    top: auto;
+    bottom: 26px;
+    right: 50%;
+    width: min(95%, 355px);
+    padding: 16px;
+  }
+  .garage .lineup-cars {
+    margin: 10px 0;
+  }
+  .road-view .garage .lineup-cars button {
+    height: 35px;
+  }
+  .garage .swatches {
+    margin: 8px 3px 15px;
+  }
+  .garage p {
+    margin: 0 0 10px;
+  }
+}
+@media (max-height: 550px) {
+  .road-view .garage {
+    right: 12px;
+    width: min(42%, 288px);
+    max-height: calc(100% - 46px);
+    padding: 14px;
+  }
+  .garage .lineup-cars {
+    margin: 8px 0;
+  }
+  .road-view .garage .lineup-cars button {
+    height: 32px;
+  }
+  .garage p {
+    margin: 0 0 6px;
+  }
+  .garage .swatches {
+    margin: 9px 3px;
+  }
+  .road-view .garage .swatches button {
+    width: 24px;
+    height: 24px;
+  }
+}
+@media (pointer: coarse), (max-width: 800px) {
+  .road-view .vehicle-choice {
+    right: 12px;
+    bottom: 91px;
+    height: 34px;
+  }
+  .road-view .vehicle-choice span {
+    display: none;
+  }
+  .road-view[data-cabin] .guide {
+    top: 124px;
+  }
+  .road-view[data-cabin] .vehicle-choice {
+    bottom: 91px;
+  }
+}
+@media (pointer: coarse) {
+  .road-view .vehicle-choice {
+    bottom: 190px;
+  }
+}
+.road-view[data-cabin]:has(.at-grid:not([hidden])) .guide {
+  top: 142px;
+}
+@media (min-width: 801px) and (min-height: 550px) {
+  .road-view:not([data-cabin]) .places:not([hidden]) {
+    bottom: 118px;
+    left: auto;
+    right: 24px;
+    transform: none;
+  }
+  .road-view:not([data-cabin]):has(.places:not([hidden])) .vehicle-choice {
+    bottom: 170px;
+  }
+  .road-view[data-cabin] .places:not([hidden]) {
+    left: 24px;
+    transform: none;
+  }
+}
+[data-clean] .road-view :is(.places, .vehicle-choice, .cabin-map),
+.road-view:has(.garage:not([hidden])) .vehicle-choice {
+  display: none !important;
+}
+.road-view .garage .lineup-cars button:disabled {
+  cursor: default;
+  color: #9caec2;
+}
+.garage .cr-label {
+  font-size: 12px;
+  color: #9efadd;
+  margin: 0 0 10px;
+  white-space: pre;
+}
+.road-view .garage .lineup-cars button[data-car="track"][aria-pressed="false"] span {
+  color: #f4ce92;
+}
+.road-view .cabin-map {
+  display: none !important;
+}
+.road-view[data-cabin]:not([data-garage]):has(.atlas[aria-expanded="false"]) .cabin-map {
+  display: flex !important;
+  position: absolute;
+  bottom: 90px;
+  left: 24px;
+  height: 34px;
+}
+[data-room] .road-view .cabin-map,
+[data-clean] .road-view .cabin-map {
+  visibility: hidden;
+}
+@media (max-width: 800px), (pointer: coarse) {
+  .road-view[data-cabin]:not([data-garage]):has(.atlas[aria-expanded="false"]) .cabin-map {
+    left: 12px;
+    bottom: 91px;
+  }
+}
+@media (max-width: 740px) and (min-height: 550px) {
+  .road-view .garage {
+    max-height: 53vh;
+  }
+}

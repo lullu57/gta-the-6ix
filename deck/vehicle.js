@@ -3,24 +3,25 @@ import { surfaceHeight } from "./spatial.js";
 import * as T from "./three.js";
 import { canvasMap, randomStream } from "./surfaces.js";
 
-const scale = 2.39;
-const radius = 0.35;
+import { vectorGT } from "./vector.js";
 
 // the sedan glb has one draw call, but its four tyres are separate shells.
 // split only the indices so the rolling wheels keep their original uv and normal maps.
-function sedanParts(sedan) {
+function touringCar(sedan, suv) {
+  const scale = suv ? 2.16 : 2.39;
+  const radius = suv ? 0.34 : 0.35;
   const { geometry, material } = sedan;
   const origin = -geometry.boundingBox.min.y * scale;
   const indices = [[], [], [], [], []];
   const points = geometry.attributes.position;
-  const axles = [-1.295, 1.45];
+  const axles = suv ? [-1.3, 1.2] : [-1.295, 1.45];
   for (let i = 0; i < geometry.index.count; i += 3) {
     const a = geometry.index.getX(i);
     const x = points.getX(a) * scale;
     const y = points.getY(a) * scale + origin;
     const z = points.getZ(a) * scale;
     const axle = z > 0 ? 1 : 0;
-    const wheel = Math.abs(x) > 0.62 && Math.hypot(y - radius, z - axles[axle]) < 0.36;
+    const wheel = Math.abs(x) > 0.62 && Math.hypot(y - radius, z - axles[axle]) < radius + 0.01;
     const part = wheel ? 1 + axle * 2 + Number(x > 0) : 0;
     indices[part].push(a, geometry.index.getX(i + 1), geometry.index.getX(i + 2));
   }
@@ -38,12 +39,32 @@ function sedanParts(sedan) {
   }
 
   const paint = material.clone();
-  paint.color.setHex(0x8eacc5);
+  // use an independent body colour without tinting the trim, glass or wheels.
+  const enamel = new T.Color();
+  paint.onBeforeCompile = (shader) => {
+    shader.uniforms.enamel = { value: enamel };
+    shader.fragmentShader =
+      "uniform vec3 enamel;\n" +
+      shader.fragmentShader.replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+      vec3 c = diffuseColor.rgb;
+      ${
+        suv
+          ? "float mask = smoothstep(.045,.22,c.r-max(c.g,c.b));"
+          : "float mask = smoothstep(.05,.23,min(c.g,c.b)) * smoothstep(.27,.34,texture2D(roughnessMap,vRoughnessMapUv).g);"
+      }
+      diffuseColor.rgb = mix(c, enamel * c.r, mask);`,
+      );
+  };
+  paint.customProgramCacheKey = () => (suv ? "crossover" : "touring");
   paint.normalScale.setScalar(0.45);
-  paint.roughness = 0.57;
+  paint.roughness = 0.38;
   paint.envMapIntensity = 1.85;
   const body = new T.Object3D();
-  body.add(part(0, paint));
+  const shell = part(0, paint);
+  shell.geometry.setAttribute("position", points.clone());
+  body.add(shell);
   const wheels = [];
   for (const z of axles) {
     for (const side of [-1, 1]) {
@@ -55,7 +76,10 @@ function sedanParts(sedan) {
       wheels.push(pivot);
     }
   }
-  return { body, wheels };
+  const tag = plate();
+  if (suv) tag.position.set(0, 0.99, -1.99);
+  body.add(tag);
+  return { body, wheels, paint: { color: enamel }, lights: tailLights(body, suv), radius };
 }
 
 function plate() {
@@ -84,7 +108,7 @@ function plate() {
   return panel;
 }
 
-function tailLights(body) {
+function tailLights(body, suv) {
   const map = canvasMap(256, 64, (ctx, w, h) => {
     ctx.fillStyle = "#31080d";
     ctx.fillRect(0, 0, w, h);
@@ -110,7 +134,9 @@ function tailLights(body) {
     const t = points.getX(i) + 0.5;
     const y = 0.904 + 0.04 * t + points.getY(i) * (0.074 + 0.052 * t);
     const depth = 2.156 - 0.04 * t - 0.08 * t * t - 0.15 * (y - 0.9);
-    points.setXYZ(i, -0.35 - 0.365 * t, y, -depth);
+    if (suv)
+      points.setXYZ(i, -0.46 - 0.32 * t, y + 0.11, -1.96 + 0.056 * t + 0.08 * t * t + 0.15 * (y - 0.907));
+    else points.setXYZ(i, -0.35 - 0.365 * t, y, -depth);
   }
   shape.computeVertexNormals();
   for (const side of [-1, 1]) {
@@ -226,7 +252,11 @@ function skidEffects(scene, camera) {
       wait -= dt;
       for (const [i, from] of previous.entries()) {
         const offset = i ? 0.76 : -0.76;
-        tyre.set(carX - s * 1.295 + c * offset, surface + 0.033, carZ + c * 1.295 + s * offset);
+        tyre.set(
+          carX - s * 1.295 + c * offset,
+          surface + 0.033 - 1.295 * (pose.roadPitch || 0),
+          carZ + c * 1.295 + s * offset,
+        );
         const length = from.distanceTo(tyre);
         if (fresh || length > 4) from.copy(tyre);
         else if (length > 0.13) {
@@ -269,14 +299,58 @@ function skidEffects(scene, camera) {
   return { reset, update };
 }
 
-export function createVehicle(scene, sedan, camera) {
-  const { body, wheels } = sedanParts(sedan);
+// only the player shell owns these vertices. recompute from the original
+// positions on each damage change, including when scrubbing backwards.
+function crumple(body) {
+  const sections = [];
+  let last = 0;
+  return (level) => {
+    if (level === last) return;
+    last = level;
+    if (!sections.length) {
+      for (const mesh of body.children) {
+        const p = mesh.geometry.attributes.position;
+        if (p.count > 120) sections.push([p, p.clone(), mesh.scale.z]);
+      }
+    }
+    for (const [p, base, scale] of sections) {
+      for (let i = 0; i < p.count; i++) {
+        const x = base.getX(i),
+          z = base.getZ(i),
+          y = base.getY(i);
+        const crush = Math.max(0, Math.abs(z * scale) - 1.68) * level;
+        const fold = Math.sin(z * scale * 37 + Math.cos(x * 6.5));
+        p.setXYZ(
+          i,
+          x,
+          y + (crush * (0.08 + 0.1 * fold)) / scale,
+          z - (Math.sign(z) * crush * (0.37 + 0.04 * fold)) / scale,
+        );
+      }
+      p.needsUpdate = true;
+    }
+  };
+}
+
+export function createVehicle(scene, cars, camera, gt) {
+  const models = {
+    sedan: touringCar(cars[0], false),
+    trail: touringCar(cars[1], true),
+  };
+  if (gt) models.gt = vectorGT(gt, plate());
+  let current = models.gt || models.sedan;
   const ground = curbHeight(scene);
-  const lights = tailLights(body);
-  body.add(plate());
+
   const car = new T.Object3D();
   car.name = "player-car";
-  car.add(body, ...wheels, contactShadow());
+  for (const model of Object.values(models)) {
+    model.root = new T.Object3D();
+    model.root.add(model.body, ...model.wheels);
+    model.root.visible = false;
+    model.crumple = crumple(model.body);
+    car.add(model.root);
+  }
+  car.add(contactShadow());
   scene.add(car);
   let effects;
   let velocity = 0,
@@ -286,25 +360,37 @@ export function createVehicle(scene, sedan, camera) {
 
   function updateVehicle(pose, dt, visible) {
     const { carX, carZ, carHeading, steering, walking, impact, slip, brake = 0 } = pose;
+    const next = models[pose.vehicle] || models.sedan;
+    current.root.visible = false;
+    current = next;
+    current.root.visible = true;
+    const { body, wheels, paint, lights, radius } = current;
+    paint.color.set(pose.paint || "#8eacc5");
+    if (current.wing) current.wing.visible = !!pose.track;
+    current.crumple(pose.damage || 0);
     const speed = walking ? 0 : pose.speed;
     const delta = (speed - velocity) / Math.max(dt, 1 / 120);
     velocity = speed;
     acceleration += (Math.max(-16, Math.min(16, delta)) - acceleration) * (1 - Math.exp(-12 * dt));
     spin = (spin + (speed * dt) / radius) % (Math.PI * 2);
     car.visible = visible;
-    const surface = ground(carX, carZ);
-    elevation += (surface - elevation) * (1 - Math.exp(-22 * dt));
+    const surface = pose.roadY ?? ground(carX, carZ);
+    elevation = pose.roadY ?? elevation + (surface - elevation) * (1 - Math.exp(-22 * dt));
     const sliding = !walking && slip > 0.35 && Math.abs(speed) > 4;
     if (sliding && !effects) effects = skidEffects(scene, camera);
     const smoking = effects?.update(pose, dt, surface, sliding);
     car.position.set(carX, 0.016 + elevation, carZ);
-    car.rotation.y = Math.PI - carHeading;
+    car.rotation.set(-(pose.roadPitch || 0), Math.PI - carHeading, 0, "YXZ");
     for (const pivot of wheels) {
       const steer = pivot.position.z > 0 ? (-0.49 * steering) / (1 + 0.014 * speed * speed) : 0;
-      pivot.rotation.set(spin, steer, 0, "YXZ");
+      if (pivot.userData.hub) {
+        pivot.rotation.y = steer;
+        pivot.userData.hub.rotation.x = spin;
+      } else pivot.rotation.set(spin, steer, 0, "YXZ");
     }
-    const pitch = -0.002 * acceleration + impact * 0.022;
-    const roll = -0.032 * steering * Math.min(1, Math.abs(speed) * 0.11) * (1 + 0.3 * slip);
+    const softness = pose.vehicle === "gt" ? 0.8 : pose.vehicle === "trail" ? 1.33 : 1;
+    const pitch = softness * (-0.0024 * acceleration + impact * 0.028);
+    const roll = -softness * 0.038 * steering * Math.min(1, Math.abs(speed) * 0.11) * (1 + 0.3 * slip);
     body.rotation.x += (pitch - body.rotation.x) * (1 - Math.exp(-15 * dt));
     body.rotation.z += (roll - body.rotation.z) * (1 - Math.exp(-10 * dt));
     const braking = brake > 0.02 || impact > 0.08;
@@ -318,13 +404,15 @@ export function createVehicle(scene, sedan, camera) {
   }
   function reset() {
     velocity = acceleration = spin = elevation = 0;
-    body.rotation.set(0, 0, 0);
+    for (const model of Object.values(models)) model.body.rotation.set(0, 0, 0);
     effects?.reset();
   }
   return {
     update: updateVehicle,
     reset,
-    body,
+    get body() {
+      return current.body;
+    },
     get elevation() {
       return elevation;
     },

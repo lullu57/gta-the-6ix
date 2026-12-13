@@ -102,12 +102,19 @@ export function createAudio(button, signal) {
       lastImpact = 0;
       return;
     }
-    const pitch = Math.max(30, p.rpm / 20);
+    // four-stroke firing rate and intake resonate differently in each cabin.
+    const sport = p.vehicle === "gt",
+      suv = p.vehicle === "trail";
+    const pitch = Math.max(28, (p.rpm * (sport ? 8 : suv ? 4 : 6)) / 120);
     const load = p.throttle;
     motor.frequency.setTargetAtTime(pitch, now, 0.034);
     bass.frequency.setTargetAtTime(pitch * 0.5, now, 0.04);
-    whine.frequency.setTargetAtTime(pitch * 0.991, now, 0.055);
-    exhaust.frequency.setTargetAtTime(230 + pitch * 1.1 + load * 410, now, 0.058);
+    whine.frequency.setTargetAtTime(pitch * (sport ? 1.498 : suv ? 2.007 : 0.991), now, 0.055);
+    exhaust.frequency.setTargetAtTime(
+      (suv ? 155 : 230) + pitch * 1.1 + load * (sport ? 585 : 410),
+      now,
+      0.058,
+    );
     engine.gain.setTargetAtTime(p.walking ? 0 : 0.011 + 0.021 * load + (0.014 * p.rpm) / 7400, now, 0.065);
     intake.setTargetAtTime(p.walking ? 0 : load * (0.065 + 0.000016 * p.rpm), now, 0.06);
     road.setTargetAtTime(p.walking ? 0 : Math.min(0.24, speed * 0.008), now, 0.15);

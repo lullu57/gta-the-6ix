@@ -5,7 +5,8 @@ import { prune } from "@gltf-transform/functions";
 import { join } from "node:path";
 
 const origin = "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept";
-const url = "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CarConcept/glTF-Binary/CarConcept.glb";
+const url =
+  "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CarConcept/glTF-Binary/CarConcept.glb";
 const source = process.argv[2] ? Bun.file(process.argv[2]) : await fetch(url);
 const data = new Uint8Array(await source.arrayBuffer());
 const hash = new Bun.CryptoHasher("sha256").update(data).digest("hex");
@@ -21,8 +22,7 @@ const images = root.listTextures();
 const excluded = [images[3], images[10]];
 for (const t of excluded) t.dispose();
 for (const n of root.listNodes()) {
-  if (["InteriorSteeringEmblem", "License Plate", "BodyWindshieldWipers"].includes(n.getName()))
-    n.dispose();
+  if (["InteriorSteeringEmblem", "License Plate", "BodyWindshieldWipers"].includes(n.getName())) n.dispose();
   if (/^Wheel(Front|Rear)[LR]$/.test(n.getName())) {
     // cancel the show car steering and expose a straight axle for our wheel rig.
     n.setRotation([0, 0, 0, 1]);
@@ -34,16 +34,23 @@ for (const m of root.listMaterials()) {
   if (m.getName() === "Glass") {
     // a tinted reflective surface avoids an additional full-city transmission pass.
     m.setExtension("KHR_materials_transmission", null);
-    m.setAlphaMode("BLEND").setDoubleSided(false).setBaseColorFactor([0.025, 0.046, 0.065, 0.63]).setRoughnessFactor(0.12);
+    m.setAlphaMode("BLEND")
+      .setDoubleSided(false)
+      .setBaseColorFactor([0.025, 0.046, 0.065, 0.63])
+      .setRoughnessFactor(0.12);
   }
 }
 for (const ext of root.listExtensionsUsed()) {
   if (["KHR_materials_variants", "KHR_materials_transmission"].includes(ext.extensionName)) ext.dispose();
 }
-root.getAsset().copyright = "Car Concept by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH. Based on Unity Fan's CC0 Concept Car 004. CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ | " + origin + " | Adapted for The 6ix: removed marks, changed glazing, materials and wheel transforms.";
+root.getAsset().copyright =
+  "Car Concept by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH. Based on Unity Fan's CC0 Concept Car 004. CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ | " +
+  origin +
+  " | Adapted for The 6ix: removed marks, changed glazing, materials and wheel transforms.";
 await doc.transform(prune());
 const bytes = await io.writeBinary(doc);
 for (const logo of excluded)
-  if (logo.getImage() && Buffer.from(bytes).includes(logo.getImage())) throw new Error("unexpected logo texture");
+  if (logo.getImage() && Buffer.from(bytes).includes(logo.getImage()))
+    throw new Error("unexpected logo texture");
 await Bun.write(join(import.meta.dir, "../deck/vector-gt.glb"), bytes);
 console.log(bytes.byteLength, "bytes", root.listTextures().length, "textures");
