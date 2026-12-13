@@ -1,4 +1,5 @@
 import { carriageways } from "./carriageways.js";
+import { playerLenses } from "./lenses.js";
 import { place } from "./location.js";
 import * as T from "./three.js";
 import { canvasMap, randomStream } from "./surfaces.js";
@@ -116,7 +117,7 @@ function atmosphere(scene, sky, sunDirection, daylight, twilight) {
 // one repeating night atlas per facade. four daylight tiles fit across it
 // so the lamp patterns needn't repeat on every ninth storey.
 function windows(name) {
-  const lobby = ["stadiumglass", "entryglass", "door"].includes(name);
+  const lobby = ["stadiumglass", "entryglass", "rotunda", "door"].includes(name);
   const stone = name === "masonry";
   const random = randomStream(92 + name.charCodeAt(0));
   const cols = stone ? 32 : lobby ? 16 : 64;
@@ -238,8 +239,10 @@ function streetLamps(scene, district) {
         vUv=uv;
         vec4 centre = viewMatrix * instanceMatrix * vec4(0.,0.,0.,1.);
         float depth=-centre.z;
-        fade = (1.-smoothstep(300.,1360.,depth)) * smoothstep(0.,2.,depth);
-        centre.xy += position.xy * max(3.4,depth*.018);
+        fade = (1.-smoothstep(220.,1150.,depth)) * smoothstep(0.,2.,depth) / (1.+.000022*depth*depth);
+        // keep the emitter just in front of its own housing while preserving occlusion.
+        centre.xyz *= 1. - .30/max(1.,depth);
+        centre.xy += position.xy * max(5.6,depth*.026);
         gl_Position=projectionMatrix*centre;
       }
     `,
@@ -250,9 +253,10 @@ function streetLamps(scene, district) {
       void main() {
         vec2 p=vUv*2.-1.;
         float r=length(p);
-        float core=1.-smoothstep(.045,.125,length(p*vec2(.65,1.45)));
-        float glow=pow(max(0.,1.-r),4.)*.55;
-        gl_FragColor=vec4(1.,.86,.59,(core+glow)*fade*brightness);
+        float core=1.-smoothstep(.052,.137,length(p*vec2(.55,1.6)));
+        float glow=pow(max(0.,1.-r),3.)*.64;
+        glow+=.28*max(0.,1.-abs(p.x))*exp(-26.*abs(p.y));
+        gl_FragColor=vec4(1.,.88,.65,(core*1.6+glow)*fade*brightness);
       }
     `,
     }),
@@ -337,10 +341,19 @@ function streetShader(material, uniforms, building) {
         beam *= 1.-smoothstep(.45+.08*stretch,1.95+.22*stretch,abs(across-.68));
         float height = localPoint.y - roadHeight - range*roadGrade;
         beam *= (1.-smoothstep(.94,1.48+stretch*.024,height)) * smoothstep(-2.2,-.94,height);
-        vec3 local = pool * vec3(1.12,.72,.32) + beam * vec3(1.5,1.65,1.77);
+        vec3 local = pool * vec3(1.61,1.12,.55) + beam * vec3(1.75,1.94,2.27);
+        // reflect nearby lamps across the road plane using the existing street and deck atlas.
+        vec3 eye = cameraPosition - localPoint;
+        if (eye.y > .25 && eye.y < 30. && overhead > .75) {
+          vec2 offset = eye.xz * (mix(9.56,8.26,deck) / eye.y);
+          vec2 hit = (localPoint.xz - offset - atlasOrigin) * atlasScale;
+          vec2 glints = texture2D(lightAtlas,clamp(hit,0.,1.)).rg;
+          float shine = pow(mix(glints.r,glints.g,deck),5.)*(1.-smoothstep(16.,60.,length(offset)));
+          local += vec3(2.6,1.9,1.)*shine;
+        }
         if (range < -1.8 && range > -6. && abs(height) < .3) {
           float tail = smoothstep(1.8,2.9,-range)*(1.-smoothstep(2.9,6.,-range));
-          local += vec3(1.,.02,.006)*tail*tailGlow*(1.-smoothstep(.12,1.3,abs(across-.65)));
+          local += vec3(1.85,.021,.012)*tail*tailGlow*(1.-smoothstep(.12,1.3,abs(across-.65)));
         }
         totalEmissiveRadiance += diffuseColor.rgb * local * dark;
       }
@@ -386,6 +399,8 @@ function streetShader(material, uniforms, building) {
 
 function cityLights(scene, district) {
   const lamps = streetLamps(scene, district);
+  const player = scene.getObjectByName("player-car");
+  const lenses = player && playerLenses(player);
   const uniforms = {
     lightAtlas: { value: lamps.map },
     atlasOrigin: { value: lamps.shift },
@@ -401,8 +416,9 @@ function cityLights(scene, district) {
   };
   const panes = new Map();
   const lit = new Map();
+  const stores = new Map();
   const fixed = new Set();
-  const windowNames = ["facade", "slate", "sand", "balcony", "entryglass", "stadiumglass", "door", "masonry"];
+  const windowNames = ["facade", "slate", "sand", "balcony", "entryglass", "rotunda", "stadiumglass", "door", "masonry"];
   const base = [
     "asphalt",
     "gutter",
@@ -427,7 +443,9 @@ function cityLights(scene, district) {
       if (!panes.has(name)) panes.set(name, windows(name));
       m.emissiveMap = panes.get(name);
       m.emissive.setHex(0xffffff);
-      lit.set(m, name === "entryglass" || name === "door" ? 0.43 : 1.35);
+      lit.set(m, name === "entryglass" || name === "door" || name === "rotunda" ? 1.24 : 2.35);
+    } else if (m.emissiveMap && ["shopfront", "mallwindow", "union"].includes(name)) {
+      stores.set(m, m.emissiveIntensity);
     } else if (m.map && (/^gate/.test(name) || ["rogers", "aquarium", "banner"].includes(name))) {
       m.emissiveMap = m.map;
       m.emissive.setHex(0xffffff);
@@ -449,7 +467,7 @@ function cityLights(scene, district) {
     // flight creates the outlying buildings on demand with a clone of the facade.
     if (flight && !outskirts) {
       scene.traverse((node) => {
-        if (node.isInstancedMesh && node.material.name === "facade") lit.set(node.material, 1.35);
+        if (node.isInstancedMesh && node.material.name === "facade") lit.set(node.material, 2.35);
         if (node.isMesh && node.material.name === "asphalt" && !fixed.has(node.material))
           streetShader(node.material, uniforms, false);
       });
@@ -458,8 +476,10 @@ function cityLights(scene, district) {
     if (lights !== uniforms.dark.value) {
       uniforms.dark.value = lights;
       for (const [m, intensity] of lit) m.emissiveIntensity = lights * intensity;
+      for (const [m, day] of stores) m.emissiveIntensity = mix(day, 1.32, lights);
     }
     lamps.update(lights, broken);
+    lenses?.(pose.vehicle, flight || pose.walking ? 0 : lights);
     const heading = flight ? flight.heading : pose.carHeading;
     uniforms.carForward.value.set(Math.sin(heading), -Math.cos(heading));
     uniforms.carPosition.value.set(flight ? flight.x : pose.carX, flight ? flight.z : pose.carZ);
@@ -468,7 +488,7 @@ function cityLights(scene, district) {
     uniforms.beamScale.value = flight ? 0.47 : 1;
     uniforms.beamStrength.value = flight ? 1 - smooth(4, 28, flight.y) : pose.walking ? 0 : 1;
     uniforms.tailGlow.value =
-      flight || pose.walking ? 0 : pose.brake > 0.02 || pose.impact > 0.08 ? 2.6 : 0.38;
+      flight || pose.walking ? 0 : pose.brake > 0.02 || pose.impact > 0.08 ? 2.6 : 0.73;
   };
 }
 

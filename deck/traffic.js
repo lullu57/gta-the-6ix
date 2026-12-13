@@ -3,6 +3,7 @@ import { trafficImpact } from "./drive-controls.js";
 import * as T from "./three.js";
 import { place } from "./location.js";
 import { canvasMap } from "./surfaces.js";
+import { lensGlow } from "./lenses.js";
 import { sunlight } from "./time.js";
 import { gardinerFlow } from "./gardiner-flow.js";
 import { trafficFlow } from "./traffic-flow.js";
@@ -251,39 +252,6 @@ function pavement(shadow) {
     transparent: true,
     depthWrite: false,
     ...(shadow ? {} : { blending: T.AdditiveBlending }),
-  });
-}
-
-// a single billboard batch keeps the four lenses legible beyond the distance
-// where the actual light strips are smaller than a pixel.
-function lensGlow() {
-  return new T.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: T.AdditiveBlending,
-    uniforms: { brightness: { value: 0 } },
-    vertexShader: `
-      varying vec2 point;
-      varying vec3 tint;
-      void main() {
-        mat4 model = modelViewMatrix * instanceMatrix;
-        vec4 centre = model[3];
-        float side = instanceColor.b > .3 ? 1. : -1.;
-        float facing = dot(model[2].xyz*side, -normalize(centre.xyz));
-        tint = instanceColor * smoothstep(.05,.62,facing);
-        point = position.xy*2.;
-        centre.xy += position.xy * max(1.25,-centre.z*.023);
-        gl_Position = projectionMatrix * centre;
-      }`,
-    fragmentShader: `
-      varying vec2 point;
-      varying vec3 tint;
-      uniform float brightness;
-      void main() {
-        float glow = pow(max(0.,1.-length(point)),3.)*.52;
-        float core = 1.-smoothstep(.08,.24,length(point*vec2(.73,1.5)));
-        gl_FragColor = vec4(tint, brightness*(glow+core));
-      }`,
   });
 }
 
