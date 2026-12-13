@@ -219,6 +219,53 @@ function billboard(portrait) {
   });
 }
 
+// original ballpark pennants for the south approach along bremner
+function pennant() {
+  return canvasMap(384, 1088, (ctx, w, h) => {
+    ctx.fillStyle = "#063478";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#0873b9";
+    ctx.beginPath();
+    ctx.moveTo(w, 0);
+    ctx.lineTo(w, h * 0.8);
+    ctx.lineTo(0, h);
+    ctx.lineTo(0, h * 0.42);
+    ctx.fill();
+    ctx.fillStyle = "#eef6fa";
+    ctx.fillRect(0, h - 60, w, 12);
+    ctx.fillStyle = "#e12c39";
+    ctx.fillRect(0, h - 44, w, 44);
+
+    ctx.save();
+    ctx.translate(w / 2, 216);
+    ctx.rotate(-0.35);
+    ctx.beginPath();
+    ctx.arc(0, 0, 143, 0, Math.PI * 2);
+    ctx.fillStyle = "#fffef6";
+    ctx.fill();
+    ctx.clip();
+    for (const side of [-1, 1]) {
+      ctx.strokeStyle = "#d6273a";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(side * 214, 0, 155, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = 22;
+      ctx.setLineDash([5, 12]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+
+    ctx.translate(w / 2, 697);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillStyle = "white";
+    ctx.textAlign = "center";
+    ctx.font = '900 150px "Arial Black", Arial';
+    ctx.fillText("TORONTO", 0, 55, 544);
+  });
+}
+
 function windows(name) {
   const random = randomStream(758);
   const large = ["stadiumglass", "entryglass", "door"].includes(name);
@@ -355,6 +402,9 @@ export function applyMaterials(model, maps, citySigns) {
       const map = settings[key].map;
       Object.assign(settings[key], { emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.65 });
     }
+    settings.pennant = { map: pennant(), roughness: 0.95 };
+    const band = lettering(["ROGERS CENTRE", "#ffffff", "#c91731", 6]);
+    settings.stadiumstrip = { map: band, emissiveMap: band, emissive: 0xffffff, emissiveIntensity: 0.46 };
     const display = displayWindow();
     settings.mallwindow = {
       map: display,

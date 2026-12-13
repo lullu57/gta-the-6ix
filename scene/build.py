@@ -357,6 +357,26 @@ def stadium():
                 v = (b - a).normalized()
                 for h in [3.5, 8.5, 13.5, 18.5]:
                     wall("vent", a + v, b - v, h, h + 1.4, 2)
+        if key == 1104121990:
+            # the two straight south bays face the bremner bend. follow the
+            # surveyed footprint, leaving the canopy and louvers uncovered.
+            for i in (7, 5):
+                a, b = pts[i], pts[i - 1]
+                along = (b - a).normalized()
+                out = along.cross(up)
+                left, right = a + along * 0.8, b - along * 0.8
+                for height in (2.65, 7.67, 12.68, 17.65):
+                    tube("steel", left + up * height, right + up * height, 0.12, 8)
+                for n in range(5):
+                    base = left.lerp(right, n / 4) + out * 0.13
+                    tube("rim", base, base + up * 20.8, 0.11, 8)
+                wall("stadiumstrip", left + out * 0.31, right + out * 0.31, 5.0, 8.1, fit=True)
+                for n in range(4):
+                    begin = left.lerp(right, (n + 0.09) / 4) + out * 0.3
+                    end = left.lerp(right, (n + 0.91) / 4) + out * 0.3
+                    wall("pennant", begin, end, 8.8, 19.5, fit=True)
+                    for h in (8.78, 19.52):
+                        tube("steel", begin + up * h, end + up * h, 0.075, 6)
     for a in [-0.23, 0.72, 1.47]:
         for j in range(18):
             start, end = j / 18, (j + 1) / 18
