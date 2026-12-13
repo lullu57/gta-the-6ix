@@ -58,12 +58,12 @@ export function cockpit(plane) {
     since += dt;
     if (!visible || since < 1 / 20) return;
     since = 0;
-    enclosure.position.set(0, spec.center + 0.723, -spec.length / 2 + spec.cockpit);
-    instruments(c, pose);
+    enclosure.position.set(0, spec.center + (spec.cockpitHeight ?? 0.723), -spec.length / 2 + spec.cockpit);
+    instruments(c, pose, spec.engines?.length === 2);
     map.needsUpdate = true;
   };
 }
-function instruments(c, pose) {
+function instruments(c, pose, quad) {
   c.fillStyle = "#303b49";
   c.fillRect(0, 0, 1920, 480);
   const { speed, bank, pitch, heading, jet, verticalSpeed, throttle, y } = pose;
@@ -168,13 +168,16 @@ function instruments(c, pose) {
       label(0, 133, "KT       1013       FT", 19, blue);
     } else if (i === 2) {
       label(0, -116, jet ? "ENG    N1" : "ENG    TRQ", 18, blue);
-      for (const side of [-1, 1]) {
-        const x = side * 77;
-        arc(x, -31, 52, -3.48, 0.35, white, 4);
-        arc(x, -31, 52, -3.48, -3.48 + 3.82 * throttle, green, 6);
-        label(x, -13, Math.round(throttle * 100) + "%", 24, green);
-        label(x, 64, Math.round(verticalSpeed * 196.85), 21);
+      const count = quad ? 4 : 2;
+      const radius = quad ? 29 : 52;
+      for (let engine = 0; engine < count; engine++) {
+        const x = ((engine + 0.5) / count - 0.5) * 308;
+        if (quad) label(x, -79, engine + 1, 16, blue);
+        arc(x, -31, radius, -3.48, 0.35, white, 4);
+        arc(x, -31, radius, -3.48, -3.48 + 3.82 * throttle, green, quad ? 4 : 6);
+        label(x, -13, Math.round(throttle * 100) + "%", quad ? 19 : 24, green);
       }
+      label(0, 64, Math.round(verticalSpeed * 196.85), 21);
       label(0, 113, "V/S   FT/MIN", 16, blue);
     } else {
       label(0, -119, "GS  " + knots + "    " + bearing + "°    TRK", 19, green);

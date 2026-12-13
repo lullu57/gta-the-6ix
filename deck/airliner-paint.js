@@ -1,5 +1,9 @@
 import { usBody, usFin, usTitles } from "./airliner-us.js";
 import {
+  a380Body,
+  a380Cabin,
+  a380Fin,
+  a380Visor,
   meaBody,
   meaFin,
   meaTitles,
@@ -86,6 +90,7 @@ export function fuselagePaint(profile, spec) {
   const { id, jet, type, registration, cargo } = profile;
   const us = ["delta", "southwest", "united"].includes(id);
   const emirates = id === "emirates" || id === "skycargo";
+  const a380 = type === "A380-800";
   const length = spec.body.at(-1)[0] - spec.body[0][0];
   const radius = spec.fuselageRadius,
     girth = tau * radius;
@@ -97,7 +102,8 @@ export function fuselagePaint(profile, spec) {
       c.translate(0, side > 0 ? h * 0.25 : h * 0.75);
       c.scale(w / length, (side * h) / girth);
       const low = girth / 4;
-      if (us) usBody(c, id, side, length, low);
+      if (a380) a380Body(c, side, low, registration, stencil);
+      else if (us) usBody(c, id, side, length, low);
       else if (id === "mea") meaBody(c, side);
       else if (emirates) emiratesBody(c, side, low, cargo, stencil);
       else if (id === "canada") {
@@ -143,6 +149,11 @@ export function fuselagePaint(profile, spec) {
         c.fillStyle = "#959da5";
         c.fillRect(x - w / 2, y + h / 2 - 0.08, w, 0.05);
       };
+      if (a380) {
+        a380Cabin(c, side, door, rounded);
+        c.restore();
+        continue;
+      }
       const doors = {
         "A220-300": [5, 19.6, 32.15],
         "A320-200": [5, 16.68, 17.65, 29.88],
@@ -211,6 +222,12 @@ export function fuselagePaint(profile, spec) {
     for (const side of [-1, 1]) {
       c.save();
       c.translate(0, side > 0 ? 0 : h);
+      if (a380) {
+        c.scale(w / length, (side * h) / girth);
+        a380Visor(c);
+        c.restore();
+        continue;
+      }
       c.scale(
         (w / length) * (jet ? spec.cockpit / 3.65 : 0.92),
         ((side * h) / girth) * (jet ? radius / 1.85 : 0.78),
@@ -261,11 +278,12 @@ export function fuselagePaint(profile, spec) {
   });
 }
 
-export function finPaint({ id, jet }) {
+export function finPaint({ id, jet, type }) {
   return paintMap(768, 640, (c, w, h) => {
     c.fillStyle = jet ? ink : navy;
     c.fillRect(0, 0, w, h);
-    if (id === "canada") maple(c, 499, 342, 151, ink);
+    if (type === "A380-800") a380Fin(c);
+    else if (id === "canada") maple(c, 499, 342, 151, ink);
     else if (id === "mea") meaFin(c);
     else if (id === "emirates" || id === "skycargo") emiratesFin(c);
     else if (["delta", "united", "southwest"].includes(id)) usFin(c, id, w, h);
@@ -300,12 +318,21 @@ export function finPaint({ id, jet }) {
         [0, 455],
       ]);
     }
-    shape(c, "#040d1a56", [
-      [638, 0],
-      [650, 0],
-      [581, h],
-      [574, h],
-    ]);
+    if (type === "A380-800") {
+      shape(c, "#040d1a33", [
+        [697, 0],
+        [701, 0],
+        [454, h],
+        [451, h],
+      ]);
+    } else {
+      shape(c, "#040d1a56", [
+        [638, 0],
+        [650, 0],
+        [581, h],
+        [574, h],
+      ]);
+    }
     c.fillStyle = "#d4e0e933";
     for (let y = 52; y < h; y += 98) c.fillRect(0, y, w, 1);
   });

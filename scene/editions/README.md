@@ -56,7 +56,7 @@ The atlas shows the airline above the aircraft selector. **Fly**, **Approach** a
 | Airport | Default aircraft | Basis for the choice |
 | --- | --- | --- |
 | Beirut (BEY) | MEA Airbus A320-200 | [Passenger traffic in 2025](https://www.businessnews.com.lb/cms/Story/StoryDetails.aspx?ItemID=12463) and [Lebanon’s A320 fleet](https://www.icao.int/environmental-protection/Documents/ActionPlan/Lebanon%27s%20Action%20Plan%202023-Approved%20by%20DG.pdf#page=44) |
-| Dubai International (DXB) | Emirates Boeing 777-300ER | [Emirates hub](https://dubaiairports.ae/corporate/our-story/who-we-are) and [777 fleet](https://www.emirates.com/us/english/experience/our-fleet/boeing-777/) |
+| Dubai International (DXB) | Emirates Airbus A380-800 | [Emirates A6-EOE livery](https://www.emirates.com/media-centre/emirates-unveils-new-signature-livery-for-its-fleet/) and [Airbus A380 dimensions](https://www.aircraft.airbus.com/sites/default/files/2025-12/AC_A380_20251201.pdf#page=34) |
 | Al Maktoum (DWC) | Emirates SkyCargo Boeing 777-300ERSF | [Freight hub](https://www.emirates.com/english/skywards/partners/emirates-skycargo/) and [converted freighter](https://www.emirates.com/media-centre/a-cargo-makeover-introducing-emirates-skycargos-boeing-777-300-er-special-freighter/) |
 | JFK and LaGuardia (LGA) | Delta Airbus A220-300 | [Port Authority passenger shares, table 2.4.1](https://www.panynj.gov/content/dam/airports/statistics/statistics-general-info/annual-atr/ATR_2025.pdf#page=53) |
 | Newark (EWR) | United Boeing 737-800 | [Port Authority passenger shares, table 2.4.1](https://www.panynj.gov/content/dam/airports/statistics/statistics-general-info/annual-atr/ATR_2025.pdf#page=53) |

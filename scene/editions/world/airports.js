@@ -221,9 +221,16 @@ function concourse(site, lines, aircraft, parts, paint, labels, roads) {
     separation(entry, q) > r + 9 &&
     lines.every((l) => separation(l, q) > l.width / 2 + r + 8) &&
     nearby.every((l) => separation(l, q) > r + 12);
-  const stand = [186, 268, 330, 416, 483, 607, 735, -80].find(
+  const { span, length: lengthAtGate } = aircraftShape(airlineFor(site.id, true).type);
+  const offset = Math.max(28, span / 2 + 6);
+  const clearance = Math.max(23, span / 2, lengthAtGate / 2);
+  const parking = (s) => p(s, 113 - lengthAtGate / 2);
+  const fits = (s) => distance(parking(s), gate) >= 2 * clearance + 4 && clear(parking(s), clearance);
+  // prefer a concourse with room for both aircraft beside the boarding gate.
+  const candidates = [186, 268, 330, 416, 483, 607, 735, -80].filter(
     (s) => clear(p(s, 145), 68) && clear(p(s, 96), 30),
   );
+  const stand = candidates.find((s) => fits(s - offset) && fits(s + offset)) ?? candidates[0];
   if (stand === undefined) return;
   // an uninterrupted taxi lane keeps distant stands connected to the apron.
   const from = Math.min(stand, 100),
@@ -232,7 +239,8 @@ function concourse(site, lines, aircraft, parts, paint, labels, roads) {
   paint.yellow.strip(line, from, 60, length, 0.3);
   for (let s = from; s < from + length; s += 24) light(p(s, 71.5), 0.24, 0x3176ff, 0.43);
   const center = p(stand, 145);
-  paint.apron.strip(line, stand - 77, 111, 154, 124);
+  const halfApron = Math.max(77, offset + span / 2 + 4);
+  paint.apron.strip(line, stand - halfApron, 111, 2 * halfApron, 124);
   box(center, 6, 34, 12, 105, 0x396378, angle);
   box(center, 2.1, 35.4, 4.2, 106, 0xa39d94, angle);
   box(center, 12.1, 42, 1.35, 111, 0xc8caca, angle);
@@ -245,17 +253,15 @@ function concourse(site, lines, aircraft, parts, paint, labels, roads) {
     box(p(stand, 145 + i * 3.4), rise, 3.58, 1.49, 109, 0xdde1dd, angle);
   }
   labels.header.wall(p(stand + 19, 122.9), p(stand - 19, 122.9), 10.2, 15);
-  const { span, length: lengthAtGate } = aircraftShape(airlineFor(site.id, true).type);
   for (const side of [-1, 1]) {
-    const s = stand + side * Math.max(28, span / 2 + 6);
-    const position = p(s, 113 - lengthAtGate / 2);
-    if (!clear(position, Math.max(23, lengthAtGate / 2))) continue;
+    const s = stand + side * offset;
+    if (!fits(s)) continue;
     paint.yellow.strip(line, s - 4, 90, 8, 0.33);
     paint.yellow.strip(axis(p(s, 64), p(s, 108)), 0, 0, 44, 0.33);
     box(p(s - 5, 119), 5, 20, 3.2, 3.4, 0xd2d6da, angle);
     box(p(s - 5, 119), 5.1, 20.1, 1.22, 3.55, 0x355065, angle);
     box(p(s - 5, 111), 2.2, 1.6, 4.4, 1.64, 0x757d7d, angle);
-    aircraft(position, angle - Math.PI / 2);
+    aircraft(parking(s), angle - Math.PI / 2);
   }
   const mast = p(stand - 48, 148);
   box(mast, 22, 6, 22, 6, 0xa5a9aa, angle);

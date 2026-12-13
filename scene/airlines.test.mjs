@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import { airlineFor } from "../deck/airlines.js";
 import { aircraftShape } from "../deck/airliner-shapes.js";
 import { flightPose } from "../deck/flight-deck.js";
+import { a380Wing, stations } from "../deck/a380-wing.js";
+import * as T from "../deck/three.js";
 
 function flight(airports, runway, state = 0, previous, jet = true) {
   return flightPose(
@@ -14,7 +16,7 @@ function flight(airports, runway, state = 0, previous, jet = true) {
 test("airport selection drives the same aircraft profile for flights and static traffic", () => {
   for (const [code, name, model] of [
     ["BEY", "Middle East Airlines", "A320-200"],
-    ["DXB", "Emirates", "777-300ER"],
+    ["DXB", "Emirates", "A380-800"],
     ["DWC", "Emirates SkyCargo", "777-300ERSF"],
     ["JFK", "Delta", "A220-300"],
     ["LGA", "Delta", "A220-300"],
@@ -55,6 +57,7 @@ test("exterior, ground contact and cockpit use dimensions for the selected airfr
     ["A320-200", 37.57, 35.8],
     ["737-800", 39.47, 35.79],
     ["777-300ER", 73.86, 64.8],
+    ["A380-800", 72.73, 79.75],
     ["A220-300", 38.7, 35.1],
     ["Dash 8-400", 32.83, 28.42],
   ]) {
@@ -68,5 +71,44 @@ test("exterior, ground contact and cockpit use dimensions for the selected airfr
       spec.body.every(([, radius, y, top, bottom]) => radius > 0 && top > y && y > bottom && bottom > 0),
     ).toBe(true);
     expect(spec.body.every(([z], i) => !i || spec.body[i - 1][0] < z)).toBe(true);
+  }
+});
+
+test("the DXB double-decker places four intakes ahead of the swept wing and runs on 22 wheels", () => {
+  const spec = aircraftShape(airlineFor("DXB", true).type);
+  expect(spec.engines).toHaveLength(2);
+  for (const pod of spec.engines) {
+    const [, leading, , height] = stations.find(([span]) => span === pod.x);
+    const intake = pod.front + spec.length / 2;
+    expect(intake).toBeLessThan(leading);
+    expect(intake + pod.length).toBeGreaterThan(leading);
+    expect(pod.mount).toBeCloseTo(height);
+  }
+  expect(4 * (spec.bogie.length + spec.bodyGear.bogie.length) + 2).toBe(22);
+  expect(airlineFor("DWC", true)).toMatchObject({ type: "777-300ER", cargo: true });
+});
+
+test("player and traffic A380s share the full span, with animated surfaces only on the player", () => {
+  const spec = aircraftShape("A380-800");
+  const white = new T.MeshStandardMaterial();
+  for (const low of [false, true]) {
+    const plane = new T.Object3D();
+    const model = { spec, plane, low, controls: [], m: { white, mainWing: white, fence: white } };
+    for (const side of [-1, 1]) a380Wing(model, side);
+    plane.updateMatrixWorld(true);
+    let left = 0,
+      right = 0;
+    plane.traverse((part) => {
+      if (!part.isMesh) return;
+      part.geometry.computeBoundingBox();
+      const box = part.geometry.boundingBox.applyMatrix4(part.matrixWorld);
+      left = Math.min(left, box.min.x);
+      right = Math.max(right, box.max.x);
+    });
+    expect(left).toBeCloseTo(-spec.span / 2);
+    expect(right).toBeCloseTo(spec.span / 2);
+    for (const name of ["flap", "aileron"])
+      expect(model.controls.filter(({ type }) => type === name)).toHaveLength(low ? 0 : 6);
+    expect(Boolean(model.flex?.length)).toBe(!low);
   }
 });

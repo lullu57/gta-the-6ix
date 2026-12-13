@@ -5,18 +5,13 @@ function jet(id, name, type, colour, registration, short = name) {
 
 const delta = jet("delta", "Delta", "A220-300", 0x12264e, "N302DU");
 const united = jet("united", "United", "737-800", 0x0054c9, "N76505");
-const emirates = jet("emirates", "Emirates", "777-300ER", 0xfafafa, "A6-EQH");
 const jets = {
   YYZ: jet("canada", "Air Canada", "A220-300", 0x15191c, "C-GROV"),
   BEY: jet("mea", "Middle East Airlines", "A320-200", 0xf8fafc, "T7-MRF", "MEA"),
-  DXB: emirates,
+  DXB: jet("emirates", "Emirates", "A380-800", 0xfafafa, "A6-EOE"),
   DWC: {
-    ...emirates,
-    id: "skycargo",
-    name: "Emirates SkyCargo",
-    short: "SkyCargo",
+    ...jet("skycargo", "Emirates SkyCargo", "777-300ER", 0xfafafa, "A6-EBK", "SkyCargo"),
     model: "777-300ERSF",
-    registration: "A6-EBK",
     cargo: true,
   },
   JFK: delta,

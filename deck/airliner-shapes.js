@@ -1,8 +1,10 @@
 // dimensions in metres from de havilland and airbus data sheets and the airport planning drawings
-// for the a320 (2-2-0), 737ng (2.2.6) and 777-300er (2.2.2, 7.2). the nose points along negative z.
+// for the a320 (2-2-0), a380 (2-2-0, 2-3-0, 2-12-0, 7-2-0), 737ng (2.2.6) and 777-300er (2.2.2, 7.2). the nose points along negative z.
 // wing/tail: half span to tip joint, height, root z, root chord, sweep, chord reduction, rise.
 // fin: root height, root z, sweep, root chord, tip chord, thickness. track is half the main gear spacing.
-// cross sections and paint are original approximations. each station stores z, radius, centre, top, bottom.
+// cross sections and paint are original approximations. each station stores z, radius, centre, top, bottom and optional belly flare.
+const gp7200 = { radius: 1.9, height: 3.9, length: 7.98, cowlLength: 5.87, blades: 24 };
+
 const shapes = {
   "Dash 8-400": {
     type: "Dash 8-400",
@@ -143,6 +145,63 @@ const shapes = {
       [18.285, 0.21, 4.04, 4.25, 3.83],
     ],
   },
+  "A380-800": {
+    type: "A380-800",
+    length: 72.73,
+    span: 79.75,
+    height: 24.17,
+    center: 6.56,
+    cockpit: 4.7,
+    cockpitHeight: 0.6,
+    fuselageRadius: 3.57,
+    track: 6.228,
+    nose: -31.395,
+    axle: -2.79,
+    bogie: [-0.85, 0.85],
+    bodyGear: { track: 2.632, axle: 0.486, bogie: [-1.53, 0, 1.53] },
+    radius: 0.7,
+    noseRadius: 0.635,
+    // inner and outer tyre edges measured from the centre of each bogie.
+    mainTyre: [0.41, 0.94],
+    noseTyre: [0.2975, 0.7525],
+    bellyBeacon: [1.72, -1.62],
+    wing: [39.875, 3.66, -21.4, 28.3, 32.005, 23.2, 3.86],
+    tail: [15.185, 7.65, 20.915, 11.57, 11.57, 7.85, 1.55],
+    fin: [9.58, 17.575, 14.09, 14.08, 4.7, 1.37],
+    engines: [
+      { ...gp7200, x: 14.8, y: 3.26, front: -14.135, mount: 5.1 },
+      { ...gp7200, x: 25.7, y: 4.28, front: -6.425, mount: 6.15 },
+    ],
+    body: [
+      [-36.365, 0.01, 4.76, 4.77, 4.75],
+      [-36.24, 0.54, 4.77, 5.24, 4.33],
+      [-35.77, 1.16, 4.82, 5.79, 3.8],
+      [-34.96, 1.78, 4.94, 6.25, 3.29],
+      [-33.68, 2.38, 5.21, 6.69, 2.78],
+      [-32.76, 2.72, 5.64, 7.92, 2.58],
+      [-31.85, 2.96, 5.98, 8.97, 2.47],
+      [-30.57, 3.21, 6.28, 9.83, 2.41],
+      [-29.04, 3.43, 6.48, 10.45, 2.38],
+      [-27.38, 3.54, 6.55, 10.73, 2.38],
+      [-25.71, 3.57, 6.56, 10.8, 2.38],
+      [-21.52, 3.57, 6.56, 10.8, 2.38],
+      [-18.67, 3.57, 6.56, 10.8, 2.25, 0.23],
+      [-14.92, 3.57, 6.56, 10.8, 1.91, 0.64],
+      [-10.21, 3.57, 6.56, 10.8, 1.72, 0.87],
+      [2.63, 3.57, 6.56, 10.8, 1.72, 0.87],
+      [5.47, 3.57, 6.56, 10.8, 1.83, 0.77],
+      [9.44, 3.57, 6.56, 10.8, 2.19, 0.34],
+      [13.39, 3.57, 6.56, 10.8, 2.38],
+      [16.42, 3.54, 6.63, 10.8, 2.53],
+      [19.27, 3.39, 6.91, 10.79, 3.14],
+      [22.23, 3.04, 7.42, 10.76, 4.13],
+      [25.65, 2.49, 8.02, 10.64, 5.43],
+      [28.93, 1.79, 8.54, 10.43, 6.72],
+      [31.61, 1.07, 8.92, 10.09, 7.81],
+      [33.39, 0.53, 9.09, 9.69, 8.54],
+      [34.035, 0.25, 9.15, 9.41, 8.89],
+    ],
+  },
   "777-300ER": {
     type: "777-300ER",
     length: 73.86,
@@ -154,7 +213,7 @@ const shapes = {
     track: 5.485,
     nose: -31.04,
     axle: 0.18,
-    bogieSpacing: 1.465,
+    bogie: [-1.465, 0, 1.465],
     radius: 0.66,
     noseRadius: 0.546,
     wing: [29.34, 3.51, -13.12, 17.24, 20.71, 14.08, 3.44],
