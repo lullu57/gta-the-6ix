@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { spatialGrid, surfaceHeight } from "../deck/spatial.js";
+import { spatialGrid, streetClearance, surfaceHeight } from "../deck/spatial.js";
 import * as T from "../deck/three.js";
 test("a camera arm sees candidates across cell boundaries in all quadrants", () => {
   const grid = spatialGrid(32);
@@ -9,6 +9,41 @@ test("a camera arm sees candidates across cell boundaries in all quadrants", () 
   expect(grid.at(-33, -1)).toContain("wall");
   expect(grid.at(500, -900)).toEqual([]);
   expect([...new Set(grid.overlap(-37, -4, 44, 47))]).toEqual(["wall", "tree"]);
+});
+test("a sweep returns the outward wall or corner normal and permits sliding away", () => {
+  const wall = [[32, 0], [32, 6], [45, 6], [45, 0]];
+  const sweep = streetClearance({ buildings: [wall] }, { radius: 0.5 });
+  const normal = {};
+  expect(sweep(30, 2, 1, 0, 5, normal)).toBeCloseTo(1.5);
+  expect(normal.x).toBeCloseTo(-1);
+  expect(normal.z).toBeCloseTo(0);
+  expect(sweep(31.5, 2, -1, 0, 2)).toBe(2);
+  expect(sweep(31.5, 2, 0, 1, 2)).toBe(2);
+  expect(sweep(30, -0.3, 1, 0, 5, normal)).toBeCloseTo(1.6);
+  expect(normal.x).toBeCloseTo(-0.8);
+  expect(normal.z).toBeCloseTo(-0.6);
+});
+test("camera, pedestrians and debris share an index with optional live parked cars", () => {
+  let builds = 0;
+  const district = { obstacles: [[-4, 0, 0.25]] };
+  const car = [-2, 0, 1];
+  const parking = {
+    cameraObstacles(fixed) {
+      builds++;
+      return { fixed, moving: [car] };
+    },
+  };
+  const camera = streetClearance(district, { parking });
+  const walker = streetClearance(district, { parking, radius: 0.28 });
+  const prop = streetClearance(district, { parking, radius: 0.16, staticOnly: true });
+  expect(builds).toBe(1);
+  const normal = {};
+  expect(camera(0, 0, -1, 0, 5)).toBeCloseTo(0.66);
+  expect(walker(0, 0, -1, 0, 5, normal)).toBeCloseTo(0.72);
+  expect(normal.x).toBeCloseTo(1);
+  expect(prop(0, 0, -1, 0, 5)).toBeCloseTo(3.59);
+  car[1] = 10;
+  expect(camera(0, 0, -1, 0, 5)).toBeCloseTo(3.41);
 });
 test("indexed curb heights match downward rays on overlapping and sloped paths", () => {
   const scene = new T.Scene();

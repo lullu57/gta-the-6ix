@@ -23,6 +23,7 @@ for (const city of ["nyc", "beirut", "dubai", "sf"]) {
       for (const file of ["location.js", "signs.js", "courses.js"]) await stage(city, file);
       for (const file of [
         "foot-traffic.js",
+        "walker-impacts.js",
         "traffic-flow.js",
         "surfaces.js",
         "mobile.js",

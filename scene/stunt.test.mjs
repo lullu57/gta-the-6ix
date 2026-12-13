@@ -54,7 +54,7 @@ test("full snapshots do not rescore old objects, repeated ids, nudges or rotatio
     [-20, -5, 2],
   ]);
   run.update(pose(0, { speed: 0 }), "9,2,5");
-  run.update(pose(1), "9,2,5;8,1,9;8,1,9", "0,10,5,2");
+  run.update(pose(1), "9,2,5;8,1,9,0,-1;8,1,9,0,-1", "0,10,5,2");
   expect(run.score).toBe(100);
   run.update(pose(2), "8,1,8;9,2,5", "0,10.3,5.3,2");
   expect(run.score).toBe(100);
