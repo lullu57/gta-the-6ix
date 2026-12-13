@@ -6,9 +6,7 @@ import { startPhoneRelay } from "../scene/phone-relay.mjs";
 
 const browser = await chromium.launch({ channel: "chromium" });
 const relay = startPhoneRelay({ hostPort: 0, phonePort: 0, address: "127.0.0.1" });
-const host = new WebSocket("ws://127.0.0.1:" + relay.port + "/host", {
-  headers: { Origin: "http://127.0.0.1:8765" },
-});
+let host;
 const frames = [];
 const errors = [];
 let paired = false;
@@ -22,6 +20,19 @@ async function eventually(test) {
 }
 
 try {
+  // safari may open the bookmarked address before the player presses k on the mac.
+  const page = await browser.newPage({
+    viewport: { width: 844, height: 390 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  page.setDefaultTimeout(4500);
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(relay.phoneUrl);
+  await page.locator("#code").waitFor();
+  host = new WebSocket("ws://127.0.0.1:" + relay.port + "/host", {
+    headers: { Origin: "http://127.0.0.1:8765" },
+  });
   const invite = await new Promise((resolve, reject) => {
     host.onopen = () => host.send(JSON.stringify({ type: "invite" }));
     host.onerror = reject;
@@ -57,13 +68,6 @@ try {
     host.send(JSON.stringify({ type: "state", state }));
   }
 
-  const page = await browser.newPage({
-    viewport: { width: 844, height: 390 },
-    hasTouch: true,
-    isMobile: true,
-  });
-  page.setDefaultTimeout(4500);
-  page.on("pageerror", (error) => errors.push(error.message));
   const dev = await page.context().newCDPSession(page);
   const touch = (type, ...touchPoints) => dev.send("Input.dispatchTouchEvent", { type, touchPoints });
   const center = async (selector, id = 1) => {
@@ -80,8 +84,7 @@ try {
     await eventually(() => frames.some((f) => f.action === action));
   };
   const mode = async (name) => page.locator('body[data-mode="' + name + '"]').waitFor();
-  await page.goto(invite.url);
-  await page.locator("#code").waitFor();
+  assert.equal(page.url(), invite.url);
   await shot("pair");
   await page.fill("#code", invite.code === "000000" ? "111111" : "000000");
   await page.tap("#pair-form button");
@@ -203,14 +206,16 @@ try {
   await page.fill("#code", "000 000");
   assert.equal(await page.inputValue("#code"), "000000");
   await page.tap("#pair-form button");
-  await page.getByText("Can’t reach your Mac").waitFor();
+  await page.getByText("Couldn’t pair").waitFor();
   await shot("unavailable");
+  await page.reload();
+  await page.getByText("Connect to Mac").waitFor();
   assert.deepEqual(errors, []);
   console.log(
     "Phone controller passed pairing, multitouch, tilt, menus, flight, viewport and disconnect checks.",
   );
 } finally {
-  host.close();
-  relay.stop();
+  host?.close();
+  await relay.stop();
   await browser.close();
 }

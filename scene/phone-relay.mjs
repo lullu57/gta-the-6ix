@@ -1,4 +1,4 @@
-// the mac listener stays on loopback. open one lan listener only for the duration of a pairing.
+// the mac stays on loopback. serve the controller on one private interface even between invitations.
 import { randomBytes, randomInt } from "node:crypto";
 import { isIPv4 } from "node:net";
 import { networkInterfaces } from "node:os";
@@ -93,6 +93,7 @@ export function startPhoneRelay({
   staleMs = 12000,
 } = {}) {
   let host, lan, phone, invite, timeout;
+  const clients = new Set();
 
   function release(status) {
     const owner = host;
@@ -100,8 +101,8 @@ export function startPhoneRelay({
     invite = null;
     phone = null;
     clearTimeout(timeout);
-    lan?.stop(true);
-    lan = null;
+    for (const client of clients) client.close();
+    clients.clear();
     if (owner && status) send(owner, status);
   }
 
@@ -144,15 +145,18 @@ export function startPhoneRelay({
         if (req.method !== "GET" || req.headers.get("host") !== authority) return reject();
         const path = new URL(req.url).pathname;
         if (path !== "/phone") return controllerPage(path, socket);
-        if (!invite || req.headers.get("origin") !== origin || !server.upgrade(req, { data: invite }))
+        if (!invite || Date.now() >= invite.expires || req.headers.get("origin") !== origin)
           return reject();
+        if (!server.upgrade(req, { data: invite })) return reject();
       },
       websocket: {
         open(ws) {
-          if (ws.data !== invite) ws.close();
+          if (ws.data !== invite) return ws.close();
+          clients.add(ws);
         },
         message: receive,
         close(ws) {
+          clients.delete(ws);
           if (ws === phone) release("disconnected");
         },
         maxPayloadLength: 1024,
@@ -164,7 +168,18 @@ export function startPhoneRelay({
     const authority = (hostname || ip) + ":" + server.port;
     const origin = (cert ? "https://" : "http://") + authority;
     const socket = (cert ? "wss://" : "ws://") + authority;
-    return { server, url: origin + "/" };
+    return { ip, server, url: origin + "/" };
+  }
+
+  function ensurePage() {
+    const ip = address || localAddress();
+    if (lan && lan.ip !== ip) {
+      lan.server.stop(true);
+      lan = null;
+    }
+    if (!isIPv4(ip) || !(privateIP.test(ip) || ip === "127.0.0.1")) return;
+    lan ??= listen(ip);
+    return lan.url;
   }
 
   async function offer(ws) {
@@ -179,10 +194,6 @@ export function startPhoneRelay({
     }
     if (phone) return send(ws, "connected");
     release();
-    const ip = address || localAddress();
-    if (!isIPv4(ip) || !(privateIP.test(ip) || ip === "127.0.0.1")) {
-      return send(ws, "error", { message: "Join a private Wi-Fi network, then try again." });
-    }
     host = ws;
     const pending = {
       token: randomBytes(24).toString("base64url"),
@@ -193,8 +204,11 @@ export function startPhoneRelay({
     invite = pending;
     timeout = setTimeout(() => release("expired"), inviteMs);
     try {
-      const { server, url } = listen(ip);
-      lan = server;
+      const url = ensurePage();
+      if (!url) {
+        release();
+        return send(ws, "error", { message: "Join a private Wi-Fi network, then try again." });
+      }
       const qr = await QRCode.toDataURL(url + "#token=" + pending.token, { margin: 4, width: 480 });
       if (invite === pending) send(ws, "invite", { url, qr, code: pending.code, expires: pending.expires });
     } catch {
@@ -231,11 +245,22 @@ export function startPhoneRelay({
       maxPayloadLength: 128 * 1024,
     },
   });
+  // keep the local service usable if wi-fi is still connecting. each invitation retries the bind.
+  try {
+    ensurePage();
+  } catch {
+    console.warn("Phone page unavailable on port " + phonePort + ". Open Connect phone to retry.");
+  }
   return {
     port: admin.port,
+    get phoneUrl() {
+      return lan?.url;
+    },
     stop() {
       release();
-      return admin.stop(true);
+      const closing = lan?.server.stop(true);
+      lan = null;
+      return Promise.all([closing, admin.stop(true)]);
     },
   };
 }

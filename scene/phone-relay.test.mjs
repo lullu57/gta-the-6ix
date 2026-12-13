@@ -54,9 +54,13 @@ async function scan(host) {
 
 test("only the local game can create a session and only controller files are served", async () => {
   const host = await start();
+  const landing = relay.phoneUrl;
+  expect((await fetch(landing)).status).toBe(200);
+  await expect(open(landing + "phone", new URL(landing).origin)).rejects.toThrow("rejected");
   expect(await (await fetch(admin + "/health")).text()).toBe("toronto-drive-phone");
   await expect(open(admin + "/host", "http://example.org")).rejects.toThrow("rejected");
-  const { url } = await scan(host);
+  const { url, phone } = await scan(host);
+  expect(url).toBe(landing);
   const asset = await fetch(url + "link.js");
   expect(asset.status).toBe(200);
   expect(asset.headers.get("cache-control")).toBe("no-store");
@@ -66,6 +70,10 @@ test("only the local game can create a session and only controller files are ser
   await expect(open(url + "phone", game)).rejects.toThrow("rejected");
   host.send("disconnect");
   expect(await host.next()).toEqual({ type: "disconnected" });
+  expect((await fetch(url)).status).toBe(200);
+  await expect(phone()).rejects.toThrow("rejected");
+  await relay.stop();
+  relay = null;
   await expect(fetch(url)).rejects.toThrow();
 });
 
@@ -116,6 +124,7 @@ test("each city can pair on loopback, while other ports and LAN pages cannot hos
 
 test("a public address cannot be selected for the phone server", async () => {
   const host = await start({ address: "203.0.113.12" });
+  expect(relay.phoneUrl).toBeUndefined();
   host.send("invite");
   expect((await host.next()).type).toBe("error");
 });
@@ -178,9 +187,22 @@ test("a manual pairing has a heartbeat and goes offline if the phone stops respo
   expect(await player.next()).toBeUndefined();
 });
 
-test("an unused invite expires and stops listening", async () => {
+test("expiry closes pending sockets and leaves the same page ready for a new code", async () => {
   const host = await start({ inviteMs: 500 });
-  const { phone } = await scan(host);
+  const { phone, url } = await scan(host);
+  const pending = await phone();
   expect(await host.next()).toEqual({ type: "expired" });
-  await expect(phone()).rejects.toThrow();
+  expect(await pending.next()).toBeUndefined();
+  expect((await fetch(url)).status).toBe(200);
+  await expect(phone()).rejects.toThrow("rejected");
+  host.send("invite");
+  const next = await host.next();
+  expect(next.url).toBe(url);
+  const player = await phone();
+  player.send("pair", { code: next.code });
+  expect((await player.next()).type).toBe("connected");
+  host.send("disconnect");
+  expect(await player.next()).toBeUndefined();
+  expect((await fetch(url)).status).toBe(200);
+  await expect(phone()).rejects.toThrow("rejected");
 });

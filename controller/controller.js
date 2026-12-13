@@ -28,13 +28,13 @@ function send(action) {
 
 function onStatus(status, message) {
   const [title, hint] = {
-    pair: ["Connect to Mac", "Press K in the game and enter the six digits shown on your Mac."],
+    pair: ["Connect to Mac", "Press K in the game, choose Connect phone and enter the six digits here."],
     connecting: ["Connecting…", "Leave the code open on your Mac."],
     connected: ["Connected", "Bring the game to the front on your Mac."],
     expired: ["Code expired", "Press K on your Mac and scan the current QR code."],
     unavailable: [
-      "Can’t reach your Mac",
-      "Check that both devices are on the same Wi-Fi. Keep the code open on your Mac and scan it again.",
+      "Couldn’t pair",
+      "Check that both devices are on the same Wi-Fi. Press K on your Mac and leave Connect phone open while you enter the current code.",
     ],
     disconnected: ["Disconnected", "Press K in the game and scan the new code or enter its six digits."],
   }[status];
