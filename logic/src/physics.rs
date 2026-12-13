@@ -6,6 +6,8 @@ use std::sync::LazyLock;
 
 #[path = "places.rs"]
 mod places;
+#[path = "powertrain.rs"]
+mod powertrain;
 
 const CAR_RADIUS: f32 = 0.98;
 const AXLE: f32 = 1.26;
@@ -70,6 +72,7 @@ pub(super) struct Driver {
     pub brake: f32,
     pub broken: String,
     pub visit: places::Visit,
+    motor: powertrain::Powertrain,
     knocked_down: Vec<u8>,
     parked: Vec<Parked>,
     velocity: Vec2,
@@ -98,6 +101,7 @@ impl Default for Driver {
             brake: 0.,
             broken: String::new(),
             visit: places::Visit::default(),
+            motor: powertrain::Powertrain::default(),
             knocked_down: vec![0; PROPS.len()],
             parked: PARKING
                 .iter()
@@ -152,6 +156,16 @@ impl Driver {
             driver.car_heading = heading;
         }
         driver
+    }
+
+    pub fn damage(&self) -> f32 {
+        self.motor.damage
+    }
+
+    pub fn register_damage(&mut self, before: f32) {
+        if !self.walking && self.impact > before + 0.08 {
+            self.motor.damage = (self.motor.damage + (self.impact - 0.25).max(0.) * 0.54).min(1.);
+        }
     }
 
     pub fn set_weather(&mut self, weather: &str) {
@@ -230,6 +244,7 @@ impl Driver {
             self.gear = if pedal < 0. { -1 } else { 1 };
             self.shift = 0.;
         } else if self.gear > 0 {
+            let along = along / self.motor.tune().gearing;
             let i = (self.gear - 1) as usize;
             if i > 0 && along < RATIOS[i - 1].0 * 0.72 {
                 self.gear -= 1;
@@ -244,7 +259,7 @@ impl Driver {
         let limit = if self.gear < 0 {
             10.
         } else {
-            RATIOS[(self.gear - 1) as usize].0
+            RATIOS[(self.gear - 1) as usize].0 * self.motor.tune().gearing
         };
         let revs = (self.velocity.dot(self.forward()).abs() / limit).min(1.);
         let target = IDLE + (REDLINE - IDLE) * revs.max(0.16 * self.throttle);
@@ -256,6 +271,7 @@ impl Driver {
         let facing = self.forward();
         let along = self.velocity.dot(facing);
         let pace = along.abs();
+        let tune = self.motor.tune();
         let fast = (pace / 38.).min(1.);
         let recenter = self.steering * axis.x <= 0.;
         let steer_rate = if recenter { 6.5 } else { 4.8 - 2.2 * fast };
@@ -292,7 +308,11 @@ impl Driver {
             } else {
                 10.
             };
-            approach(along, 0., force * self.traction * self.brake * dt)
+            approach(
+                along,
+                0.,
+                force * tune.brakes * self.traction * self.brake * dt,
+            )
         } else {
             let torque = if self.gear < 0 {
                 5.6
@@ -303,14 +323,19 @@ impl Driver {
             // tyres limit launch force. once torque falls with each shift the
             // engine becomes the limit, leaving room to build speed on straights.
             let drive = torque.min(RATIOS[0].1 * self.traction);
-            let engine = pedal * drive * clutch * if paved { 1. } else { 0.8 };
+            let engine = pedal
+                * drive
+                * tune.torque
+                * (1. - 0.28 * self.motor.damage)
+                * clutch
+                * if paved { 1. } else { 0.8 };
             let resistance = if engine == 0. {
                 rolling
             } else {
                 (engine.abs() * 0.5).min(rolling)
             };
             let loss = resistance + drag * along * along;
-            approach(along + engine * dt, 0., loss * dt).clamp(-9., 54.)
+            approach(along + engine * dt, 0., loss * dt).clamp(-9., 54. * tune.gearing)
         };
 
         // braking loads the front tyres and sharpens turn-in. acceleration
@@ -335,7 +360,7 @@ impl Driver {
         // becomes a spin. leave countersteer and deliberate rear lock alone.
         let outward = (-lateral * self.steering - 2.6).clamp(0., 1.);
         let stability = 0.32 * outward * at_speed * (1. - self.handbrake);
-        let curvature = 0.235 / (1. + 0.014 * speed * speed);
+        let curvature = 0.235 * tune.response / (1. + 0.014 * speed * speed);
         let yaw = self.steering
             * speed
             * curvature
@@ -353,7 +378,7 @@ impl Driver {
         // keep momentum in world space when the tyres saturate.
         self.velocity += facing * (speed - along);
         let side = right(self.forward());
-        let grip = self.traction * if paved { 18.5 } else { 10.5 };
+        let grip = tune.grip * self.traction * if paved { 18.5 } else { 10.5 };
         let lateral_limit =
             grip * (1. - 0.23 * self.front_load.abs()) * (1. - 0.72 * self.handbrake);
         let damping = (if paved {

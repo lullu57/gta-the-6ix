@@ -23,6 +23,10 @@ pub struct Options {
     pub controller: String,
     #[live]
     pub visit: String,
+    #[live]
+    pub vehicle: String,
+    #[live]
+    pub traffic: String,
 }
 
 fn publish_position(w: &mut World, ticks: u64) {
@@ -50,6 +54,7 @@ fn publish_position(w: &mut World, ticks: u64) {
         d.throttle,
         d.brake,
     );
+    w.publish("damage", d.damage() as f64);
     w.publish("room", d.visit.room.as_str());
     w.publish("parked", d.parked_pose());
     w.publish("broken", d.broken.as_str());
@@ -192,6 +197,9 @@ impl Game for TorontoDrive {
         let dt = w.dt();
         let changed = {
             let mut driver = w.resource_mut::<Driver>();
+            let configured = driver.configure(&options.vehicle);
+            let before = driver.impact;
+            let contact = driver.traffic_contact(&options.traffic);
             let moved = location::FLIGHT && driver.enter(&options.visit);
             let weather = if driver.visit.room.is_empty() {
                 &options.weather
@@ -199,13 +207,15 @@ impl Game for TorontoDrive {
                 "clear"
             };
             driver.set_weather(weather);
-            moved
+            let advanced = moved
                 || driver.step(
                     controls.axes(input.stick("drive")),
                     controls.brake || input.held("brake"),
                     input.pressed("interact"),
                     dt,
-                )
+                );
+            driver.register_damage(before);
+            advanced || contact || configured
         };
         if changed {
             publish_position(w, w.tick_end().tick);

@@ -6,6 +6,7 @@ shape Hud
   parked: string
   ticks: number
   room: string
+  damage: number
 
 shape Viewport
   pointer: string
@@ -19,6 +20,8 @@ component TorontoDrive
   state holding = false
   state weather = "clear"
   state controller = ""
+  state vehicle = ""
+  state traffic = ""
   state visit = ""
   resource hud = exactSurface("world") as shape Hud
   resource viewport = exactViewport() as shape Viewport
@@ -27,11 +30,13 @@ component TorontoDrive
     if page.platform != "web"
       observe("drive.restarted")
     visit = ""
+    traffic = ""
     grid = ""
     holding = false
     again = not again
   action startGrid(locked: bool, place: string)
     visit = ""
+    traffic = ""
     grid = place
     holding = locked
     again = not again
@@ -39,6 +44,10 @@ component TorontoDrive
     holding = locked
   action setWeather(kind: string)
     weather = kind
+  action setVehicle(code: string)
+    vehicle = code
+  action setTraffic(contact: string)
+    traffic = contact
   action setVisit(zone: string)
     visit = zone
   action setController(frame: string)
@@ -47,13 +56,16 @@ component TorontoDrive
     main width="100%" height="100%" color="#ffffff"
       if page.platform == "web"
         input testId="road-weather" value=weather input=setWeather display="none"
+        input testId="vehicle-input" value=vehicle input=setVehicle display="none"
+        input testId="traffic-input" value=traffic input=setTraffic display="none"
         input testId="place-input" value=visit input=setVisit display="none"
         input testId="controller-input" value=controller input=setController display="none"
         input testId="race-grid" value=grid input=startGrid(false) display="none"
         input testId="race-grid-held" value=grid input=startGrid(true) display="none"
         input testId="grid-hold" type="checkbox" checked=holding change=holdGrid display="none"
-      canvas surface=world(restart=again, grid=grid, holding=holding, weather=weather, controller=controller, visit=visit) testId="world" width="100%" height="100%" position="relative"
+      canvas surface=world(restart=again, grid=grid, holding=holding, weather=weather, controller=controller, visit=visit, vehicle=vehicle, traffic=traffic) testId="world" width="100%" height="100%" position="relative"
         text hud.pose testId="city-pose" aria-hidden=true font-size=0
+        text `${hud.damage}` testId="damage" aria-hidden=true font-size=0
         text hud.room testId="room" aria-hidden=true font-size=0
         text hud.flight testId="flight" aria-hidden=true font-size=0
         text hud.broken testId="broken" aria-hidden=true font-size=0
