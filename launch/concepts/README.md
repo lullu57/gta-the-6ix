@@ -1,13 +1,21 @@
 # The 6ix landing page concepts
 
-Run `bun launch/concepts/build.mjs` from the game root, then open `.exact/launch/choices/index.html`. On the Mac you can also double-click **Open concepts.command**. The comparison and the individual pages work from the SSD without a web server. Only **Play now** needs a running game. It opens `http://127.0.0.1:8765/` by default. Set `GAME_URL` when building to point it elsewhere.
+Double-click **Open concepts.command** on the Mac or run `bun launch/concepts/build.mjs` from the game root and open `.exact/launch/choices/index.html`. Only **Play now** needs a running game. Its default is `http://127.0.0.1:8765/`. Set `GAME_URL` when building to point it elsewhere.
 
-The three pages share the film, captions, controls and credits from `launch/public`. Nothing in this folder ships with the current beta. The local gallery builds a separate copy of its dependencies and bundles the model so opening a file does not require cross-origin requests.
+To open the same build through the browser panel, run `bun launch/serve.mjs --concepts` after building. The loopback gallery at [localhost:8791](http://localhost:8791/) accepts `#cover`, `#map` and `#garage`. The normal launch server continues to serve `launch/public` on port 8790. These prototypes stay out of the beta build.
 
-- **Cover** uses original generated illustrations for wide, tablet and phone screens. Sound starts only when requested.
-- **Garage** renders the game's Vector GT with studio lighting. Paint changes apply to the preview only. Drag the car, use the arrow keys or press Home to reset the angle. A still replaces the model when WebGL is unavailable.
-- **City map** pairs four illustrated stickers with the existing in-engine videos. The map was drawn from Toronto game roads, buildings, parks, airport data and OpenStreetMap shorelines. Dotted lines connect labels to landmarks. They are not driving routes. The keys on the postcards explain how to get started in the game. Every Play link still opens the normal start.
+## Try it
 
-The source artwork and stickers were generated with OpenAI ImageGen. Typography uses the game's wordmark, Archivo and Anton. The credits on each page link to the asset and font licenses. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and the [City of Toronto](https://open.toronto.ca/open-data-licence/).
+- **Cover** opens with an illustration tailored for a wide screen, tablet or phone. Scroll through the handbrake pass at Rogers Centre, change the weather on Yonge and fly over the harbour. The weather buttons and scene markers jump to the same scroll positions. Sound is opt-in. At the end, open the city map.
+- **City map** follows four stops and ends with a Billy Bishop boarding pass. Click the stickers for previews, scroll to move the map or use the next stop button. The dotted route illustrates the tour. The game still opens on Bremner and the postcards show the relevant keys.
+- **Garage** rotates the Vector GT into a race poster. Drag or use the arrow keys to adjust the angle and Home to reset. Paint changes apply only to the preview. Scroll into the race, then choose Driver view to see the Gardiner. Without WebGL the car is a still.
 
-Run `bun launch/concepts/check.mjs` after building. With the local game running, `CHECK_GAME=1 bun launch/concepts/check.mjs` also verifies the Play link in a new tab.
+Scroll normally in either direction. Reduced motion disables the camera sweeps and automatic video playback. The three pages share the trailer, captions, credits and key guide from the current launch site. The comparison builds its own local copies and embeds the car model for file access.
+
+## Sources and checks
+
+The additional clips and effects in `scenes/` come from the existing trailer session on the SSD. The first three seconds of `city/clips/stately.mp4` supply the 30 fps Yonge Street sequence with a keyframe every six frames for seeking. The driver view uses `highway/clips/sign.mp4`. The optional sounds are from `mix/skid.wav`, `mix/rain.wav` and `mix/jet.wav`. Source captures are in `.exact/launch/breakaway/`.
+
+The cover illustrations and stickers were generated with OpenAI ImageGen. The map uses the game’s roads, buildings, parks and airport data, plus [OpenStreetMap](https://www.openstreetmap.org/copyright) shorelines. Contains information licensed under the [Open Government Licence - Toronto](https://open.toronto.ca/open-data-licence/). The credits on each page link to the vehicle, code and font licenses.
+
+Run `bun launch/concepts/check.mjs` after building. Set `CHECK_GAME=1` to follow the Play link, or `CONCEPTS_URL=http://localhost:8791/` to check the served version. The checks cover the trailer, captions, scroll direction, weather frames, map stops, boarding pass, paint, camera rotation, cockpit playback and WebGL fallback.

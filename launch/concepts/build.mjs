@@ -31,12 +31,13 @@ for (const name of ['cover', 'garage', 'map']) {
     .replaceAll('href="./play/"', () => 'target="_blank" rel="noopener" href="' + game.href + '"');
   await Bun.write(join(out, name + '.html'), html);
 }
-for (const file of ['index.html','common.css','common.js','anton-license.txt','anton.woff2','map.webp','car.webp','toronto-day.webp','toronto-phone.webp','toronto-pad.webp','stickers.webp']) {
+for (const file of ['index.html','common.css','common.js','cover.css','cover.js','anton-license.txt','anton.woff2','map.webp','car.webp','toronto-day.webp','toronto-phone.webp','toronto-pad.webp','stickers.webp']) {
   await cp(join(source, file), join(out, file));
 }
 for (const file of ['fonts','wordmark.svg','mark.svg','media']) {
   await cp(join(site, file), join(out, file), { recursive: true });
 }
+await cp(join(source, 'scenes'), join(out, 'media'), { recursive: true });
 for (const file of ['three-license.txt','vehicle-credits.txt']) {
   await cp(join(source, '../../deck', file), join(out, file));
 }

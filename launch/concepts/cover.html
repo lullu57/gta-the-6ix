@@ -7,11 +7,11 @@
 <link rel="stylesheet" href="common.css">
 <style>
 body{color:#fff9e9;background:#002850}
-main{position:relative;min-height:max(100svh,375px);overflow:hidden;isolation:isolate;--gold:#ffcf46;--ink:#092545}
-picture,picture img,main:after{position:absolute;inset:0;z-index:-1;width:100%;height:100%}
+.hero{position:relative;min-height:max(100svh,375px);overflow:hidden;isolation:isolate;--gold:#ffcf46;--ink:#092545}
+picture,picture img,.hero:after{position:absolute;inset:0;z-index:-1;width:100%;height:100%}
 picture img{object-fit:cover;object-position:60% 24%}
 picture{transform:scale(1.018) translate(var(--shift,0),var(--lift,0));transition:transform .45s ease-out}
-main:after{content:'';background:linear-gradient(90deg,#00183e56,transparent 49%),linear-gradient(10deg,#001638c7,transparent 27%)}
+.hero:after{content:'';background:linear-gradient(90deg,#00183e56,transparent 49%),linear-gradient(10deg,#001638c7,transparent 27%)}
 .menu{display:flex;align-items:center;gap:clamp(18px,2.3vw,46px);position:absolute;bottom:3.2%;left:4.6%;font-size:clamp(13px,1.03vw,20px);letter-spacing:.012em;text-shadow:0 2px 7px #001024}
 .menu button{display:flex;align-items:center;gap:10px;min-height:42px;text-shadow:inherit}
 .menu button:hover{color:var(--gold)}
@@ -39,9 +39,9 @@ h1 img{width:100%;filter:drop-shadow(0 5px 0 #082747) drop-shadow(0 10px 11px #0
 @media(min-aspect-ratio:19/10){picture img{object-fit:fill}.intro{left:5%;width:37vw}}
 @media(max-aspect-ratio:13/10){picture img{object-position:47% 50%}.intro{top:38%;width:50vw}.actions{gap:16px}.actions a{padding:.7em 1em;gap:.6em}}
 @media(max-aspect-ratio:1/1){
-  main{min-height:max(100svh,520px)}
+  .hero{min-height:max(100svh,520px)}
   picture img{object-position:50% 60%;object-fit:fill}
-  main:after{background:linear-gradient(0deg,#001a40df,transparent 27%)}
+  .hero:after{background:linear-gradient(0deg,#001a40df,transparent 27%)}
   .intro{inset:0;transform:none;width:100%}
   h1{position:absolute;top:3%;left:50%;transform:translateX(-50%);width:min(82%,44svh)}
   .intro p{display:none}
@@ -52,17 +52,22 @@ h1 img{width:100%;filter:drop-shadow(0 5px 0 #082747) drop-shadow(0 10px 11px #0
   .menu{font-size:clamp(13px,2.7vw,18px);gap:7vw;bottom:max(1%,env(safe-area-inset-bottom))}
 }
 @media(min-aspect-ratio:13/20) and (max-aspect-ratio:1/1){picture img{object-fit:cover;object-position:50% 66%}h1{width:min(73%,51svh)}.actions{bottom:9%}}
-@media(max-height:490px) and (orientation:landscape){main{min-height:max(100svh,335px)}.intro{top:43%}.actions a{font-size:15px;padding:.7em 1em}.intro p{margin-bottom:4%}.menu{bottom:0}.watch{font-size:13px}}
+@media(max-height:490px) and (orientation:landscape){.hero{min-height:max(100svh,335px)}.intro{top:43%}.actions a{font-size:15px;padding:.7em 1em}.intro p{margin-bottom:4%}.menu{bottom:0}.watch{font-size:13px}}
 </style>
+<link rel="stylesheet" href="cover.css">
 <script defer src="common.js"></script>
+<script defer src="cover.js"></script>
 </head>
 <body>
-<main>
+<main class="trip">
+ <div class="stage">
+ <section class="hero" aria-label="Toronto is yours">
   <picture>
     <source media="(min-aspect-ratio: 13/20) and (max-aspect-ratio: 1/1)" srcset="toronto-pad.webp">
     <source media="(max-aspect-ratio: 1/1)" srcset="toronto-phone.webp">
     <img src="toronto-day.webp" alt="Illustration of a red coupe racing past a streetcar, Rogers Centre and the CN Tower">
   </picture>
+  <div class="sparks" aria-hidden="true"><i></i><i></i><i></i></div>
   <div class="intro">
     <h1><img src="wordmark.svg" alt="The 6ix"></h1>
     <p>Race the streets. Fly the skyline.<br>Toronto is yours.</p>
@@ -71,20 +76,68 @@ h1 img{width:100%;filter:drop-shadow(0 5px 0 #082747) drop-shadow(0 10px 11px #0
       <button class="watch" data-open="cinema"><b><svg><use href="#play"/></svg></b> Watch trailer</button>
     </div>
   </div>
-  <nav class="menu" aria-label="Game">
+  <button class="enter" aria-label="Scroll into Toronto" data-stop="race">
+    <span>Scroll into Toronto</span>
+    <svg viewBox="0 0 34 38" aria-hidden="true"><path d="M17 1c0 7-4 18 0 32M4 20l13 14 13-14"/></svg>
+  </button>
+ </section>
+
+ <section class="chapter race" aria-label="Race at Rogers Centre" inert>
+   <video src="media/bremner.mp4" preload="none" poster="media/bremner.jpg" aria-label="The red Vector GT drifting past a rival outside Rogers Centre" muted loop playsinline></video>
+   <div class="copy">
+     <div class="tag"><i></i>Bremner Boulevard</div>
+     <h2>Take the<br><em>inside.</em></h2>
+   </div>
+   <div class="note">
+     <p>Tap the handbrake at Rogers Centre.<br>Catch the slide and slip past your rival.</p>
+     <a href="garage.html" data-concept="garage">Meet the Vector GT <svg><use href="#arrow"/></svg></a>
+   </div>
+ </section>
+ <section class="chapter weather" aria-label="Drive up Yonge Street" inert>
+   <video src="media/yonge.mp4" preload="metadata" poster="media/snow.jpg" aria-label="The drive up Yonge Street from sunshine through rain and snow" muted playsinline></video>
+   <div class="copy">
+     <div class="tag">Yonge &amp; Dundas</div>
+     <h2>One block.<br><em>Three forecasts.</em></h2>
+   </div>
+   <div class="forecast">
+     <span>Scroll to change the weather</span>
+     <div role="group" aria-label="Choose weather">
+       <button data-time="0.42" aria-pressed="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>Sun</button>
+       <button data-time="1.54" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6 15a4 4 0 0 1 0-8 6.25 6.25 0 0 1 12 0 4 4 0 0 1 0 8H6Zm2 3-1 3m6-3-1 3m6-3-1 3"/></svg>Rain</button>
+       <button data-time="2.65" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 1v22M2 6l20 12M2 18 22 6M9 3l3 3 3-3M9 21l3-3 3 3M2 10l4-1-1-4m14 14-1-4 4-1M2 14l4 1-1 4m14-14-1 4 4 1"/></svg>Snow</button>
+     </div>
+   </div>
+ </section>
+ <section class="chapter air" aria-label="Fly over Toronto" inert>
+   <video src="media/harbour.mp4" preload="none" poster="media/harbour.jpg" aria-label="A jet banks past the CN Tower over Lake Ontario" muted loop playsinline></video>
+   <div class="copy">
+     <div class="tag">Toronto Harbour</div>
+     <h2>Above <em>the 6ix.</em></h2>
+   </div>
+   <div class="note">
+     <p>Take off from Billy Bishop or Pearson.<br>Bank over the lake and find your street.</p>
+     <div class="destinations">
+       <a href="map.html" data-concept="map"><svg viewBox="0 0 24 24"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15m6-12v15"/></svg>Explore the city map</a>
+       <a href="./play/">Play now <svg><use href="#go"/></svg></a>
+     </div>
+   </div>
+ </section>
+
+ <nav class="progress" aria-label="Jump to a scene">
+    <button data-stop="home" aria-label="Cover" aria-current="step"></button>
+    <button data-stop="race" aria-label="Bremner Boulevard"></button>
+    <button data-stop="weather" aria-label="Yonge and Dundas"></button>
+    <button data-stop="air" aria-label="Toronto Harbour"></button>
+ </nav>
+ <button class="advance" data-stop="weather" hidden><span>Next stop</span><svg><use href="#arrow"/></svg></button>
+ <button class="hold" aria-label="Pause footage" hidden><svg><use href="#pause"/></svg></button>
+ <nav class="menu" aria-label="Game">
     <button class="sound" aria-pressed="false"><b aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></b><span>Sound off</span></button>
     <button data-open="controls">How to play</button>
     <button data-open="credits">Credits</button>
   </nav>
+ </div>
 </main>
 <!-- shared -->
-<script>
-const backdrop = document.querySelector('picture');
-document.querySelector('main').onpointermove = event => {
-  if (event.pointerType !== 'mouse' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  backdrop.style.setProperty('--shift', (.5 - event.clientX / innerWidth) * 1.2 + '%');
-  backdrop.style.setProperty('--lift', (.5 - event.clientY / innerHeight) * 1.2 + '%');
-};
-</script>
 </body>
 </html>

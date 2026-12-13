@@ -7,7 +7,10 @@
 <link rel="stylesheet" href="common.css">
 <style>
 body{color:#181819;background:#f4f3ee}
-main{height:max(100svh,340px);position:relative;overflow:hidden;--margin:4vw;--red:#d8221d;background:linear-gradient(175deg,#f7f6f2 35%,#dfdfda 76%,#f5f4ee 90%)}
+html{scroll-behavior:smooth}
+main{--screen:max(100svh,340px);--margin:4vw;--red:#d8221d}
+.tour{height:calc(var(--screen) * 2)}
+.stage{position:sticky;top:0;height:var(--screen);overflow:hidden;background:linear-gradient(175deg,#f7f6f2 35%,#dfdfda 76%,#f5f4ee 90%)}
 header,footer,.studio,.rotation,.swatches,.watch,header a{display:flex;align-items:center}
 header,footer{position:absolute;inset:0 var(--margin) auto;height:13%;z-index:1;gap:clamp(22px,3vw,66px)}
 header button,footer button,.studio span{font-size:clamp(14px,1.12vw,22px);font-weight:630;letter-spacing:-.023em;min-height:40px}
@@ -39,13 +42,13 @@ footer{inset:auto var(--margin) 0;justify-content:space-between;height:15%;borde
 .swatches b{border-radius:50%;width:clamp(21px,1.93vw,48px);aspect-ratio:1;background:var(--paint);box-shadow:inset 0 0 0 1px #0001}
 @media(max-aspect-ratio:13/10){h1{height:36%;top:18%}.model{width:95vw;top:56%}}
 @media(max-aspect-ratio:1/1){
-  main{--margin:5vw;height:max(100svh,580px)}
+  main{--margin:5vw;--screen:max(100svh,580px)}
   header{height:10%;gap:4vw}
   .studio span{display:none}
   h1{top:14%;width:92%;left:4%;height:29%}
   .model{width:100%;top:47%}
   footer{height:auto;bottom:4%;flex-wrap:wrap;gap:3.5svh 0;padding-top:3svh}
-  .rotation{order:-1;justify-content:center;min-width:100%;gap:2vw;position:absolute;top:-8svh}
+  .inspection{position:absolute;inset:-8svh 0 auto;justify-content:space-between}.rotation{gap:0}
   .swatches{gap:0}
   .caption h2{font-size:clamp(23px,5.7vw,42px)}
   .studio{margin-right:auto}
@@ -57,11 +60,11 @@ footer{inset:auto var(--margin) 0;justify-content:space-between;height:15%;borde
   footer{bottom:16%;padding-top:3.3svh}
   h1{top:14%;height:28%}
   .model{top:46.5%}
-  .rotation{top:-8.5svh}
+  .inspection{top:-8.5svh}
 }
 @media(max-width:370px){.swatches b{width:18px}.label{font-size:12px}header{gap:4vw}header button{font-size:13px}}
 @media(max-height:530px) and (orientation:landscape){.studio span{display:none}header a{padding:9px 17px}.model{width:min(65vw,126svh)}.label{font-size:12px}.caption h2{font-size:21px}.swatches{gap:3px}.swatches b{width:17px}}
-@media(max-aspect-ratio:1/1) and (min-aspect-ratio:3/4){.rotation{top:-10svh}}
+@media(max-aspect-ratio:1/1) and (min-aspect-ratio:3/4){.inspection{top:-10svh}}
 @media(max-height:410px) and (orientation:landscape){
   .label{font-size:11px;margin-top:.12em}
   .model{width:min(68vw,119svh)}
@@ -72,12 +75,93 @@ footer{inset:auto var(--margin) 0;justify-content:space-between;height:15%;borde
   .swatches button{padding:3px}
 }
 @media(max-width:600px) and (orientation:landscape){.rotation{display:none}header button,header a{font-size:12px}}
+
+.finish{font-weight:520;font-size:clamp(13px,1.09vw,22px);color:#575657;margin-top:.4em;white-space:nowrap}
+.finish .label{font-size:inherit}
+.inspection,.scroll,.brief,.brief span,.camera,.actions,.actions a{display:flex;align-items:center}
+.inspection{gap:clamp(12px,1.6vw,36px)}
+.scroll{font-size:clamp(14px,1.08vw,20px);font-weight:750;min-height:42px;gap:.42em;white-space:nowrap}
+.scroll svg{transform:rotate(90deg);color:var(--red)}
+.scroll:hover{color:var(--red)}
+.event{position:absolute;inset:14% 4% auto;height:37%;opacity:0;display:grid;grid-template-rows:18% 82%;pointer-events:none}
+.event h2{color:var(--red);min-height:0;transform:skewX(-8deg)}
+.event h2 svg{width:100%;height:100%;stroke:none;fill:currentColor}
+.event text{font:400 300px Anton,sans-serif;letter-spacing:-7px}
+.brief{justify-content:space-between;gap:1em;font-size:clamp(14px,1.4vw,28px);font-weight:720;letter-spacing:-.04em}
+.brief span{gap:.52em}
+.brief span:first-child{font:400 clamp(22px,min(3vw,5svh),76px)/1 Anton,sans-serif;text-transform:uppercase;letter-spacing:0}
+.brief span:first-child:before,.location:before{content:"";display:block;width:1.7em;height:.68em;background:repeating-conic-gradient(currentColor 0 25%,transparent 0 50%) 0 0/.34em .34em;transform:skew(-8deg)}
+#run{position:relative;isolation:isolate;color:#fff;background:#151517;height:var(--screen);display:flex;flex-direction:column;justify-content:space-between;padding:clamp(20px,5svh,80px) var(--margin) max(5.8svh,28px)}
+#run video,#run img,#run:before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+#run:before{content:"";z-index:-1;background:linear-gradient(180deg,#05070a9c,transparent 25%,transparent 38%,#020408c9 97%),linear-gradient(50deg,#090b11a3,transparent 55%)}
+.camera{gap:.75em;font-size:clamp(14px,1.12vw,22px);font-weight:650}
+.location{margin-right:auto;display:flex;align-items:center;gap:.67em}
+.location:before{font-size:1.65em}
+.camera button{border:1px solid #fff9;min-height:44px;padding:0 1.25em;border-radius:100px;background:#0005}
+.camera button:hover,.camera .view.active{background:white;color:#171717}
+.camera .motion{width:44px;padding:0;display:grid;place-items:center}
+.flag{width:fit-content}
+.flag h2{font:400 min(16vw,19svh)/1 Anton,sans-serif;letter-spacing:-.033em;transform:skew(-7deg);transform-origin:left bottom}
+.flag h2 span{color:#fa3027}
+.flag p{max-width:25em;text-wrap:balance;font-size:clamp(17px,1.72vw,36px);margin:1em 0 1.35em;line-height:1.2;letter-spacing:-.036em}
+.actions{gap:clamp(16px,2.7vw,60px)}
+.actions a{gap:.65em;font-size:clamp(16px,1.32vw,26px);font-weight:710;min-height:44px}
+.actions a:first-child{padding:1em 1.6em;border-radius:999px;background:var(--red)}
+.actions a:first-child:hover{background:white;color:#171717}
+.actions a+a:hover{text-decoration:underline;text-underline-offset:4px}
+@media(max-aspect-ratio:1/1){
+  .event{top:12%;height:28%;grid-template-rows:21% 79%}
+  .inspection{gap:0}
+  .brief{font-size:clamp(12px,2.9vw,18px)}
+  .brief span{gap:.32em}
+  .brief span:first-child{font-size:clamp(19px,4vw,30px)}
+  .brief span:first-child:before{display:none}
+  .flag h2{font-size:min(21vw,17svh)}
+  .camera{gap:.45em;font-size:13px}
+  .camera .view{padding:0 .9em}
+  .flag p{font-size:clamp(18px,4vw,28px)}
+}
+@media(max-width:370px){
+  .finish,.scroll,.rotation{font-size:12px}
+  .rotation button{width:36px}
+  .location:before{display:none}
+}
+@media(max-height:540px) and (orientation:landscape){
+  .inspection{gap:.25em}
+  .finish,.rotation,.scroll{font-size:12px}
+  .rotation button{width:32px}
+  .event{top:14%;height:39%;grid-template-rows:22% 78%}
+  .brief span:first-child{font-size:19px}
+  .brief{font-size:12px}
+  #run{padding-block:12px 18px}
+  .flag p{margin:.7em 0;max-width:none;font-size:15px}
+  .actions a:first-child{padding:.65em 1.45em}
+}
+
+@media(orientation:landscape) and (min-width:730px){
+  .flag{width:100%;display:grid;grid-template-columns:1fr auto;column-gap:4vw;align-items:end}
+  .flag h2{font-size:min(12.7vw,17svh)}
+  .flag p{max-width:none;font-size:clamp(15px,1.5vw,34px);margin:.6em 0 0}
+  .actions{grid-row:1/3;grid-column:2;align-self:center}
+}
+@media(orientation:landscape) and (max-width:835px){
+  footer{gap:1.5vw}
+  .swatches{gap:2px}
+  .inspection,.rotation{gap:0}
+  .rotation button{width:32px}
+  .finish,.rotation,.scroll{font-size:12px}
+}
+@media(orientation:landscape) and (max-width:680px){
+  .rotation{display:none}
+}
 </style>
 <script defer src="common.js"></script>
 <script defer src="garage.js"></script>
 </head>
 <body>
 <main>
+<section class="tour" aria-label="Garage">
+<div class="stage">
   <header>
     <div class="studio"><img src="mark.svg" alt=""><span>Toronto<br>Open World</span></div>
     <button class="watch" data-open="cinema"><svg><use href="#play"/></svg>Trailer</button>
@@ -88,12 +172,21 @@ footer{inset:auto var(--margin) 0;justify-content:space-between;height:15%;borde
   <h1 aria-label="The 6ix"><svg viewBox="0 0 1200 264" preserveAspectRatio="none" aria-hidden="true">
     <text x="0" y="261" textLength="1196" lengthAdjust="spacingAndGlyphs">THE 6IX</text>
   </svg></h1>
+  <div class="event">
+    <div class="brief"><span>Bremner</span><span>Rogers Centre <svg aria-hidden="true"><use href="#arrow"/></svg> Eaton Centre</span></div>
+    <h2 aria-label="Bremner Breakaway"><svg viewBox="0 0 1200 264" preserveAspectRatio="none" aria-hidden="true">
+      <text x="0" y="261" textLength="1196" lengthAdjust="spacingAndGlyphs">BREAKAWAY</text>
+    </svg></h2>
+  </div>
   <div class="model"><img src="car.webp" width="2600" height="1080" alt="Red Vector GT"></div>
   <footer>
     <div class="caption"><h2>Vector <b>GT</b></h2><div class="label">Bremner Boulevard, Toronto</div></div>
-    <div class="rotation" hidden>
-      <button aria-label="Rotate left"><svg><use href="#arrow"/></svg></button> Drag to rotate
-      <button aria-label="Rotate right"><svg><use href="#arrow"/></svg></button>
+    <div class="inspection">
+      <div class="rotation" hidden>
+        <button aria-label="Rotate left"><svg><use href="#arrow"/></svg></button> Drag to rotate
+        <button aria-label="Rotate right"><svg><use href="#arrow"/></svg></button>
+      </div>
+      <a class="scroll" href="#run">Scroll to race <svg aria-hidden="true"><use href="#arrow"/></svg></a>
     </div>
     <div class="palette" hidden>
       <div class="swatches" role="group" aria-label="Preview paint">
@@ -103,9 +196,28 @@ footer{inset:auto var(--margin) 0;justify-content:space-between;height:15%;borde
         <button style="--paint:#afb8bd" aria-pressed="false" aria-label="Silver"><b></b></button>
         <button style="--paint:#222326" aria-pressed="false" aria-label="Graphite"><b></b></button>
       </div>
-      <div class="label" aria-live="polite">Carmine</div>
+      <div class="finish" aria-live="polite"><span class="label">Carmine</span> · Preview only</div>
     </div>
   </footer>
+</div>
+</section>
+<section id="run" aria-labelledby="race-title">
+  <video class="clip" muted playsinline loop preload="none" poster="media/bremner.jpg" src="media/bremner.mp4" aria-label="Racing past Rogers Centre in The 6ix"></video>
+  <video class="cockpit" hidden muted playsinline loop preload="none" poster="media/cockpit.jpg" src="media/gardiner.mp4" aria-label="The Gardiner Expressway from the driver’s seat"></video>
+  <div class="camera">
+    <span class="location">Rogers Centre</span>
+    <button class="view">Driver view</button>
+    <button class="motion" aria-label="Play race footage"><svg><use href="#play"/></svg></button>
+  </div>
+  <div class="flag">
+    <h2 id="race-title">YOU’RE UP<span>.</span></h2>
+    <p aria-live="polite">Pass three rivals on Bremner. Beat them to the Eaton Centre.</p>
+    <div class="actions">
+      <a href="./play/">Play now <svg aria-hidden="true"><use href="#go"/></svg></a>
+      <a href="map.html" data-concept="map">City map <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+    </div>
+  </div>
+</section>
 </main>
 <!-- shared -->
 </body>

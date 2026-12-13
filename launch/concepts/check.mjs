@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from '../../.exact/checkout/node_modules/playwright-core/index.mjs';
 
-const gallery = new URL('../../.exact/launch/choices/index.html', import.meta.url);
+const gallery = new URL(process.env.CONCEPTS_URL || '../../.exact/launch/choices/index.html', import.meta.url);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
 const errors = [];
 const page = await browser.newPage({ viewport: { width: 1440, height: 952 } });
@@ -72,6 +72,52 @@ async function checkCity(frame) {
   assert.equal(await video.getAttribute('src'), 'media/skyline.mp4');
 }
 
+async function scroll(frame, screens) {
+  await frame.locator('main').evaluate((main, count) => {
+    scrollTo({top:innerHeight * count, behavior:'instant'});
+    return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  }, screens);
+}
+
+async function checkDrive(cover) {
+  await scroll(cover, .9);
+  await cover.locator('.race:not([inert])').waitFor();
+  await cover.locator('.hold').click();
+  assert(await cover.locator('.race video').evaluate(clip => clip.paused));
+  await cover.locator('.hold').click();
+  for (const [offset, time, key] of [[2,0,'Sun'], [2.5,1,'Rain'], [3.1,2,'Snow'], [2.5,1,'Rain']]) {
+    await scroll(cover, offset);
+    const forecast = cover.locator('.forecast [aria-pressed=true]');
+    assert.equal(await forecast.textContent(), key);
+    const actual = await cover.locator('.weather video').evaluate(async clip => {
+      if (clip.seeking) await new Promise((resolve, reject) => {
+        clip.onseeked = () => resolve();
+        setTimeout(() => reject(Error('Street footage did not seek')), 5000);
+      });
+      return Math.floor(clip.currentTime);
+    });
+    assert.equal(actual, time);
+  }
+  await scroll(cover, 4.3);
+  await cover.locator('.air:not([inert])').waitFor();
+  await cover.locator('.air [data-concept=map]').click();
+  await page.locator('a[href="#map"][aria-current]').waitFor();
+  console.log('Passed race, weather seeking in both directions and flight to map link');
+}
+
+async function checkRoute(frame) {
+  for (const [index, stop] of ['bremner','skyline','dundas','harbour'].entries()) {
+    await scroll(frame, index + 1);
+    await frame.locator('.touring [data-place=' + stop + '][aria-pressed=true]').waitFor();
+    assert.equal(await frame.locator('[data-preview]').getAttribute('src'), 'media/' + stop + '.mp4');
+  }
+  await scroll(frame, 5);
+  assert(await frame.locator('.ticket').evaluate(t => t.getBoundingClientRect().top < innerHeight));
+  await frame.locator('.end-links button').click();
+  await frame.locator('main:not(.touring)').waitFor();
+  console.log('Passed four scroll stops, boarding pass and return to map');
+}
+
 async function carPixels(canvas) {
   const { x, y, width, height } = await canvas.boundingBox();
   return page.screenshot({clip:{ x: x + width * 0.1, y: y + height * 0.2, width: width * 0.8, height: height * 0.65 }});
@@ -96,15 +142,18 @@ try {
   await cover.locator('.sound').click();
   if (process.env.CHECK_GAME) {
     const game = page.context().waitForEvent('page');
-    await cover.locator('main a').click();
+    await cover.locator('.intro a').click();
     const tab = await game;
     await tab.waitForLoadState('domcontentloaded');
     console.log('Play now opened', tab.url(), await tab.title());
-    assert.equal(tab.url(), await cover.locator('main a').getAttribute('href'));
+    assert.equal(tab.url(), await cover.locator('.intro a').getAttribute('href'));
     await tab.close();
   }
   console.log('Passed cover, sound, trailer, captions, controls and credits');
-  await checkCity(await visit('map'));
+  await checkDrive(cover);
+  const map = await visit('map');
+  await checkCity(map);
+  await checkRoute(map);
   console.log('Passed all four map stops, playback and next stop');
   await page.setViewportSize({width:393,height:852});
   await page.emulateMedia({reducedMotion:'reduce'});
@@ -116,9 +165,25 @@ try {
   assert.equal(await garage.locator('.palette .label').textContent(), 'Cobalt');
   const painted = await changed(canvas, before);
   await canvas.press('ArrowLeft');
-  await changed(canvas, painted);
+  const rotated = await changed(canvas, painted);
   await checkShared(garage);
-  console.log('Passed mobile garage, paint and rotation');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await scroll(garage, 1);
+  await changed(canvas, rotated);
+  await scroll(garage, 2);
+  await garage.locator('.view').click();
+  const cockpit = garage.locator('.cockpit:visible');
+  await cockpit.evaluate(video => {
+    if (!video.paused && video.currentTime > 0) return;
+    return new Promise((resolve, reject) => {
+      video.ontimeupdate = () => { if (video.currentTime > 0) resolve(); };
+      setTimeout(() => reject(Error('The cockpit did not play')), 5000);
+    });
+  });
+  assert(await garage.locator('.clip').evaluate(video => video.paused));
+  await garage.locator('.view').click();
+  await garage.locator('.clip:visible').waitFor();
+  console.log('Passed mobile garage, paint, rotation, race and driver view');
   await page.addInitScript(() => {
     const getContext = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (type, ...options) {

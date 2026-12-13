@@ -20,7 +20,7 @@ iframe{border:0;width:100%;height:calc(100dvh - 52px);display:block}
   <a href="#map">City map</a>
   <a class="full" aria-label="Open full page in a new tab" target="_blank" rel="noopener"><span>Open full page</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5"/></svg></a>
 </nav>
-<iframe title="Landing page"></iframe>
+<iframe name="launch-gallery" title="Landing page"></iframe>
 <script>
 const tabs = [...document.querySelectorAll('a[href^="#"]')];
 function select() {
@@ -31,6 +31,11 @@ function select() {
   }
   document.querySelector('iframe').src = document.querySelector('.full').href = tab.hash.slice(1) + '.html';
 }
+addEventListener('message', event => {
+  if (event.source !== document.querySelector('iframe').contentWindow) return;
+  const tab = tabs.find(link => link.hash === '#' + event.data?.concept);
+  if (tab) location.hash = tab.hash;
+});
 addEventListener('hashchange',select);
 addEventListener('keydown',e => {
   if (!e.metaKey && !e.ctrlKey && !e.altKey && /^[123]$/.test(e.key)) location.hash = tabs[Number(e.key)-1].hash;

@@ -209,13 +209,17 @@ export async function mount(container) {
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(13, 2, 0.05, 34);
   const { paint, points } = buildScene(scene, model);
-  let theta = initialAngle,
+  let sweep = 0,
+    theta = initialAngle,
     width = 0,
     height = 0;
   // fit the actual silhouette, including the roofline, at any rotation.
   function render() {
     if (!width || !height) return;
-    camera.position.set(8.16 * Math.sin(theta), 1.58, 8.16 * Math.cos(theta));
+    // the tour orbits independently of the user's chosen angle.
+    const azimuth = theta - 1.55 * sweep;
+    const distance = 8.16 - 1.35 * sweep;
+    camera.position.set(distance * Math.sin(azimuth), 1.58 + 0.42 * sweep, distance * Math.cos(azimuth));
     camera.lookAt(0, 0.52, 0);
     camera.updateMatrixWorld();
     camera.aspect = width / height;
@@ -276,7 +280,7 @@ export async function mount(container) {
       theta += delta * (motion.matches || pointer !== null ? 1 : 1 - Math.exp(-15 * dt));
       render();
     }
-    if (moving || Math.abs(velocity) > 0.015) schedule();
+    if (moving || (pointer === null && Math.abs(velocity) > 0.015)) schedule();
   }
   function turn(radians) {
     if (!Number.isFinite(radians)) return;
@@ -364,6 +368,11 @@ export async function mount(container) {
     interactive: true,
     turn,
     reset,
+    setProgress(value) {
+      if (value === sweep || disposed) return;
+      sweep = value;
+      render();
+    },
     setColor(hex) {
       paint.color.set(hex);
       render();

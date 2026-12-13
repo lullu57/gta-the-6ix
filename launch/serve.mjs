@@ -1,11 +1,12 @@
 import { join } from 'node:path';
 
-const root = join(import.meta.dir, 'public');
+const concepts = Bun.argv.includes('--concepts');
+const root = join(import.meta.dir, concepts ? '../.exact/launch/choices' : 'public');
 const game = process.env.GAME_URL || 'http://127.0.0.1:8765/';
 
 const server = Bun.serve({
   hostname: '127.0.0.1',
-  port: Number(process.env.LAUNCH_PORT || 8790),
+  port: Number(process.env.LAUNCH_PORT || (concepts ? 8791 : 8790)),
   async fetch(request) {
     if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405 });
     const { pathname } = new URL(request.url);

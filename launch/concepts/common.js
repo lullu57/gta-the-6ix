@@ -1,3 +1,12 @@
+if (window.name === 'launch-gallery' && parent !== window) {
+  document.addEventListener('click', event => {
+    const link = event.target.closest('a[data-concept]');
+    if (!link || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    parent.postMessage({concept: link.dataset.concept}, '*');
+  });
+}
+
 const film = document.querySelector('#cinema video');
 const score = document.querySelector('audio');
 const sound = document.querySelector('.sound');

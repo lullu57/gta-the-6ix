@@ -12,6 +12,7 @@ img{display:block}
 :focus-visible{outline:3px solid #028aed;outline-offset:4px}
 button,a{transition:background .2s,transform .2s,color .2s}
 button:active,a:active{transform:scale(.96)}
+html:has(dialog[open]){overflow:hidden}
 dialog{position:fixed;margin:auto;background:#fffaf0;border:0;color:#111922;border-radius:16px;max-width:94vw;max-height:92dvh;padding:0;box-shadow:0 14px 64px #0004}
 dialog::backdrop{background:#050c16cf;backdrop-filter:blur(12px)}
 dialog .dismiss{background:#121a26;color:#fff;position:absolute;top:14px;right:14px;display:grid;place-items:center;border-radius:50%;height:40px;width:40px;z-index:1}
