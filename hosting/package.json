@@ -5,7 +5,7 @@
   "scripts": {
     "keys": "bun keys.mjs",
     "stage": "bun stage.mjs",
-    "dev": "bun stage.mjs && wrangler dev --local --ip 127.0.0.1 --port 9180",
+    "dev": "bun stage.mjs && wrangler dev --local --ip 127.0.0.1 --port 9180 --infer-origin-from-routes=false",
     "deploy": "bun stage.mjs && wrangler deploy --secrets-file ../.exact/hosting/session.json"
   },
   "dependencies": {
