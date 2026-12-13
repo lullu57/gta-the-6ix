@@ -64,7 +64,7 @@ async function visit(width, height, mobile) {
   const menuSound = page.locator('.menu .sound');
   await menuSound.click();
   await page.waitForFunction(() => document.querySelector('audio').currentTime > 0);
-  await page.locator('.watch').click();
+  await page.locator('.intro .watch').click();
   await page.waitForFunction(() => document.querySelector('#cinema video').currentTime > .1);
   assert(await page.evaluate(() => document.querySelector('audio').paused && document.querySelector('.photo video').paused));
   const duration = await page.locator('#cinema video').evaluate(video => {
@@ -155,14 +155,23 @@ async function visit(width, height, mobile) {
   await page.waitForFunction(() => window.scrollY === 0);
   await page.locator(".preview-link").click();
   assert.equal(new URL(page.url()).hash, "#multiplayer");
-  await page.locator(".race-stills img:visible").evaluate(img => img.decode());
+  await page.waitForFunction(() => Math.abs(document.querySelector("#multiplayer").getBoundingClientRect().top) < 2);
+  await page.locator("#multiplayer img").evaluateAll(images => Promise.all(images.map(img => img.decode())));
+  const still = page.locator(".race-stills img:visible");
+  assert.equal(await still.getAttribute("src"), "media/driver-ace.webp");
   await shot("multiplayer-ace");
   await page.getByRole("radio", { name: "River" }).check();
-  await page.locator(".race-stills img:visible").evaluate(img => img.decode());
-  assert.equal(await page.locator(".race-stills img:visible").getAttribute("src"), "media/driver-river.webp");
+  await page.locator(".race-stills img:first-child").waitFor({ state: "hidden" });
+  assert.equal(await still.getAttribute("src"), "media/driver-river.webp");
   await shot("multiplayer-river");
   await page.keyboard.press("ArrowLeft");
   assert(await page.getByRole("radio", { name: "Ace" }).isChecked());
+  await page.locator(".race-stills img:last-child").waitFor({ state: "hidden" });
+  assert.equal(await still.getAttribute("src"), "media/driver-ace.webp");
+  await page.locator(".race-update .watch").click();
+  await page.waitForFunction(() => document.querySelector("#cinema[open] video")?.currentTime > .1);
+  await page.locator("#cinema .dismiss").click();
+  await page.locator("#cinema").waitFor({ state: "hidden" });
   for (const selector of ['header .start', '.race-update a', '.last .start', '#controls .start']) {
     const link = page.locator(selector);
     assert.equal((await link.textContent()).trim(), 'Play now');

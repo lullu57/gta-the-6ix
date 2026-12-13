@@ -10,7 +10,7 @@ The separate `the-6ix-www` Worker redirects HTTP and HTTPS requests from `www.pl
 
 The landing page, trailer, multiplayer preview and privacy notice are public. [Play now](https://playthe6ix.com/play/) offers Google and a one-time email code on the same screen. Either method signs in or creates a verified driver account. Returning players with an active session go straight to the choice of **Play solo** or **Play online**. The [account page](https://playthe6ix.com/account/) offers the same choice and a sign-out link.
 
-Solo play runs without a public drive connection. The hosted game still needs internet access to sign in and fetch assets. Online play pairs up to eight drivers for shared driving and walking. Traffic, races and flight stay local. The multiplayer stills show the earlier prototype.
+Solo play runs without a public drive connection. The hosted game still needs internet access to sign in and fetch assets. Online play pairs up to eight drivers for shared driving and walking. Traffic, races and flight stay local. The multiplayer preview uses illustrations. The trailer shows gameplay.
 
 When stopped, open **Garage** or press **V** to pick a car and paint. Other drivers see the model, finish and track wing immediately, including when the car is parked. The first new driver starts with a red Vector GT. The room suggests an unused finish for each newcomer without a saved colour. Friends can choose matching colours. The garage remembers choices on this browser.
 

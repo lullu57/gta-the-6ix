@@ -119,27 +119,34 @@
 
     <section class="multiplayer" id="multiplayer" aria-labelledby="multiplayer-title">
       <div class="race-intro">
-        <div class="eyebrow"><svg aria-hidden="true"><use href="#drivers"/></svg>Multiplayer beta</div>
-        <h2 id="multiplayer-title">Share the <em>streets.</em></h2>
-        <p>Join up to seven other drivers in downtown Toronto. Cruise past Rogers Centre, park by the waterfront or meet under the CN Tower.</p>
+        <div class="eyebrow"><svg aria-hidden="true"><use href="#drivers"/></svg>Multiplayer <span>Beta</span></div>
+        <h2 id="multiplayer-title">Drive <em>together.</em></h2>
+        <p>Meet nearby drivers under the CN Tower. Cruise the Gardiner side by side or explore the waterfront on foot.</p>
+        <div class="race-update">
+          <a href="./play/">Play now <svg aria-hidden="true"><use href="#go"/></svg></a>
+          <button class="watch" data-open="cinema"><b><svg aria-hidden="true"><use href="#play"/></svg></b>Watch trailer</button>
+        </div>
+        <small>Sign in and choose <strong>Play online</strong>.</small>
       </div>
       <figure class="race-preview">
         <div class="race-stills">
-          <img loading="lazy" width="1920" height="1080" src="media/driver-ace.webp" alt="Ace’s mint car beside River’s gold car under the CN Tower on Bremner Boulevard">
-          <img loading="lazy" width="1920" height="1080" src="media/driver-river.webp" alt="River’s view of the same start, facing the two cars with Ace marked four metres away">
+          <img loading="lazy" width="1672" height="941" src="media/driver-ace.webp" alt="Illustration of Ace’s red GT and River’s silver coupe on the Gardiner at sunset, with the Toronto skyline behind them">
+          <img loading="lazy" width="1672" height="941" src="media/driver-river.webp" alt="Illustration from behind River’s silver coupe as the two drivers head toward the CN Tower at dusk">
         </div>
         <figcaption>
-          <span id="driver-label">Switch driver</span>
+          <span id="driver-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h17m-4-4 4 4-4 4M21 16H4m4-4-4 4 4 4"/></svg>Switch driver</span>
           <div class="driver-switch" role="radiogroup" aria-labelledby="driver-label">
-            <label><input type="radio" name="driver" value="ace" checked>Ace</label>
-            <label><input type="radio" name="driver" value="river">River</label>
+            <label><input type="radio" name="driver" value="ace" checked>
+              <img loading="lazy" width="1672" height="941" src="media/driver-ace.webp" alt="">
+              <span>Ace</span>
+            </label>
+            <label><input type="radio" name="driver" value="river">
+              <img loading="lazy" width="1672" height="941" src="media/driver-river.webp" alt="">
+              <span>River</span>
+            </label>
           </div>
         </figcaption>
       </figure>
-      <div class="race-update">
-        <p>Sign in, then choose solo or online. Flights and races are solo.</p>
-        <a href="./play/">Play now <svg aria-hidden="true"><use href="#go"/></svg></a>
-      </div>
     </section>
 
     <section class="explore" id="explore" aria-labelledby="explore-title">
@@ -226,11 +233,11 @@
   <dialog id="credits" class="sheet" aria-labelledby="about">
     <button class="dismiss" aria-label="Close credits"><svg><use href="#close"/></svg></button>
     <h2 id="about">Credits</h2>
-    <p>The multiplayer preview shows two connected browsers in a separate prototype. The cars were positioned for these stills, with the other driver’s in-game name tag visible.</p>
+    <p>The two multiplayer illustrations show Ace and River on the Gardiner. In the game, online players drive and walk together. Races and flights are solo.</p>
     <p>The 6ix is an independent game set in Toronto, built with Exact. The trailer and postcards use in-engine cinematics and staged traffic. The Distillery race is a film sequence. In the game, you start on a nearby street and can explore the pedestrian lanes on foot.</p>
     <p>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Contains information licensed under the <a href="https://open.toronto.ca/open-data-licence/">Open Government Licence – Toronto</a>.</p>
     <p>Vector GT and Vector R adapt <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept">Car Concept</a> by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. The game changes the branding, finish, lights, plates and wheel rigging.</p>
-    <p>Additional cars from Mint. Environments and textures from Poly Haven. Original hand-lettered title. Cover and sticker illustrations made with OpenAI ImageGen. Interface set in <a href="fonts/archivo-license.txt">Archivo</a>.</p>
+    <p>Additional cars from Mint. Environments and textures from Poly Haven. Original hand-lettered title. Cover, multiplayer and sticker illustrations made with OpenAI ImageGen. Type set in <a href="fonts/archivo-license.txt">Archivo</a> and <a href="fonts/mr-dafoe-license.txt">Mr Dafoe</a>.</p>
   </dialog>
   <audio preload="none" loop src="media/ambience.m4a"></audio>
 </body>

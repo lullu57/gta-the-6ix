@@ -65,6 +65,7 @@ async function check() {
   stage = "switch multiplayer views without game access";
   await game.locator(".preview-link").click();
   await game.getByRole("radio", { name: "River" }).check();
+  await game.locator(".race-stills img:first-child").waitFor({ state: "hidden" });
   await game.locator(".race-stills img:visible").evaluate(img => img.decode());
   if (await game.locator(".race-stills img:visible").getAttribute("src") !== "media/driver-river.webp") throw Error();
   await shot(game.locator("#multiplayer"), "multiplayer");

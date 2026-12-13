@@ -6,7 +6,7 @@ For development with an existing game server, use the SSD environment and run `b
 
 ## Hosting
 
-The public site includes an interactive multiplayer preview at `/#multiplayer`. Its two images came from two connected browsers in the separate Toronto Drive Together prototype. The cars were positioned on Bremner and photographed from two in-game cameras with the other player's name tag visible.
+The public site includes an interactive multiplayer preview at `/#multiplayer`. Switch between Ace and River to see the two illustrated views of the Gardiner. **Watch trailer** opens the gameplay film without requiring sign-in.
 
 On the hosted site, **Play now** opens `/play/` with Google and email code sign-in on one screen. Signed-in players choose solo or online. Solo play skips the public session and still requires a connection to load the game. See [the hosting guide](../hosting/README.md) for account and phone pairing details.
 
@@ -35,4 +35,4 @@ The cover's **Play now** button still starts at Bremner. To exercise these entry
 
 The public 27.65-second film uses the latest Distillery and Gardiner camera match and a blue-hour flight. It runs at 1080p60 with stereo effects and English captions. The four postcard clips use the same edit. To reproduce the public media on the Exact SSD, run `bash launch/render-media.sh` with FFmpeg and cwebp installed. Only the picture stream from the private master and the separate `know-fx.wav` effects stem go into the encodes. Keep the private music mixes outside the web root.
 
-The cover illustrations and map stickers were made with OpenAI ImageGen. The map was drawn from game data and OpenStreetMap shorelines. The dotted route is illustrative. See the page credits for map data, Toronto data and vehicle sources. The Archivo font license is in `public/fonts/`.
+The cover, multiplayer illustrations and map stickers were made with OpenAI ImageGen. The map was drawn from game data and OpenStreetMap shorelines. The dotted route is illustrative. See the page credits for map data, Toronto data and vehicle sources. The Archivo and Mr Dafoe font licenses are in `public/fonts/`.
