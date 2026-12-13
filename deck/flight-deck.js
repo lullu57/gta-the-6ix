@@ -94,12 +94,20 @@ export function createInstruments(view, signal) {
     if (p.state === 4) arriving = true;
     previous = p;
     const site = strip.code;
+    const runway = strip.name.split("/")[0];
+    const coastal = inbound && p.state === 2 && p.y < 530 && place.approachView?.(runway, -along);
     const scheduled = site === (p.jet ? "YYZ" : "YTZ");
     const number = p.jet ? (arriving ? "AC 403" : "AC 402") : arriving ? "PD 2458" : "PD 2457";
     set(service.querySelector("strong"), scheduled ? number : p.jet ? "A220-300" : "Dash 8-400");
     set(
       service.querySelector("span"),
-      scheduled ? (arriving ? "YUL → " + site : site + " → YUL") : site + " · Free flight",
+      scheduled
+        ? arriving
+          ? "YUL → " + site
+          : site + " → YUL"
+        : coastal
+          ? site + " · Runway " + runway
+          : site + " · Free flight",
     );
     set(
       service.querySelector("small"),
@@ -109,7 +117,6 @@ export function createInstruments(view, signal) {
           ? "Air Canada · A220-300"
           : "Porter · Dash 8-400",
     );
-    const runway = strip.name.split("/")[0];
     const direction = heading(p.heading);
     set(airspeed, String(Math.round(p.speed * 3.6)));
     set(altitude, String(Math.round(p.y)));
@@ -152,7 +159,9 @@ export function createInstruments(view, signal) {
         "Takeoff",
         p.throttle < 0.6 ? "Increase throttle" : p.jet ? "Liftoff at 256 km/h" : "Liftoff at 209 km/h",
       );
-    const approaching = along < 220 && inbound && p.y < 140 && p.verticalSpeed < 0;
+    if (coastal && p.y >= 140 && p.verticalSpeed < 0) return notice(place.city + " coast", coastal);
+    const approaching =
+      along < 220 && inbound && p.y < 140 && (p.verticalSpeed < 0 || (coastal && p.verticalSpeed === 0));
     if (approaching)
       return notice(
         "Final approach · " + runway,

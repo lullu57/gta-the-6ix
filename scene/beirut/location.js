@@ -20,6 +20,15 @@ export const place = {
   portraitYaw: -0.1,
   tower: [425, 2918, 60],
   towerName: "Pigeon Rocks",
+  // distances along the extended runway centreline, in metres to the threshold.
+  approachView(runway, remaining) {
+    if (runway !== "17" || remaining <= 0 || remaining > 9500) return;
+    if (remaining > 7100) return "Corniche ahead";
+    if (remaining > 6150) return "Hamra";
+    if (remaining > 4980) return "Raouché on the right";
+    if (remaining > 3710) return "Ramlet el Bayda";
+    return "Runway 17 ahead";
+  },
   taxis: false,
   airline: "LEVANT AIR",
   registration: "OD-BEY",

@@ -35,6 +35,7 @@ export async function geography(city, root, source, place) {
   await copyFile(lebanon ? local("lebanon-color.webp") : file("world.webp"), join(root, "deck/world.webp"));
   if (lebanon) await copyFile(local("beirut-color.webp"), join(root, "deck/beirut-color.webp"));
   const runwayPairs = {};
+  const scenicApproaches = [];
   const strips = [],
     gates = [],
     access = [];
@@ -45,6 +46,8 @@ export async function geography(city, root, source, place) {
       assert.equal(site.runways[0][0], "03");
       assert.ok(arrival >= 0, "missing BEY runway 17");
       runwayPairs[site.id] = [strips.length, strips.length + arrival];
+      // fly in over the mediterranean, about 2.4 km offshore from the corniche.
+      scenicApproaches.push([strips.length + arrival, 9500]);
     }
     const [, , a, b, c, d] = site.runways[0];
     const h = Math.atan2(c - a, b - d);
@@ -84,6 +87,7 @@ pub use super::airports::{nearby,terrain};
 pub const REGIONAL: bool = true;
 pub const FLIGHT: bool = true;
 pub const RUNWAY_PAIRS: &[[u8;2]] = &${JSON.stringify(Object.values(runwayPairs))};
+pub const SCENIC_APPROACHES: &[(u8,f32)] = &[${scenicApproaches.map(([strip, lead]) => `(${strip}, ${fixed(lead)})`).join(", ")}];
 pub const GATES: &[[f32;2]] = &[${gates.map(floats)}];
 pub const ACCESS: &[[f32;3]] = &[${access.map(floats)}];
 `,

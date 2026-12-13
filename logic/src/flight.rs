@@ -8,6 +8,8 @@ use exact_game::*;
 
 const CEILING: f32 = if location::REGIONAL { 8000. } else { 1600. };
 const GLIDE: f32 = 0.05236;
+const FINAL_SECONDS: f32 = 20.;
+const AIM_POINT: f32 = 220.;
 const RATES: [(u8, &str); 6] = [
     (1, "rate1"),
     (2, "rate2"),
@@ -156,6 +158,7 @@ pub(super) struct Flight {
     throttle: f32,
     vertical: f32,
     departure: bool,
+    guided_until_height: f32,
     return_turn: f32,
     manual_gear: Option<bool>,
     rate_index: u8,
@@ -337,11 +340,24 @@ pub(super) fn tick(w: &mut World, input: &Input, controls: &Controls) -> bool {
         } else {
             controls.pitch
         };
+        // steering, pitch and power return control to the pilot. looking
+        // around, changing cameras and adjusting time leave the glide intact.
+        if flight.guided_until_height > 0.
+            && (drive != Vec2::ZERO || pitch != 0. || controls.throttle.is_some())
+        {
+            flight.guided_until_height = 0.;
+            flight.rate_index = 0;
+        }
         flight.select_rate(input, brake);
         // advance in normal physics steps so a fast frame cannot skip a roof,
         // the start of a stall or an automatic turn at the edge of the map.
         for _ in 0..flight.rate() {
             flight.step(drive, pitch, brake, dt);
+            if flight.guided_until_height > 0. && flight.altitude <= flight.guided_until_height {
+                flight.guided_until_height = 0.;
+                flight.rate_index = 0;
+                break;
+            }
             if !flight.can_fast_forward(brake) {
                 flight.rate_index = 0;
                 break;
@@ -381,10 +397,18 @@ impl Flight {
         let mut flight = Self::spawn(jet, runway);
         let profile = flight.profile();
         let strip = Runway::at(runway);
-        let lead = profile.approach * 20.;
+        let mut lead = profile.approach * FINAL_SECONDS;
+        // the guided segment ends where a normal practice landing starts.
+        for &(index, distance) in location::SCENIC_APPROACHES {
+            if index == runway {
+                flight.guided_until_height = (lead + AIM_POINT) * math::tan(GLIDE);
+                lead = distance;
+                break;
+            }
+        }
         flight.phase = Phase::Airborne;
         flight.position = strip.start - strip.direction * lead;
-        flight.altitude = (lead + 220.) * math::tan(GLIDE);
+        flight.altitude = (lead + AIM_POINT) * math::tan(GLIDE);
         flight.speed = profile.approach;
         flight.throttle = 0.29;
         flight.pitch = 0.025;
@@ -460,7 +484,12 @@ impl Flight {
         self.throttle = (self.throttle + drive.y * dt * 0.72).clamp(0., 1.);
         match self.phase {
             Phase::Ready | Phase::Rolling | Phase::Landed => self.roll(drive.x, brake, dt),
-            Phase::Airborne | Phase::Stalled => self.fly(drive.x, elevator, brake, dt),
+            Phase::Airborne | Phase::Stalled => self.fly(
+                drive.x,
+                elevator,
+                brake || self.guided_until_height > 0.,
+                dt,
+            ),
             Phase::Crashed => {}
         }
     }

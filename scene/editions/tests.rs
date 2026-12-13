@@ -131,6 +131,13 @@ fn survey_includes_every_airport_and_its_road_connection() {
     }
 }
 
+fn hold_to_stop(g: &mut Game, approach: [f32; 16]) {
+    let [x, z, ..] = RUNWAYS[approach[12] as usize];
+    let remaining = (approach[0] - x).hypot(approach[2] - z);
+    // allow time to flare and brake after reaching the threshold.
+    g.hold("Space", (f64::from(remaining / approach[6]) + 27.) * 1000.);
+}
+
 #[test]
 fn landing_and_restart_use_the_airports_preferred_directions() {
     let beirut = include_str!("../../app.json").contains("com.exact.beirut-drive");
@@ -149,7 +156,7 @@ fn landing_and_restart_use_the_airports_preferred_directions() {
             if beirut {
                 assert!(inbound[3].sin() > 0.99, "southbound approach: {inbound:?}");
             }
-            g.hold("Space", if jet == 1 { 46000. } else { 41000. });
+            hold_to_stop(&mut g, inbound);
             plane(&g, arrival, jet, 4);
             tap(&mut g, "KeyX");
             let outbound = plane(&g, departure, jet, 0);
@@ -159,6 +166,51 @@ fn landing_and_restart_use_the_airports_preferred_directions() {
                 tap(&mut g, if jet == 1 { "KeyY" } else { "KeyP" });
                 plane(&g, departure, 1 - jet, 0);
             }
+        }
+    }
+}
+
+#[test]
+fn beirut_flyover_crosses_the_corniche_before_the_pilot_lands() {
+    if !include_str!("../../app.json").contains("com.exact.beirut-drive") {
+        return;
+    }
+    for jet in [0u8, 1] {
+        let mut g = game();
+        journey(&mut g, format!("fly,0,{jet}"));
+        tap(&mut g, "KeyL");
+        let start = plane(&g, 2, jet, 2);
+        assert!(start[0] < -3200. && (500.0..520.0).contains(&start[1]));
+        assert!((1800.0..1950.0).contains(&start[2]));
+        g.run(2_400_000. / f64::from(start[6]));
+        let shore = plane(&g, 2, jet, 2);
+        assert!((-990.0..-880.0).contains(&shore[0]), "corniche {shore:?}");
+        assert!((375.0..395.0).contains(&shore[1]) && shore[8] < -3.);
+        tap(&mut g, "Digit6");
+        g.run(6000.);
+        let handoff = plane(&g, 2, jet, 2);
+        assert!((69.0..86.0).contains(&handoff[1]), "handoff {handoff:?}");
+        assert_eq!(handoff[14], 1.);
+        hold_to_stop(&mut g, handoff);
+        plane(&g, 2, jet, 4);
+
+        for key in ["ArrowUp", "KeyD", "KeyW"] {
+            tap(&mut g, "KeyL");
+            tap(&mut g, "Digit4");
+            assert_eq!(plane(&g, 2, jet, 2)[14], 8.);
+            g.hold(key, 1500.);
+            let manual = plane(&g, 2, jet, 2);
+            assert_eq!(manual[14], 1., "{key} must restore normal speed");
+            match key {
+                "ArrowUp" => assert!(manual[8] > 0.),
+                "KeyD" => assert!(manual[5].abs() > 0.1),
+                _ => assert!(manual[7] > 0.8),
+            }
+            g.run(6000.);
+            assert!(
+                plane(&g, 2, jet, 2)[8].abs() < 0.1,
+                "{key} must cancel guidance"
+            );
         }
     }
 }
@@ -225,7 +277,12 @@ fn every_assisted_approach_stops_on_its_strip_and_disembarks_at_its_terminal() {
                 approach[1] > 70. && approach[8] < 0.,
                 "strip {i}: {approach:?}"
             );
-            g.hold("Space", if jet == 1 { 46000. } else { 41000. });
+            let range = (approach[0] - x).hypot(approach[2] - z);
+            let scenic =
+                include_str!("../../app.json").contains("com.exact.beirut-drive") && i == 2;
+            let expected = if scenic { 9500. } else { approach[6] * 20. };
+            assert!((range - expected).abs() < 3., "strip {i}: {range}");
+            hold_to_stop(&mut g, approach);
             let landed = plane(&g, i, jet, 4);
             assert_eq!([landed[1], landed[6], landed[7], landed[8]], [0.; 4]);
             let (dx, dz) = (landed[0] - x, landed[2] - z);

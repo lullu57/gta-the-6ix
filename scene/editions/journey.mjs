@@ -94,7 +94,9 @@ try {
       await state(2);
       assert.ok(Math.sin((await read("flight"))[3]) > 0.99);
       await shot("approach");
-      assert.match(await page.locator(".flight-message").innerText(), /Final approach · 17/);
+      const [x, altitude, z] = await read("flight");
+      assert.ok(x < -3000 && z > 1800 && altitude > 485, "runway 17 should start offshore");
+      assert.match(await page.locator(".flight-message").innerText(), /Corniche ahead/);
       await button('[data-testid="relaunch"]');
       await state(0);
       assert.ok(Math.sin((await read("flight"))[3]) < -0.8);
@@ -127,6 +129,15 @@ try {
     await page.keyboard.press("c");
     await shot("cockpit");
     await page.keyboard.press("l");
+    if (code === "BEY") {
+      await page.locator(".flight-message").filter({ hasText: "Corniche ahead" }).waitFor();
+      await page.keyboard.press("6");
+      await page
+        .locator(".flight-message")
+        .filter({ hasText: "Final approach · 17" })
+        .waitFor({ timeout: 45000 });
+      await shot("final");
+    }
     await page.keyboard.down("Space");
     await state(4);
     await page.waitForFunction(
