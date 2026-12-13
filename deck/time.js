@@ -1,4 +1,5 @@
 import { carriageways } from "./carriageways.js";
+import { attachTowerLighting } from "./cn-tower.js";
 import { attachNightWindows } from "./night-windows.js";
 import { playerLenses } from "./lenses.js";
 import { place } from "./location.js";
@@ -56,7 +57,15 @@ function atmosphere(scene, sky, sunDirection, daylight, twilight) {
   const material = new T.ShaderMaterial({
     side: T.BackSide,
     depthWrite: false,
-    uniforms: { clouds: { value: sky }, sunDirection, daylight, twilight },
+    fog: true,
+    uniforms: {
+      clouds: { value: sky },
+      sunDirection,
+      daylight,
+      twilight,
+      fogColor: { value: new T.Color() },
+      fogDensity: { value: 0 },
+    },
     vertexShader: `
       varying vec3 vDirection;
       void main() {
@@ -72,6 +81,7 @@ function atmosphere(scene, sky, sunDirection, daylight, twilight) {
       uniform sampler2D clouds;
       uniform float daylight;
       uniform float twilight;
+      uniform vec3 fogColor;
 
       void main() {
         vec3 ray = normalize(vDirection);
@@ -103,6 +113,10 @@ function atmosphere(scene, sky, sunDirection, daylight, twilight) {
         gl_FragColor = vec4(sky,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
+        // meet the lake and distant city at the same fog colour, even as weather changes.
+        float airborne = smoothstep(25., 160., cameraPosition.y);
+        float haze = airborne * (1. - smoothstep(-.01, .075, ray.y));
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, haze);
       }
     `,
   });
@@ -352,8 +366,8 @@ function streetLamps(scene, district) {
 
 // light the existing geometry so spill follows road textures, sidewalks and
 // storefronts without a separate shadow-casting light for every pole.
-function streetShader(material, uniforms, building) {
-  material.customProgramCacheKey = () => (building ? "cn-tower" : "street-spill");
+function streetShader(material, uniforms) {
+  material.customProgramCacheKey = () => "street-spill";
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader =
@@ -410,23 +424,6 @@ function streetShader(material, uniforms, building) {
         totalEmissiveRadiance += diffuseColor.rgb * local * dark;
       }
     `;
-    const tower = `
-      float h = localPoint.y;
-      if (dark>0. && h>3. && length(localPoint.xz - vec2(-209., -357.)) < 23.) {
-        float sides=.25+.75*abs(dot(normalize(localPoint.xz-vec2(-209.,-357.)),vec2(.88,.47)));
-        vec3 paint = mix(vec3(.14,.048,.56),vec3(1.48,.016,.048),smoothstep(50.,330.,h));
-        paint *= mix(.35,1.0,smoothstep(15.,265.,h));
-        if (h>=338. && h<369.) {
-          paint=vec3(.88,.012,.046);
-          if ((h>342. && h<346.) || (h>349. && h<351.)) paint=vec3(.84,.67,.45);
-          if (h>352. && h<354.) paint=vec3(1.8,1.5,1.);
-        }
-        if(h>=369.)paint=vec3(.95,.01,.031);
-        if(h>=440.)paint=vec3(.82,.49,.32);
-        if(h>=457.)paint=vec3(1.1,.025,.035)*(.38+.62*step(.5,fract((h-457.)/12.8)));
-        totalEmissiveRadiance += dark*sides*paint;
-      }
-    `;
     shader.fragmentShader =
       `
       varying vec3 localPoint;
@@ -444,7 +441,7 @@ function streetShader(material, uniforms, building) {
     ` +
       shader.fragmentShader.replace(
         "#include <emissivemap_fragment>",
-        "#include <emissivemap_fragment>\n" + (building ? tower : spill),
+        "#include <emissivemap_fragment>\n" + spill,
       );
   };
 }
@@ -485,7 +482,6 @@ function cityLights(scene, district) {
     "entryglass",
     "door",
   ];
-  const tower = ["tower", "rim", "dark", "glass", "stone", "steel", "ivory", "red", "lift"];
   scene.traverse((node) => {
     if (!node.isMesh || !node.material.isMeshStandardMaterial) return;
     const m = node.material;
@@ -507,7 +503,7 @@ function cityLights(scene, district) {
       m.emissive.setHex(0xffffff);
       lit.set(m, 0.65);
     }
-    if (place.key === "toronto-drive" && tower.includes(name)) streetShader(m, uniforms, true);
+    if (name === "cnTower") attachTowerLighting(node, uniforms.dark);
     else if (
       base.includes(name) ||
       node.parent?.name.startsWith("parked-") ||
@@ -515,7 +511,7 @@ function cityLights(scene, district) {
       node.parent?.name === "pedestrians" ||
       node.name.startsWith("street-")
     ) {
-      streetShader(m, uniforms, false);
+      streetShader(m, uniforms);
     }
   });
   let outskirts = false;
@@ -525,7 +521,7 @@ function cityLights(scene, district) {
       scene.traverse((node) => {
         if (node.isInstancedMesh && node.material.name === "facade") lit.set(node.material, 2.35);
         if (node.isMesh && node.material.name === "asphalt" && !fixed.has(node.material))
-          streetShader(node.material, uniforms, false);
+          streetShader(node.material, uniforms);
       });
       outskirts = true;
     }

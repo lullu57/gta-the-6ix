@@ -87,7 +87,7 @@ Press **M** and choose **Gardiner E** or **Gardiner W** to start near an on-ramp
 
 The default day starts at 15:00 and lasts 24 real minutes. Select a preset or drag the slider to hold the time. Cycle resumes from the selected hour. Select **Toronto** to follow the local clock. This mode uses the current day of the year and UTC offset, including daylight saving, to estimate the sun’s path from [NOAA’s solar equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF). Fixed and Cycle repeat June 21. Your browser remembers the mode and selected start time. Weather can change independently of the clock.
 
-As daylight fades, watch for the red CN Tower, lit windows, headlights, brake lights and pools of light under the streetlamps. Knocking down a lamp removes its light. Try looking back at the city during a flight at sunset.
+As daylight fades, watch for the CN Tower’s blue and white lights and red beacon, lit windows, headlights, brake lights and pools of light under the streetlamps. Knocking down a lamp removes its light. Try looking back at the city during a flight at sunset.
 
 For a night flight, set the clock to 23:00. Distant lights follow mapped streets and settlements, and fade into the detailed lamps and windows as you descend. Lamp spacing, color, and which rooms are occupied are simulated. Toronto loads a compact street survey on the first night flight. The regional games reuse their own road networks and terrain heights. The lights have no dependency on a live service.
 

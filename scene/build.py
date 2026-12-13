@@ -128,139 +128,6 @@ def extrude(pts, mat, height, scale=4, bottom=0, roof="stone"):
     polygon(roof, pts, height)
 
 
-def tower():
-    centre = point((-209, 357))
-    # tapered concrete buttresses around a narrower central core
-    revolved(
-        centre,
-        [(0, 12, "tower"), (163, 9, "tower"), (333, 8, "tower"), (338, 8, "tower")],
-        36,
-    )
-    for key in [288273458, 288273459, 288273460]:
-        pts = footprint(key)
-        direction = (max(pts, key=lambda v: (v - centre).length) - centre).normalized()
-        across = Vector((-direction.y, direction.x, 0))
-
-        def corner(distance, width, height, direction=direction, across=across):
-            return centre + direction * distance + across * width + up * height
-
-        levels = [
-            (0, 28, 4.9),
-            (35, 24, 4.6),
-            (110, 17.4, 4.1),
-            (180, 13.6, 3.9),
-            (275, 11.1, 3.7),
-            (329, 10.8, 3.5),
-        ]
-        for (h, r, s), (h2, r2, s2) in itertools.pairwise(levels):
-            for sign in (-1, 1):
-                quad(
-                    "tower",
-                    corner(5, s * sign, h),
-                    corner(r, s * sign, h),
-                    corner(r2, s2 * sign, h2),
-                    corner(5, s2 * sign, h2),
-                    9,
-                )
-            quad(
-                "tower",
-                corner(r, -s, h),
-                corner(r, s, h),
-                corner(r2, s2, h2),
-                corner(r2, -s2, h2),
-                7,
-            )
-            for offset in [-0.95, 0, 0.95]:
-                tube(
-                    "seam",
-                    corner(r, s * offset, h),
-                    corner(r2, s2 * offset, h2),
-                    0.07,
-                    4,
-                )
-        gap = math.atan2(direction.y, direction.x) + tau / 6
-        for k in [-1.6, 0, 1.6]:
-            normal = radial(gap)
-            offset = radial(gap + tau / 4) * k
-            tube(
-                "lift",
-                centre + normal * 12 + offset,
-                centre + normal * 8.15 + offset + up * 335,
-                0.88,
-                6,
-            )
-    revolved(
-        centre,
-        [
-            (326, 10, "tower"),
-            (331, 14, "stone"),
-            (337, 20, "steel"),
-            (338, 21, "rim"),
-            (339, 21.4, "dark"),
-            (341, 21.4, "rim"),
-            (342, 22, "glass"),
-            (346, 22.2, "rim"),
-            (347, 22.3, "dark"),
-            (349, 22.4, "glass"),
-            (351, 22, "rim"),
-            (352, 22, "steel"),
-            (353, 20.5, "rim"),
-            (355, 20.5, "dark"),
-            (357, 19.6, "rim"),
-            (358, 19.6, "rim"),
-            (361, 16, "stone"),
-            (366, 10, "rim"),
-            (367, 8, "steel"),
-            (371, 7.8, "tower"),
-            (440, 6.2, "rim"),
-            (443, 11, "dark"),
-            (446, 11, "glass"),
-            (448, 11, "rim"),
-            (450, 9.5, "stone"),
-            (455, 6.5, "rim"),
-            (457, 5, "rim"),
-            (457, 0.05, "rim"),
-        ],
-    )
-    for i in range(88):
-        n = radial(tau * i / 88)
-        tube(
-            "steel",
-            centre + n * 22.22 + up * 342,
-            centre + n * 22.4 + up * 351,
-            0.093,
-            4,
-        )
-    for i in range(15):
-        z = 457 + i * 6.4
-        tube(
-            "red" if i % 2 else "ivory",
-            centre + up * z,
-            centre + up * (z + 6.4),
-            4.5 - i * 0.275,
-            16,
-            4.24 - i * 0.275,
-        )
-    for i in range(6):
-        a = radial(i * tau / 6)
-        tube("beacon", centre + a * 20 + up * 356, centre + a * 20 + up * 357, 0.46)
-    # lower entrance pavilion and sweeping canopy
-    revolved(
-        centre,
-        [
-            (0, 24, "entryglass"),
-            (6, 24, "stone"),
-            (6, 29, "rim"),
-            (7.2, 29, "rim"),
-            (8, 18, "steel"),
-        ],
-        48,
-    )
-    for i in range(18):
-        axis = radial(i * tau / 18)
-        tube("rim", centre + axis * 25, centre + axis * 28 + up * 6, 0.24)
-
-
 def stadium():
     centre = point((-92, 192))
     # closed roof with longitudinal metal ribs and the sliding panel seams
@@ -1904,6 +1771,7 @@ if city.midtown:
     landmarks.build(builder, city)
     streets()
 else:
+    import cn_tower
     import distillery
     import nathan_phillips
     import sankofa
@@ -1912,7 +1780,7 @@ else:
     import waterfront as harbour
 
     builder = sys.modules[__name__]
-    tower()
+    cn_tower.build(builder)
     stadium()
     district(
         {

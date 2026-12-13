@@ -452,6 +452,7 @@ export function applyMaterials(model, maps, citySigns) {
     gutter: surface("concrete", 0x999694),
     stone: surface("concrete", 0xc3c0bb),
     concrete: surface("concrete", 0xe7dfd1),
+    cnTower: { color: 0xffffff },
     tower: surface("concrete", 0xe9e4da, 0.16),
     path: surface("paving", 0xe7e2dc),
     brick: surface("brick", 0xffffff),

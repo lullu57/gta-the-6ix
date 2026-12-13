@@ -130,3 +130,42 @@ test("the distillery gate admits pedestrians, and the elevated conveyor leaves t
   expect(batch("millClock").triangles).toBe(8);
   expect(batch("millLocks").max[1]).toBeLessThan(batch("millBulb").min[1]);
 });
+
+test("the CN Tower is a single landmark with both decks and a walkable entrance canopy", async () => {
+  const tower = batch("cnTower");
+  expect(tower.max[1]).toBeCloseTo(553.33, 2);
+  const part = scene.meshes.find((mesh) => mesh.name === "cnTower").primitives[0];
+  async function attribute(name, width) {
+    const accessor = scene.accessors[part.attributes[name]];
+    const view = scene.bufferViews[accessor.bufferView];
+    expect(accessor.componentType).toBe(5126);
+    const start = 28 + header.getUint32(12, true) + view.byteOffset + (accessor.byteOffset ?? 0);
+    return new Float32Array(await file.slice(start, start + accessor.count * width * 4).arrayBuffer());
+  }
+  const points = await attribute("POSITION", 3);
+  const surfaces = await attribute("TEXCOORD_0", 2);
+  const roles = new Set();
+  const feet = new Set();
+  let lower = 0, upper = 0;
+  for (let i = 0; i < tower.count; i++) {
+    const x = points[i * 3], h = points[i * 3 + 1], z = points[i * 3 + 2];
+    const radius = Math.hypot(x + 209, z + 357);
+    const role = surfaces[i * 2];
+    roles.add(role);
+    if (!(surfaces[i * 2 + 1] > 0)) throw Error("unlit tower surface");
+    if (role === 1 && h === 0 && radius > 27) feet.add([x.toFixed(2), z.toFixed(2)].join(","));
+    if (role === 6 && h > 340 && h < 355) lower = Math.max(lower, radius);
+    if (role === 6 && h > 440) upper = Math.max(upper, radius);
+  }
+  expect(roles).toEqual(new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]));
+  expect(lower).toBeCloseTo(22.57, 2);
+  expect(upper).toBeCloseTo(10.61, 2);
+  expect(feet.size).toBe(6);
+  const { buildings } = await Bun.file(new URL("../deck/district.json", import.meta.url)).json();
+  const base = buildings.find((ring) => ring.every(([x, z]) => Math.hypot(x + 209, z + 357) < 29));
+  for (const corner of feet) {
+    const [x, z] = corner.split(",").map(Number);
+    expect(base.some(([u, v]) => Math.hypot(x - u, z - v) < 0.03)).toBeTrue();
+  }
+  expect(base.filter(([x, z]) => Math.hypot(x + 209, z + 357) > 25)).toHaveLength(6);
+});

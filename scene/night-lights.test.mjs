@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
 import * as T from "../deck/three.js";
+import { attachTowerLighting } from "../deck/cn-tower.js";
+import { sunlight } from "../deck/time.js";
 import { createAerialLights } from "../deck/aerial-lights.js";
 import { attachNightWindows } from "../deck/night-windows.js";
 import { flightSurvey } from "./editions/world/lamp-layout.js";
@@ -123,4 +125,30 @@ test("facade lighting composes with the original uv layout and stays off in dayl
     material.dispose();
   }
   expect(keys.size).toBe(5);
+});
+
+test("the CN Tower and its tip track the same daylight fade without rebuilding their materials", () => {
+  const tower = new T.Mesh(new T.BoxGeometry(), new T.MeshStandardMaterial());
+  const night = { value: sunlight(12).lights };
+  attachTowerLighting(tower, night);
+  const shader = {
+    uniforms: {},
+    vertexShader: "#include <begin_vertex>",
+    fragmentShader: "#include <emissivemap_fragment>",
+  };
+  tower.material.onBeforeCompile(shader);
+  const tip = tower.getObjectByName("cnTowerBeacon");
+  expect(tip.position.y).toBeCloseTo(553);
+  expect(tip.material.depthWrite).toBeFalse();
+  expect(tip.material.depthTest).toBeTrue();
+  expect(shader.uniforms.towerNight.value).toBe(0);
+  for (const hour of [20.75, 23, 5.75, 12]) {
+    night.value = sunlight(hour).lights;
+    expect(tip.material.uniforms.towerNight.value).toBe(night.value);
+    expect(shader.uniforms.towerNight.value).toBe(night.value);
+  }
+  for (const mesh of [tower, tip]) {
+    mesh.material.dispose();
+    mesh.geometry.dispose();
+  }
 });

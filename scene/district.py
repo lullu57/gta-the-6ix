@@ -141,6 +141,8 @@ if midtown:
     lake = reserved = Polygon()
     special = []
 else:
+    import cn_tower
+
     shore = data["shore"]
     lake = (
         Polygon([*shore, (2200, shore[-1][1]), (2200, shore[0][1])])
@@ -148,7 +150,7 @@ else:
         .difference(roadway.buffer(4))
     )
     stadium = scale(Point(-92, 192).buffer(1, quad_segs=16), 104.5, 117.5)
-    tower = Point(-209, 357).buffer(24, quad_segs=12)
+    tower = cn_tower.footprint()
     special = [stadium, tower] + [
         Polygon(features[str(key)])
         for key in (

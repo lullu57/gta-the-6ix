@@ -9,7 +9,14 @@ source scene/phone-launch.sh
 source scene/air-launch.sh
 url=http://127.0.0.1:8765/
 site=target/web-dist
-if [[ ! -f "$site/deck/bremner.glb" || ! -f "$site/index.html" || ! -f "$site/deck/controllers.js" ]] || ! phone_build_current "$site"; then
+# a new landmark material needs its matching map and renderer in the cached site.
+city_build_current() {
+  local file
+  for file in bremner.glb district.json surfaces.js time.js cn-tower.js; do
+    cmp -s "deck/$file" "$site/deck/$file" || return 1
+  done
+}
+if [[ ! -f "$site/index.html" || ! -f "$site/deck/controllers.js" ]] || ! phone_build_current "$site" || ! city_build_current; then
   bun exact.mjs web-build
 fi
 game_ready() {
