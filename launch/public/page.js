@@ -1,87 +1,183 @@
 const select = (selector) => document.querySelector(selector);
 // old beta bookmarks carried an invitation in the fragment. it is no longer used.
 if (location.hash.startsWith('#access=')) history.replaceState(null, '', location.pathname + location.search);
-const backdrop = select('.screen video');
-const motion = select('.motion');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const sound = select('.sound');
+const sounds = document.querySelectorAll('.sound');
 const ambience = select('audio');
 const cinema = select('#cinema');
 const trailer = select('#cinema video');
+const hero = select('.hero');
+const tour = select('.tour');
+const atlas = select('.atlas');
+const clip = select('.photo video');
+const pins = [...document.querySelectorAll('[data-scene]')];
+const launch = select('#play-stop');
+const replay = select('.replay');
+const tools = select('.film-tools');
+const skip = select('.skip');
+const error = select('.unavailable');
+const startURL = new URL(launch.href);
+const auto = () => !reduced.matches && !navigator.connection?.saveData;
+let audible = false;
+let playing = false;
+let active = pins.find(pin => pin.getAttribute('aria-pressed') === 'true');
+let firstVisit = auto() && !location.hash && scrollY === 0;
+let frame;
+let timeout;
 
-let animate = !reduced.matches && !navigator.connection?.saveData;
-let visible = true;
-let hearMusic = false;
-
-function updateMotion() {
-  motion.setAttribute('aria-label', animate ? 'Pause background' : 'Play background');
-  motion.querySelector('use').setAttribute('href', animate ? '#pause' : '#play');
-  if (!visible || !animate || document.hidden || document.querySelector('dialog[open]')) {
-    backdrop.pause();
-    return;
+function setSound(on) {
+  audible = on;
+  for (const button of sounds) {
+    button.setAttribute('aria-pressed', String(on));
+    button.lastElementChild.textContent = on ? 'Sound on' : 'Sound off';
   }
-  if (!backdrop.hasAttribute('src')) backdrop.src = 'media/' + backdrop.dataset.scene + '.mp4';
-  backdrop.play().catch((error) => {
-    if (error.name === 'AbortError') return;
-    animate = false;
-    updateMotion();
-  });
+  syncMedia();
 }
 
-function updateSound() {
-  sound.setAttribute('aria-pressed', String(hearMusic));
-  sound.lastElementChild.textContent = hearMusic ? 'Sound on' : 'Sound off';
-  if (hearMusic && !cinema.open && !document.hidden) {
-    ambience.play().catch((error) => {
-      if (error.name === 'AbortError') return;
-      hearMusic = false;
-      updateSound();
+function syncMedia() {
+  const visible = !document.hidden && !select('dialog[open]');
+  if (visible && audible && !playing) {
+    ambience.play().catch(err => {
+      if (err.name !== 'AbortError' && audible) setSound(false);
     });
-  } else {
-    ambience.pause();
-  }
+  } else ambience.pause();
+  clip.muted = !audible;
+  if (visible && playing) {
+    clip.play().catch(err => {
+      if (err.name === 'AbortError' || !playing) return;
+      if (err.name === 'NotAllowedError' && audible) setSound(false);
+      else finish(err.name !== 'NotAllowedError');
+    });
+  } else clip.pause();
 }
 
-sound.addEventListener('click', () => {
-  hearMusic = !hearMusic;
-  updateSound();
-});
-
-motion.addEventListener('click', () => {
-  animate = !animate;
-  updateMotion();
-});
-
-reduced.addEventListener('change', () => {
-  animate = !reduced.matches;
-  updateMotion();
-});
-
-new IntersectionObserver(([entry]) => {
-  visible = entry.isIntersecting;
-  updateMotion();
-}).observe(select('.hero'));
-
+for (const button of sounds) button.onclick = () => setSound(!audible);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) trailer.pause();
-  updateSound();
-  updateMotion();
+  syncMedia();
+});
+window.addEventListener('pageshow', syncMedia);
+
+// use the video clock for the cut so that buffering cannot put the map ahead of the cars.
+function revealMap() {
+  if (!tour.classList.contains('showing')) return;
+  const refocus = tools.contains(document.activeElement);
+  tour.classList.remove('showing');
+  atlas.inert = false;
+  tools.hidden = true;
+  replay.disabled = false;
+  if (refocus) active.focus({preventScroll:true});
+}
+
+function trackShot() {
+  cancelAnimationFrame(frame);
+  if (!playing || clip.paused || !tour.classList.contains('showing')) return;
+  const cut = active.dataset.scene === 'drift' ? 3.70 : clip.duration - .76;
+  if (clip.currentTime >= cut) revealMap();
+  else frame = requestAnimationFrame(trackShot);
+}
+
+function finish(failed = false) {
+  clearTimeout(timeout);
+  cancelAnimationFrame(frame);
+  playing = false;
+  revealMap();
+  error.hidden = !failed;
+  replay.setAttribute('aria-label', 'Replay scene');
+  replay.querySelector('use').setAttribute('href', '#play');
+  syncMedia();
+}
+
+function playScene(pin) {
+  const id = pin.dataset.scene;
+  firstVisit = false;
+  active = pin;
+  for (const item of pins) item.setAttribute('aria-pressed', String(pin === item));
+  select('.caption h3').textContent = pin.textContent.trim();
+  startURL.searchParams.set('start', id);
+  launch.href = startURL.href;
+  launch.querySelector('span').textContent = pin.dataset.action;
+  clip.setAttribute('aria-label', pin.textContent.trim() + ' cinematic');
+  if (clip.getAttribute('src') !== 'media/' + id + '.mp4' || clip.error) {
+    clip.poster = 'media/' + id + '.webp';
+    clip.src = 'media/' + id + '.mp4';
+  } else clip.currentTime = 0;
+  error.hidden = true;
+  playing = true;
+  clearTimeout(timeout);
+  // keep navigation available when a media request never returns.
+  timeout = setTimeout(() => revealMap(), 9000);
+  if (!reduced.matches) {
+    tour.classList.add('showing');
+    tools.hidden = false;
+    if (pin === document.activeElement || replay === document.activeElement) skip.focus({preventScroll:true});
+    atlas.inert = true;
+    replay.disabled = true;
+  }
+  replay.setAttribute('aria-label', 'Pause scene');
+  replay.querySelector('use').setAttribute('href', '#pause');
+  syncMedia();
+}
+
+clip.addEventListener('playing', trackShot);
+clip.addEventListener('ended', () => finish());
+clip.addEventListener('error', () => finish(true));
+skip.onclick = () => {
+  finish();
+  clip.currentTime = 0;
+};
+replay.onclick = clip.onclick = () => {
+  if (firstVisit) return;
+  if (!tools.hidden) {
+    revealMap();
+  } else if (playing) {
+    finish();
+    replay.setAttribute('aria-label', 'Resume scene');
+  } else if (clip.currentTime && !clip.ended && !clip.error) {
+    playing = true;
+    replay.setAttribute('aria-label', 'Pause scene');
+    replay.querySelector('use').setAttribute('href', '#pause');
+    syncMedia();
+  } else playScene(active);
+};
+for (const pin of pins) pin.onclick = () => playScene(pin);
+reduced.addEventListener('change', () => {
+  firstVisit = false;
+  finish();
 });
 
-const views = document.querySelectorAll('[data-view]');
-for (const button of views) {
-  button.addEventListener('click', () => {
-    const view = button.dataset.view;
-    if (backdrop.dataset.scene === view) return;
-    for (const item of views) item.setAttribute('aria-pressed', String(button === item));
-    select('.location span').textContent = button.getAttribute('aria-label');
-    backdrop.dataset.scene = view;
-    backdrop.poster = 'media/' + view + '.jpg';
-    backdrop.removeAttribute('src');
-    backdrop.load();
-    updateMotion();
-  });
+// the cover is sticky. the map scrolls over it without intercepting wheel or touch input.
+function prepare() {
+  tour.classList.add('immediate');
+  tour.classList.toggle('showing', firstVisit);
+  atlas.inert = firstVisit;
+  replay.disabled = firstVisit;
+  requestAnimationFrame(() => requestAnimationFrame(() => tour.classList.remove('immediate')));
 }
+prepare();
+new IntersectionObserver(([entry]) => {
+  const ratio = entry.intersectionRatio;
+  hero.inert = ratio > .77 || entry.boundingClientRect.top < 0;
+  if (ratio >= .55 && firstVisit) {
+    if (location.hash && location.hash !== '#map') {
+      firstVisit = false;
+      prepare();
+    } else playScene(active);
+  }
+  if (ratio < .15 && playing) finish();
+}, {threshold:[0, .15, .55, .78, 1]}).observe(tour);
+select('.enter').addEventListener('click', () => {
+  if (auto()) {
+    firstVisit = true;
+    prepare();
+  }
+});
+hero.onpointermove = event => {
+  if (event.pointerType !== 'mouse' || !auto()) return;
+  const cover = select('.hero picture');
+  cover.style.setProperty('--shift', (.5 - event.clientX / innerWidth) * 1.2 + '%');
+  cover.style.setProperty('--lift', (.5 - event.clientY / innerHeight) * 1.2 + '%');
+};
 
 for (const item of document.querySelectorAll('details')) {
   item.addEventListener('toggle', () => {
@@ -99,9 +195,8 @@ for (const button of document.querySelectorAll('[data-open]')) {
     const dialog = document.getElementById(button.dataset.open);
     dialog.showModal();
     dialog.scrollTop = 0;
-    updateMotion();
+    syncMedia();
     if (dialog === cinema) {
-      updateSound();
       trailer.play().catch(() => {
         // native controls remain available if the browser requires another gesture
         trailer.focus();
@@ -122,10 +217,7 @@ for (const dialog of document.querySelectorAll('dialog')) {
     if (dialog === cinema) {
       trailer.pause();
       trailer.currentTime = 0;
-      updateSound();
     }
-    updateMotion();
+    syncMedia();
   });
 }
-
-updateMotion();

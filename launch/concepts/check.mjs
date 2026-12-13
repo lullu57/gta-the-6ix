@@ -33,7 +33,7 @@ async function checkShared(frame) {
         film.textTracks[0].mode = 'showing';
         return film.duration;
       });
-      assert(Math.abs(duration - 24) < .05);
+      assert(Math.abs(duration - 27.65) < .05);
       await frame.locator('#cinema track').evaluate(track => {
         if (track.readyState === 2) return;
         if (track.readyState === 3) throw Error('Caption load failed');

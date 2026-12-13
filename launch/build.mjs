@@ -15,7 +15,7 @@ await mkdir(out, { recursive: true });
 await cp(source, out, { recursive: true });
 const page = await Bun.file(join(source, 'index.html')).text();
 const html = page
-  .replaceAll('href="./play/"', 'href="' + game.href + '"')
+  .replaceAll('href="./play/', 'href="' + game.href)
   .replace('content="./media/cover.jpg"', 'content="' + new URL('media/cover.jpg', site).href + '"')
   .replace('</head>', '  <link rel="canonical" href="' + site.href + '">\n</head>');
 await Bun.write(join(out, 'index.html'), html);

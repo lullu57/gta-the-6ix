@@ -11,7 +11,7 @@ body{--ink:#102c40;--red:#c82a21;--paper:#f5efd9;color:var(--ink);background:var
 .trip{position:relative}
 .trip:after{content:"";display:block;height:400svh}
 main{position:sticky;top:0;height:max(100svh,490px);isolation:isolate;overflow:clip}
-.atlas{position:absolute;inset:0;background:url(map.webp) center/100% 100%;transform-origin:0 0;will-change:transform}
+.atlas{position:absolute;inset:0;background:url(media/map.webp) center/100% 100%;transform-origin:0 0;will-change:transform}
 
 .city{position:absolute;isolation:isolate;inset:0 -15% 0 -5%;overflow:clip}
 .city:before{z-index:4;pointer-events:none;content:'';position:absolute;inset:0;background:linear-gradient(90deg,var(--paper) 0%,#f5efd9d9 18%,transparent 37%)}
@@ -22,7 +22,7 @@ main{position:sticky;top:0;height:max(100svh,490px);isolation:isolate;overflow:c
 .dot{position:absolute;width:1.15%;aspect-ratio:1;border-radius:50%;background:var(--ink);border:3px solid #fffdf1;box-shadow:0 1px 3px #411e0a77;transform:translate(-50%,-50%)}
 .dot.active{background:var(--red);outline:1px solid var(--red);outline-offset:.3vw}
 .pin{position:absolute;left:var(--x);top:var(--y);width:min(12%,23svh);aspect-ratio:1;translate:-50% -50%;z-index:1;filter:drop-shadow(0px 5px 2px #3d2a1547)}
-.pin b{position:absolute;inset:0;background:url(stickers.webp) no-repeat var(--pos)/200% 200%;transform:rotate(var(--angle));transition:transform .25s cubic-bezier(.2,.9,.3,1.6)}
+.pin b{position:absolute;inset:0;background:url(media/stickers.webp) no-repeat var(--pos)/200% 200%;transform:rotate(var(--angle));transition:transform .25s cubic-bezier(.2,.9,.3,1.6)}
 .pin span{position:absolute;top:89%;left:50%;transform:translateX(-50%) rotate(-3deg);background:var(--ink);color:#fffae9;border-radius:3px;padding:.41em .75em;white-space:nowrap;font-weight:730;font-size:clamp(13px,1.06vw,22px);letter-spacing:-.015em;transition:background .2s}
 .pin:hover,.pin[aria-pressed=true]{z-index:2}
 .pin:hover b,.pin[aria-pressed=true] b{transform:rotate(0) scale(1.13)}
@@ -160,7 +160,7 @@ nav button{min-height:35px}
 @keyframes nudge{50%{translate:0 3px}}
 /* a torn ticket closes the trip. */
 .finale{position:relative;isolation:isolate;min-height:100svh;background:var(--ink);color:var(--paper);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:7svh;overflow:clip;padding:7svh 0}
-.finale:before{content:'';position:absolute;inset:-10%;z-index:-1;background:url(map.webp) right top/cover;opacity:.09;mix-blend-mode:luminosity;transform:rotate(-4deg)}
+.finale:before{content:'';position:absolute;inset:-10%;z-index:-1;background:url(media/map.webp) right top/cover;opacity:.09;mix-blend-mode:luminosity;transform:rotate(-4deg)}
 .ticket{position:relative;display:grid;grid-template-columns:74% 26%;width:min(84vw,142svh);background:var(--paper);color:var(--ink);border-radius:12px;box-shadow:0 28px 60px #020f1c80;overflow:hidden;transform:rotate(-2deg)}
 .ticket-front{padding:min(2.1vw,3.2svh)}
 .ticket-photo{height:min(27vw,42svh);background:url(media/harbour.jpg) center 49%/cover;position:relative}

@@ -12,9 +12,9 @@
   <meta property="og:image" content="./media/cover.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="mark.svg">
-  <link rel="preload" href="media/skyline.jpg" as="image" fetchpriority="high">
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="tour.css">
   <script type="module" src="page.js"></script>
 </head>
 <body>
@@ -28,45 +28,88 @@
     <symbol id="pin" viewBox="0 0 24 24"><path d="M19.5 10C19.5 15 12 22 12 22S4.5 15 4.5 10a7.5 7.5 0 0 1 15 0Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
   </svg>
   <main>
-    <section class="hero" id="home" aria-label="The 6ix">
-      <div class="screen" aria-hidden="true">
-        <video muted playsinline loop poster="media/skyline.jpg" data-scene="skyline"></video>
-      </div>
-      <header>
-        <a class="brand" href="#home" aria-label="The 6ix home"><img src="mark.svg" width="57" height="46" alt=""></a>
-        <nav aria-label="Main">
-          <a class="active" href="#home">Overview</a>
-          <a href="#explore">Explore</a>
-          <button data-open="controls">Controls</button>
-        </nav>
-        <button class="sound" aria-pressed="false" aria-label="Background sound">
-          <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-          <span>Sound off</span>
-        </button>
-        <a class="btn start" href="./play/">Play now <svg><use href="#go"/></svg></a>
-      </header>
-      <div class="intro">
-        <h1><img src="wordmark.svg" alt="The 6ix" width="766" height="345"></h1>
-        <p>Race downtown. Fly the skyline.<br>Explore Toronto in your browser.</p>
-        <div class="hero-actions">
-          <button class="btn watch" data-open="cinema"><svg><use href="#play"/></svg>Watch trailer<span>0:24</span></button>
-          <a class="preview-link" href="#multiplayer"><svg aria-hidden="true"><use href="#drivers"/></svg>Multiplayer preview</a>
-        </div>
-      </div>
-      <div class="lower">
-        <a class="discover" href="#explore"><span><svg><use href="#arrow"/></svg></span>Explore the city</a>
-        <div class="picker">
-          <div class="location" aria-live="polite"><svg><use href="#pin"/></svg><span>CN Tower</span></div>
-          <div class="frames" role="group" aria-label="Choose the view">
-            <button data-view="skyline" aria-label="CN Tower" aria-pressed="true"><img src="media/skyline-small.jpg" alt=""></button>
-            <button data-view="bremner" aria-label="Bremner Boulevard" aria-pressed="false"><img src="media/bremner-small.jpg" alt=""></button>
-            <button data-view="dundas" aria-label="Yonge &amp; Dundas" aria-pressed="false"><img src="media/dundas-small.jpg" alt=""></button>
-            <button data-view="harbour" aria-label="Toronto Harbour" aria-pressed="false"><img src="media/harbour-small.jpg" alt=""></button>
+    <div class="opening" id="home">
+      <header class="hero">
+        <picture>
+          <source media="(min-aspect-ratio: 13/20) and (max-aspect-ratio: 1/1)" srcset="media/toronto-pad.webp">
+          <source media="(max-aspect-ratio: 1/1)" srcset="media/toronto-phone.webp">
+          <img fetchpriority="high" src="media/toronto-day.webp" alt="An illustrated red coupe racing past a streetcar, Rogers Centre and the CN Tower">
+        </picture>
+        <div class="sparks" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="intro">
+          <h1><img src="wordmark.svg" alt="The 6ix" width="766" height="345"></h1>
+          <p>Race the streets. Fly the skyline.<br>Toronto is yours.</p>
+          <div class="actions">
+            <a class="start" href="./play/">Play now <svg><use href="#go"/></svg></a>
+            <button class="watch" data-open="cinema"><b><svg><use href="#play"/></svg></b>Watch trailer</button>
           </div>
-          <button class="motion" aria-label="Pause background"><svg><use href="#pause"/></svg></button>
         </div>
-      </div>
-    </section>
+        <nav class="menu" aria-label="Game">
+          <button class="sound" aria-pressed="false" aria-label="Background sound">
+              <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+              <span>Sound off</span>
+            </button>
+          <button data-open="controls">How to play</button>
+          <a class="preview-link" href="#multiplayer"><svg aria-hidden="true"><use href="#drivers"/></svg>Multiplayer<span> preview</span></a>
+        </nav>
+        <a class="enter" href="#map" aria-label="Scroll into Toronto">
+          <span>Scroll into Toronto</span>
+          <svg viewBox="0 0 34 38" aria-hidden="true"><path d="M17 1c0 7-4 18 0 32M4 20l13 14 13-14"/></svg>
+        </a>
+      </header>
+
+      <section class="tour" id="map" aria-labelledby="where" tabindex="-1">
+        <div class="atlas">
+          <div class="paper"></div>
+          <div class="map-title">
+            <a href="#home"><img src="ink.svg" width="766" height="345" alt="The 6ix home"></a>
+            <h2 id="where">Where to next?</h2>
+          </div>
+          <div class="route" role="group" aria-label="Choose a Toronto scene">
+            <svg viewBox="0 0 600 480" preserveAspectRatio="none" aria-hidden="true" class="line">
+              <path d="M102 244 Q158 354 289 325 Q361 294 300 129 L263 85 M289 325 Q415 387 509 184"/>
+              <circle cx="177" cy="319" r="7"/><circle cx="330" cy="253" r="7"/><circle cx="407" cy="321" r="7"/>
+            </svg>
+            <button data-scene="flight" aria-pressed="false" data-action="Fly from Billy Bishop"><i></i><span>CN Tower</span></button>
+            <button data-scene="yonge" aria-pressed="false" data-action="Drive on Yonge"><i></i><span>Yonge &amp; Dundas</span></button>
+            <button data-scene="union" aria-pressed="false" data-action="Ride Line 1"><i>
+              <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="3" width="22" height="22" rx="5"/><path d="M5 15h22M12 7h8M10 20h2m8 0h2M11 25l-4 4m14-4 4 4"/></svg>
+            </i><span>Union Station</span></button>
+            <button data-scene="drift" aria-pressed="true" data-action="Drive by the Distillery"><i></i><span>Distillery District</span></button>
+          </div>
+          <div class="map-actions">
+            <a class="start" href="./play/?start=drift" id="play-stop"><span>Drive by the Distillery</span><svg><use href="#go"/></svg></a>
+            <button data-open="cinema"><svg><use href="#play"/></svg>Trailer</button>
+          </div>
+          <div class="map-menu">
+            <button class="sound" aria-pressed="false" aria-label="Background sound">
+              <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+              <span>Sound off</span>
+            </button>
+            <a href="#multiplayer">More to explore <svg><use href="#arrow"/></svg></a>
+          </div>
+          <a href="https://www.openstreetmap.org/copyright" class="credit" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+        </div>
+        <div class="postcard">
+          <div class="photo">
+            <video muted playsinline preload="none" poster="media/drift.webp" aria-label="Distillery District cinematic"></video>
+            <span class="tape" aria-hidden="true"></span>
+            <div class="caption">
+              <h3 aria-live="polite">Distillery District</h3>
+              <button class="replay" aria-label="Play scene"><svg><use href="#play"/></svg></button>
+            </div>
+          </div>
+        </div>
+        <div class="film-tools" hidden>
+          <button class="sound" aria-pressed="false" aria-label="Background sound">
+              <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+              <span>Sound off</span>
+            </button>
+          <button class="skip">Skip to map <svg><use href="#arrow"/></svg></button>
+        </div>
+        <p class="unavailable" role="status" hidden>Preview unavailable. You can still play here.</p>
+      </section>
+    </div>
 
     <section class="multiplayer" id="multiplayer" aria-labelledby="multiplayer-title">
       <div class="race-intro">
@@ -141,7 +184,7 @@
   </footer>
   <dialog id="cinema" aria-label="The 6ix official trailer">
     <button class="dismiss" aria-label="Close trailer"><svg><use href="#close"/></svg></button>
-    <video controls playsinline preload="none" poster="media/cover.jpg" src="media/trailer.mp4" aria-label="24 seconds of The 6ix with original music and gameplay sounds">
+    <video controls playsinline preload="none" poster="media/cover.jpg" src="media/trailer.mp4" aria-label="The 6ix cinematic trailer, 28 seconds with game sounds">
       <track kind="captions" src="media/trailer.vtt" srclang="en" label="English">
     </video>
     <a href="media/trailer.mp4" download="The-6ix-Trailer.mp4">Download trailer</a>
@@ -149,7 +192,7 @@
   <dialog id="controls" class="sheet" aria-labelledby="keys">
     <button class="dismiss" aria-label="Close controls"><svg><use href="#close"/></svg></button>
     <h2 id="keys">Controls</h2>
-    <p>Start on Bremner Boulevard beside Rogers Centre. Use the on-screen controls, a keyboard or a gamepad.</p>
+    <p>Play now starts on Bremner Boulevard. Choose a map sticker to start at another location. Use the on-screen controls, a keyboard or a gamepad.</p>
     <dl>
       <div><dt>Accelerate / brake</dt><dd><kbd>W</kbd> <kbd>S</kbd></dd></div>
       <div><dt>Steer</dt><dd><kbd>A</kbd> <kbd>D</kbd></dd></div>
@@ -170,10 +213,10 @@
     <button class="dismiss" aria-label="Close credits"><svg><use href="#close"/></svg></button>
     <h2 id="about">Credits</h2>
     <p>The multiplayer preview shows two connected browsers in a separate prototype. The cars were positioned for these stills, with the other driver’s in-game name tag visible.</p>
-    <p>The 6ix is an independent game set in Toronto, built with Exact. The footage combines gameplay with in-engine camera paths, staged traffic and a recorded handbrake turn. The original score is “Last Exit East”.</p>
+    <p>The 6ix is an independent game set in Toronto, built with Exact. The trailer and postcards use in-engine cinematics and staged traffic. The Distillery race is a film sequence. In the game, you start on a nearby street and can explore the pedestrian lanes on foot.</p>
     <p>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Contains information licensed under the <a href="https://open.toronto.ca/open-data-licence/">Open Government Licence – Toronto</a>.</p>
     <p>Vector GT and Vector R adapt <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept">Car Concept</a> by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. The game changes the branding, finish, lights, plates and wheel rigging.</p>
-    <p>Additional cars from Mint. Environments and textures from Poly Haven. Original hand-lettered title. Interface set in <a href="fonts/archivo-license.txt">Archivo</a>.</p>
+    <p>Additional cars from Mint. Environments and textures from Poly Haven. Original hand-lettered title. Cover and sticker illustrations made with OpenAI ImageGen. Interface set in <a href="fonts/archivo-license.txt">Archivo</a>.</p>
   </dialog>
   <audio preload="none" loop src="media/ambience.m4a"></audio>
 </body>

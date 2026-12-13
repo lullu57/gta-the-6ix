@@ -16,10 +16,21 @@ SITE_URL=https://example.org/ GAME_URL=https://play.example.org/ bun launch/buil
 
 Serve the contents of `dist/launch` on the site origin with byte ranges enabled for MP4 and M4A files. The HTML defaults to a relative `./play/` link. The loopback development server redirects that link to the game. The static build substitutes the actual game address. Use HTTPS for the game to support WebGPU.
 
-## Film
+## Map and film
 
-The 24-second cut opens on Yonge with the weather changing every second. It follows the 505 on Dundas, a recorded handbrake turn alongside a staged rival at Rogers Centre, the Gardiner in traffic and a daylight flight past the CN Tower. “Last Exit East” is an original 120 BPM score with stereo game sounds and additional synthesis. The web trailer and master run at 1080p60. English sound captions are available in the web player.
+Scroll down from the illustrated cover or choose **Scroll into Toronto**. The Distillery chase pulls back into a postcard during the overhead shot at 3.70 seconds. The transition follows the video clock. **Skip to map**, the direct link `/#map`, reduced motion and data saver all bypass the opening chase. Sound starts off. The full trailer loads on demand.
 
-The new master is in `.exact/launch/The-6ix-24s.mp4` on the SSD. Its source shots, music, title and edit scripts are in `.exact/launch/breakaway/`. The previous one-minute master remains in `.exact/launch/The-6ix-Trailer.mp4`.
+Pick a map sticker to watch a short scene, then choose the red action below the postcard. The game accepts four named starts via `/play/?start=`. The same selection survives first-time signup.
 
-The page credits the mapping, Toronto data and vehicle sources. The Archivo font license is in `public/fonts/`.
+| Sticker | Start | In the game |
+| --- | --- | --- |
+| Distillery District | `drift` | Mill Street. Explore the pedestrian lanes on foot. The race in the film is staged. |
+| Yonge & Dundas | `yonge` | Driving on Yonge near the intersection |
+| Union Station | `union` | Line 1 platform, with the car on Front Street |
+| CN Tower | `flight` | Dash 8 on the Billy Bishop runway |
+
+The cover's **Play now** button still starts at Bremner. To exercise these entry points and the ordinary and unknown defaults, run `bun scene/check-starts.mjs` against the running game.
+
+The public 27.65-second film uses the latest Distillery and Gardiner camera match and a blue-hour flight. It runs at 1080p60 with stereo effects and English captions. The four postcard clips use the same edit. To reproduce the public media on the Exact SSD, run `bash launch/render-media.sh` with FFmpeg and cwebp installed. Only the picture stream from the private master and the separate `know-fx.wav` effects stem go into the encodes. Keep the private music mixes outside the web root.
+
+The cover illustrations and map stickers were made with OpenAI ImageGen. The map was drawn from game data and OpenStreetMap shorelines. The dotted route is illustrative. See the page credits for map data, Toronto data and vehicle sources. The Archivo font license is in `public/fonts/`.

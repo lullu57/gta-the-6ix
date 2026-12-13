@@ -9,8 +9,12 @@ const server = Bun.serve({
   port: Number(process.env.LAUNCH_PORT || (concepts ? 8791 : 8790)),
   async fetch(request) {
     if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405 });
-    const { pathname } = new URL(request.url);
-    if (pathname === '/play/' || pathname === '/play') return Response.redirect(game, 302);
+    const { pathname, searchParams } = new URL(request.url);
+    if (pathname === '/play/' || pathname === '/play') {
+      const target = new URL(game);
+      if (searchParams.has('start')) target.searchParams.set('start', searchParams.get('start'));
+      return Response.redirect(target.href, 302);
+    }
 
     const name = pathname === '/' ? '/index.html' : pathname;
     if (!/^\/(?:media\/|fonts\/)?[a-z0-9-]+\.[a-z0-9]+$/.test(name)) {
