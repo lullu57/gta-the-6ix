@@ -36,7 +36,7 @@ Better Auth uses the PLAYERS D1 binding. A verified account maps to one random g
 
 Run `bun run keys` for independent guest and account signing keys. Preserve both across deployments. Keep GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in the ignored deployment secrets file next to the signing keys. Register `https://playthe6ix.com/api/auth/callback/google` as the OAuth redirect URI. The Worker exposes only the sign-in methods configured for the current environment.
 
-Email codes require a verified Cloudflare sender at codes@login.playthe6ix.com and permission to deliver to arbitrary recipients. Leave LOGIN_MAIL disabled in production while recipient mode is verified_only. With public sending enabled, set LOGIN_MAIL to cloudflare. The local dev command enables simulated delivery to Wrangler's local mailbox. Never use remote email bindings in local tests.
+Production uses `LOGIN_MAIL=cloudflare` to send five-minute codes from `codes@login.playthe6ix.com`. This requires the sending domain to be enabled and Cloudflare's recipient mode to be `arbitrary`. If delivery becomes restricted, set `LOGIN_MAIL` to `disabled` in `wrangler.jsonc` and redeploy to keep Google sign-in available on its own. The local dev command simulates delivery in Wrangler's local mailbox. Never use remote email bindings in local tests.
 
 ## Phone pairing
 

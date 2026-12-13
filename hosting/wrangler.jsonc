@@ -8,7 +8,7 @@
   "preview_urls": false,
   "routes": [{ "pattern": "playthe6ix.com", "custom_domain": true }],
   "observability": { "enabled": false },
-  "vars": { "ACCOUNT_ORIGIN": "https://playthe6ix.com", "LOGIN_MAIL": "disabled" },
+  "vars": { "ACCOUNT_ORIGIN": "https://playthe6ix.com", "LOGIN_MAIL": "cloudflare" },
   "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["codes@login.playthe6ix.com"] }],
   "d1_databases": [{
     "binding": "PLAYERS",
