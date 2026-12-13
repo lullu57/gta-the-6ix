@@ -118,7 +118,7 @@ export function cityTransit(view, scene, renderer, cars, district, assets, contr
     focus();
     schedule();
   }
-  function open(kind) {
+  function open(kind, station = near || "Union") {
     if (!lastPose || world.dataset.flight === "true") return;
     if (!mode) {
       home();
@@ -141,7 +141,7 @@ export function cityTransit(view, scene, renderer, cars, district, assets, contr
       select.value = String(selected);
     } else {
       subway.stations.forEach((name) => select.add(new Option(name, name)));
-      select.value = near || "Union";
+      select.value = station;
     }
     sound.activate(silent());
     choose();
@@ -260,6 +260,7 @@ export function cityTransit(view, scene, renderer, cars, district, assets, contr
     },
     update,
     underground,
+    openStation: (station) => open("metro", station),
     toggle,
     close,
     drag(dx, dy) {

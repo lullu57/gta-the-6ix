@@ -198,8 +198,7 @@ pub(super) fn travel(w: &mut World, options: &super::Options) -> bool {
     let (Some(serial), Some(mode)) = (fields.next(), fields.next()) else {
         return false;
     };
-    if !location::REGIONAL && (mode != "drive" || options.holding || serial.parse::<u64>().is_err())
-    {
+    if !location::REGIONAL && (options.holding || serial.parse::<u64>().is_err()) {
         return false;
     }
     let args: Vec<_> = fields.filter_map(|s| s.parse::<f32>().ok()).collect();
@@ -207,6 +206,14 @@ pub(super) fn travel(w: &mut World, options: &super::Options) -> bool {
         return false;
     }
     let next = match (mode, args.as_slice()) {
+        // the launch page can select the regular departure, never arbitrary flight coordinates.
+        ("bishop", [])
+            if !location::REGIONAL
+                && location::FLIGHT
+                && w.resource::<super::Driver>().visit.room.is_empty() =>
+        {
+            Flight::spawn(false, base(false))
+        }
         ("drive", &[x, z, h, ref layer @ ..]) if !location::REGIONAL => {
             // the gardiner crosses street-level roads. only an explicit
             // carriageway selection can place the car on its raised deck.

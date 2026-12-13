@@ -550,6 +550,41 @@ fn read_text(g: &Game, key: &str) -> String {
 }
 
 #[test]
+fn toronto_departure_matches_the_flight_control_and_does_not_retrigger() {
+    let mut manual = game();
+    manual.tap("KeyF");
+    manual.run(34.);
+    let mut linked = game();
+    request_journey(&mut linked, "1,bishop");
+    assert!(!read_text(&linked, "flight").is_empty());
+    assert_eq!(read_text(&linked, "flight"), read_text(&manual, "flight"));
+    linked.tap("KeyF");
+    linked.run(100.);
+    assert!(read_text(&linked, "flight").is_empty());
+    assert_eq!(pose(&linked), pose(&game()));
+
+    let mut settings = Options {
+        holding: true,
+        journey: "2,bishop".into(),
+        ..Options::default()
+    };
+    linked.bind(&settings.values(), None).unwrap();
+    linked.run(34.);
+    assert!(read_text(&linked, "flight").is_empty());
+    settings.holding = false;
+    settings.visit = "garage,1".into();
+    linked.bind(&settings.values(), None).unwrap();
+    linked.run(34.);
+    assert_eq!(read_text(&linked, "room"), "garage");
+    assert!(read_text(&linked, "flight").is_empty());
+    settings.journey = "3,bishop".into();
+    linked.bind(&settings.values(), None).unwrap();
+    linked.run(34.);
+    assert!(read_text(&linked, "flight").is_empty());
+    assert_eq!(read_text(&linked, "room"), "garage");
+}
+
+#[test]
 fn toronto_map_distinguishes_the_two_decks_from_lower_simcoe_street() {
     let mut g = game();
     request_journey(&mut g, "1,drive,21.867,-665.416,-0.46054,1");
@@ -585,15 +620,17 @@ fn unsafe_or_unsupported_toronto_journeys_leave_the_flight_and_driver_untouched(
         "9,fly,2,1",
         "10,taxi,2,1",
         "11,cruise,9,-333,0,500",
+        "12,bishop,0",
+        "bad,bishop",
         "bad,drive,9,-333,0.98",
         // on the paved edge of bremner boulevard, overlapping a parked car.
-        "12,drive,42.273,-171.011,0.12192",
+        "13,drive,42.273,-171.011,0.12192",
     ] {
         request_journey(&mut g, command);
         assert_eq!(pose(&g), before, "{command}");
         assert_eq!(read_text(&g, "flight"), flight, "{command}");
     }
-    request_journey(&mut g, "13,drive,9,-333,0.98,0");
+    request_journey(&mut g, "14,drive,9,-333,0.98,0");
     assert!(read_text(&g, "flight").is_empty());
     assert_eq!(&pose(&g)[..3], &[9., -333., 0.98]);
 }

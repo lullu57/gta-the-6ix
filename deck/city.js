@@ -40,6 +40,8 @@ async function environment(name) {
 }
 
 function mount(world) {
+  const startId = new URLSearchParams(location.search).get("start");
+  const arrival = place.starts?.find(({ id }) => id === startId);
   const view = document.createElement("div");
   view.className = "road-view";
   world.dataset.city = place.key;
@@ -74,7 +76,7 @@ function mount(world) {
   const { signal } = events;
   const sound = createAudio(el(".sound"), signal);
   let walkers, transit, weather, places, garage, regional;
-  let pendingArrival;
+  let initialTrip, pendingArrival;
   let renderer, rig, drag, frame, timer, lighting, drawMap, bounds, trees, races, props, parking, parked;
   let broken = "",
     lastBroken,
@@ -118,6 +120,13 @@ function mount(world) {
   function draw(now) {
     frame = 0;
     if (!pose || !ready) return;
+    // cached assets can finish before exact publishes its initial pose. the
+    // first frame with both is the first safe time to send a journey command.
+    if (initialTrip) {
+      initialTrip();
+      initialTrip = null;
+    }
+    if (status.isConnected && pendingArrival) return;
 
     const dt = lastTime ? Math.min(0.05, Math.max(0, (now - lastTime) / 1000)) : 1 / 60;
     lastTime = now;
@@ -201,7 +210,10 @@ function mount(world) {
     const zooming =
       !flight && !transit.active && !replay && !regional?.outside(pose) && drawMap(pose, races.state, dt);
     if (!flight && !transit.active) roadRig.cabin(driver, hour, replay?.weather ?? conditions.kind, dt);
-    renderer.render(scene, camera);
+    if (status.isConnected && arrival?.station) {
+      transit.openStation(arrival.station);
+      transit.underground(dt);
+    } else renderer.render(scene, camera);
     if (status.isConnected) {
       status.remove();
       focus();
@@ -264,6 +276,7 @@ function mount(world) {
       focus();
     }
     if (flight) {
+      if (pendingArrival?.departure) pendingArrival = null;
       // scale the teleport threshold so fast-forward keeps the current camera.
       if (
         previous &&
@@ -336,7 +349,13 @@ function mount(world) {
       label(el(".forward"), walking ? "Walk" : "Drive");
       label(el(".turn"), walking ? "Turn" : "Steer");
     }
-    if (pendingArrival && !walking && !flight && Math.hypot(x - pendingArrival.x, z - pendingArrival.z) < 6)
+    if (
+      pendingArrival &&
+      !pendingArrival.departure &&
+      !walking &&
+      !flight &&
+      Math.hypot(x - pendingArrival.x, z - pendingArrival.z) < 6
+    )
       pendingArrival = null;
     const distance = Math.hypot(x - carX, z - carZ);
     const canInteract = walking ? distance <= 3.5 : !carriageway && Math.abs(speed) <= 1.5;
@@ -727,6 +746,28 @@ function mount(world) {
       liveAir = createLiveAir(scene, signal, conditions.notify);
       instruments.setAirports(region.airports);
     }
+    function teleport(destination) {
+      if (!available()) return;
+      regional?.clearRoute();
+      resetTravel();
+      pendingArrival = destination;
+      setTimeout(() => {
+        if (signal.aborted || pendingArrival !== destination) return;
+        pendingArrival = null;
+        schedule();
+        const notice = el(".notice");
+        const message = destination.departure ? "Departure unavailable." : "Road blocked. Pick another spot.";
+        label(notice, message);
+        setTimeout(() => {
+          if (notice.textContent === message) label(notice, "");
+        }, 3000);
+      }, 1200);
+      const { departure, x, z, heading, highway } = destination;
+      if (departure) journey(departure);
+      else journey("drive", x, z, heading, ...(highway ? [highway] : []));
+      focus();
+      schedule();
+    }
     drawMap.explorer = mapExplorer(view, map, {
       signal,
       schedule,
@@ -746,25 +787,7 @@ function mount(world) {
           regional.navigate({ ...point, name }, point);
         } else races.navigate([point.x, point.z], name);
       },
-      teleport(road) {
-        if (!available()) return;
-        regional?.clearRoute();
-        resetTravel();
-        pendingArrival = road;
-        setTimeout(() => {
-          if (signal.aborted || pendingArrival !== road) return;
-          pendingArrival = null;
-          const notice = el(".notice");
-          const message = "Road blocked. Pick another spot.";
-          label(notice, message);
-          setTimeout(() => {
-            if (notice.textContent === message) label(notice, "");
-          }, 3000);
-        }, 1200);
-        journey("drive", road.x, road.z, road.heading, ...(road.highway ? [road.highway] : []));
-        focus();
-        schedule();
-      },
+      teleport,
     });
     walkers = createPedestrians(scene, district, renderer, crowdActivity(activity.sites), footways);
     transit = cityTransit(view, scene, renderer, cars, district, transitAssets, {
@@ -836,6 +859,10 @@ function mount(world) {
     });
     conditions.start();
     readFlight();
+    if (arrival) {
+      const destination = arrival.road ? localArrival(arrival.road) : arrival;
+      if (destination) initialTrip = () => teleport(destination);
+    }
     // startup observers may already have queued the first frame.
     schedule();
   }
