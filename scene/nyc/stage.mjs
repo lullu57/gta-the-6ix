@@ -33,6 +33,6 @@ pub const FLIGHT: bool = false;
 for (const file of await readdir(join(root, "deck"))) {
   if (/\.(js|css|txt)$/.test(file) && file !== "location.js") await copy("deck/" + file);
 }
-for (const file of ["realistic-modern-car.glb", "red-crossover-suv.glb"]) await copy("deck/" + file);
+for (const file of ["realistic-modern-car.glb", "red-crossover-suv.glb", "vector-gt.glb"]) await copy("deck/" + file);
 await cp(join(root, "deck/materials"), join(output, "deck/materials"), { recursive: true });
 for (const file of ["location.js", "courses.js", "signs.js"]) await copy("scene/nyc/" + file, "deck/" + file);

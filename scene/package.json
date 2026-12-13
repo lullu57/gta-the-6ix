@@ -8,5 +8,10 @@
   "dependencies": {
     "qrcode": "1.5.4",
     "three": "0.184.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "4",
+    "@gltf-transform/extensions": "4",
+    "@gltf-transform/functions": "4"
   }
 }
