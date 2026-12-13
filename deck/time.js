@@ -1,4 +1,5 @@
 import { carriageways } from "./carriageways.js";
+import { attachNightWindows } from "./night-windows.js";
 import { playerLenses } from "./lenses.js";
 import { place } from "./location.js";
 import * as T from "./three.js";
@@ -468,6 +469,7 @@ function cityLights(scene, district) {
   const panes = new Map();
   const lit = new Map();
   const stores = new Map();
+  const landmarkWindows = [];
   const fixed = new Set();
   const windowNames = ["facade", "slate", "sand", "balcony", "entryglass", "rotunda", "stadiumglass", "door", "masonry"];
   const base = [
@@ -490,7 +492,9 @@ function cityLights(scene, district) {
     if (fixed.has(m)) return;
     fixed.add(m);
     const name = m.name;
-    if (windowNames.includes(name)) {
+    if (["gulfglass", "bayglass", "pyramidglass"].includes(name)) {
+      landmarkWindows.push(attachNightWindows(m, name));
+    } else if (windowNames.includes(name)) {
       if (!panes.has(name)) panes.set(name, windows(name));
       m.emissiveMap = panes.get(name);
       m.emissive.setHex(0xffffff);
@@ -528,6 +532,7 @@ function cityLights(scene, district) {
     if (lights !== uniforms.dark.value) {
       uniforms.dark.value = lights;
       for (const [m, intensity] of lit) m.emissiveIntensity = lights * intensity;
+      for (const night of landmarkWindows) night.value = lights;
       for (const [m, day] of stores) m.emissiveIntensity = mix(day, 1.32, lights);
     }
     lamps.update(lights, broken);

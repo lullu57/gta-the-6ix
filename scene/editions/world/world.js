@@ -9,6 +9,9 @@ import { createMapLayer } from "./map-layer.js";
 import { driveArrival, pinArrival } from "./arrival.js";
 import { createAtlas } from "./atlas.js";
 import { journey } from "./drive-controls.js";
+import { createStreetLights } from "./street-lights.js";
+import { createAerialLights } from "./aerial-lights.js";
+import { flightSurvey } from "./lamp-layout.js";
 import { sunlight } from "./time.js";
 
 async function get(name, signal) {
@@ -62,6 +65,8 @@ export async function loadWorld(signal) {
     const highways = await place.highways?.({ scene, data, height, roads, signal });
     roads.highways = highways;
     const landscape = createRoads(scene, data, height, roads);
+    const streetLights = createStreetLights({ scene, data, roads, height, asphalt: landscape.asphalt });
+    const aerial = createAerialLights(scene, (register) => flightSurvey(data, roads, height, register));
     const travel = (mode, ...args) => {
       reset();
       if (mode === "cruise") {
@@ -130,12 +135,17 @@ export async function loadWorld(signal) {
         terrain.group.visible = !!flight || !pose.tunnel;
       },
       light(camera, hour, flight) {
-        const day = sunlight(hour).day;
-        terrain.update(camera, 0.07 + 0.93 * day);
+        const { day, lights } = sunlight(hour);
+        terrain.update(camera, 0.012 + 0.988 * day);
+        landscape.windows.value = lights;
+        streetLights.update(camera, lights);
+        aerial.update(flight, lights);
         if (flight) scene.fog.density = 0.00004 + 0.00014 * Math.exp(-flight.y / 480);
       },
       dispose() {
         highways?.dispose?.();
+        streetLights.dispose();
+        aerial.dispose();
         terrain.dispose();
       },
     };

@@ -89,6 +89,8 @@ The default day starts at 15:00 and lasts 24 real minutes. Select a preset or dr
 
 As daylight fades, watch for the red CN Tower, lit windows, headlights, brake lights and pools of light under the streetlamps. Knocking down a lamp removes its light. Try looking back at the city during a flight at sunset.
 
+For a night flight, set the clock to 23:00. Distant lights follow mapped streets and settlements, and fade into the detailed lamps and windows as you descend. Lamp spacing, color, and which rooms are occupied are simulated. Toronto loads a compact street survey on the first night flight. The regional games reuse their own road networks and terrain heights. The lights have no dependency on a live service.
+
 Pedestrians walk along 1,708 sidewalk routes and 3,185 crossing paths. They walk alone or in pairs, pause at curbs and react to nearby cars. Crowd density changes by time of day and location. The game uses historical pedestrian counts at 557 intersections, weighted by survey age and proximity. Walkers run locally near the player. Crossings use individual timing, independent of signal phases. People are visual characters without physical collisions.
 
 Traffic density follows historical vehicle counts at the same 557 locations. Nearby cars follow lanes, signal turns, wait at intersections and leave room when a streetcar opens its doors. Signal timings and overnight volumes are simulated. Moving traffic yields to the player. A collision transfers a limited impulse to both cars, then the traffic car steers back into its lane.
@@ -201,6 +203,7 @@ bun scene/collisions.mjs
 bun scene/airspace.mjs
 uv run scene/airports.py /path/to/Toronto.osm.pbf
 uv run scene/region.py /path/to/Toronto.osm.pbf
+uv run scene/flight-lamps.py /path/to/Toronto.osm.pbf
 bun scene/airports.mjs
 bun install --cwd scene --frozen-lockfile
 bun run --cwd scene build

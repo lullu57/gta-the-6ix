@@ -1,6 +1,7 @@
 // road references stay in their source arrays. only mesh the neighbourhood
 // around the camera, even when the playable region spans an entire country.
 import * as T from "./three.js";
+import { attachNightWindows } from "./night-windows.js";
 import { place } from "./location.js";
 
 const tile = 560;
@@ -200,6 +201,7 @@ export function createRoads(scene, data, height, index) {
   const colors = palette[place.key.split("-")[0]];
   const block = new T.BoxGeometry(1, 1, 1),
     cladding = facade();
+  const windows = attachNightWindows(cladding);
   const asphalt = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.91 });
   const paint = new T.MeshBasicMaterial({
     color: 0x47ede4,
@@ -360,5 +362,5 @@ export function createRoads(scene, data, height, index) {
           if (n > 0 && performance.now() > deadline) return;
         }
   }
-  return { update, onRoute };
+  return { update, onRoute, windows, asphalt };
 }

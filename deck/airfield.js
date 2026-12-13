@@ -363,11 +363,11 @@ export function createAirfield(scene, district, maps, airports) {
       }
       const labels = markingAtlas([...ids]);
       const fields = airports.map((airport) => airportScene(group, scene, airport, labels));
-      const waves = horizon(group, scene, district);
+      const updateHorizon = horizon(group, scene, district);
       animate = (p, t, clock) => {
         const dark = sunlight(clock).lights;
         for (const update of fields) update(p, t, dark);
-        waves(t);
+        updateHorizon(t, dark, p);
       };
     }
     animate(pose, dt, hour);

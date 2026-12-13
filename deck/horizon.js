@@ -1,6 +1,8 @@
 // the flight surface and the chart share the same projected regional map.
 import * as T from "./three.js";
 import { canvasMap, randomStream } from "./surfaces.js";
+import { createAerialLights } from "./aerial-lights.js";
+import { attachNightWindows } from "./night-windows.js";
 import { skyName } from "./time.js";
 
 export async function loadRegion(signal) {
@@ -97,6 +99,7 @@ export function horizon(group, scene, { region }) {
   facade.side = 0;
   facade.roughness = 0.52;
   facade.metalness = 0.28;
+  const windows = attachNightWindows(facade, "toronto");
   const cube = new T.BoxGeometry(),
     cap = new T.PlaneGeometry().rotateX(-Math.PI / 2);
   const concrete = new T.MeshStandardMaterial({ roughness: 0.88 });
@@ -121,5 +124,35 @@ export function horizon(group, scene, { region }) {
     });
     group.add(walls, roofs);
   }
-  return water(group, scene.getObjectByName(skyName));
+  const waves = water(group, scene.getObjectByName(skyName));
+  const aerial = createAerialLights(group, torontoSurvey, 11500);
+  return (dt, dark, pose) => {
+    waves(dt);
+    windows.value = dark;
+    concrete.color.setScalar(1 - 0.7 * dark);
+    aerial.update(pose, dark);
+  };
+}
+
+// unlike the regional terrain, toronto's outer roads are baked into an image.
+// the companion survey packs signed metre coordinates followed by a lamp type.
+async function torontoSurvey(register) {
+  const response = await fetch(new URL("toronto-lamps.bin", import.meta.url));
+  if (!response.ok) throw Error("Missing Toronto lamp survey");
+  const view = new DataView(await response.arrayBuffer());
+  const cells = new Map();
+  for (let i = 0; i < view.byteLength; i += 5) {
+    const x = view.getInt16(i, true),
+      z = view.getInt16(i + 2, true);
+    const key = Math.floor(x / 560) * 4096 + Math.floor(z / 560);
+    if (!cells.has(key)) {
+      const offsets = [];
+      cells.set(key, offsets);
+      register(x, z, (emit) => {
+        for (const k of offsets)
+          emit(view.getInt16(k, true), 9, view.getInt16(k + 2, true), view.getUint8(k + 4));
+      });
+    }
+    cells.get(key).push(i);
+  }
 }

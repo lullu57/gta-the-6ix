@@ -19,6 +19,7 @@ export {
   Object3D,
   PerspectiveCamera,
   PlaneGeometry,
+  Points,
   Quaternion,
   Scene,
   ShaderMaterial,

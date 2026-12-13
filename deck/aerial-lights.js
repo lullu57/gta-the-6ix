@@ -1,0 +1,150 @@
+import * as T from "./three.js";
+
+// kilometre-scale tiles keep the cost independent of the size of the country.
+// each source registers its local cells once, on the first flight after dusk.
+const span = 2800;
+const palette = [
+  [0.94, 0.52, 0.21],
+  [0.81, 0.69, 0.48],
+  [1.65, 1.03, 0.42],
+  [1.49, 1.32, 1.03],
+  [0.4, 0.25, 0.11],
+  [0.25, 0.285, 0.32],
+];
+
+function cityGlow(range) {
+  return new T.ShaderMaterial({
+    uniforms: {
+      night: { value: 0 },
+      reach: { value: range },
+      fogDensity: { value: 0 },
+      fogColor: { value: new T.Color() },
+    },
+    fog: true,
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    vertexShader: `
+      attribute vec3 radiance;
+      varying vec3 light;
+      varying float footprint;
+      uniform float night;
+      uniform float reach;
+      uniform float fogDensity;
+      void main(){
+        vec4 center = modelViewMatrix*vec4(position,1.);
+        float d = max(1.,length(center.xyz));
+        float elevation = abs(cameraPosition.y-position.y)/d;
+        float haze = d*fogDensity;
+        // dissolve from the detailed fixtures. reduce overlap at grazing angles.
+        float visible = smoothstep(380.,650.,d) * (1.-smoothstep(.76*reach,reach,d));
+        float angle = mix(.075,1.,smoothstep(.012,.22,elevation));
+        float attenuation = angle * exp(-.5*haze*haze)/(1.+.00022*d+.000000032*d*d);
+        light = radiance * visible * attenuation * night;
+        // the luminous core stays small. reflected light spreads further on
+        // nearby roads and fades into a narrow strand towards the horizon.
+        footprint = 7. + 32. * (1.-smoothstep(620.,4700.,d));
+        gl_PointSize = footprint;
+        gl_Position = projectionMatrix*center;
+      }
+    `,
+    fragmentShader: `
+      varying vec3 light;
+      varying float footprint;
+      void main(){
+        vec2 p = gl_PointCoord*2.-1.;
+        float r = dot(p,p);
+        float pixels = r*footprint*footprint;
+        float glow = 1.55 * exp(-.49*pixels) + .28 * exp(-.07*pixels) + .10*exp(-3.7*r);
+        gl_FragColor = vec4(light*glow,1.);
+      }
+    `,
+  });
+}
+
+function build(tile, material) {
+  const positions = [],
+    colors = [];
+  function emit(x, y, z, type) {
+    // stable variation even after the tile has been streamed out and back.
+    const seed = Math.imul(Math.round(x * 5), 73856093) ^ Math.imul(Math.round(z * 5), 19349663);
+    const variance = (seed >>> 0) / 4294967296;
+    const power = 0.35 + 1.43 * variance * variance;
+    const [r, g, b] = palette[type];
+    positions.push(x, y, z);
+    colors.push(power * r, power * g, power * b);
+  }
+  for (const cell of tile.cells) cell(emit);
+  if (!positions.length) return null;
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("radiance", new T.Float32BufferAttribute(colors, 3));
+  return new T.Points(geometry, material);
+}
+
+export function createAerialLights(parent, survey, range = 28000) {
+  const group = new T.Group();
+  group.name = "flight lights";
+  group.visible = false;
+  parent.add(group);
+  const material = cityGlow(range);
+  let tiles,
+    pending = [],
+    cx = Infinity,
+    cz = Infinity;
+
+  function register(x, z, cell) {
+    const i = Math.floor(x / span),
+      j = Math.floor(z / span);
+    const key = i * 4096 + j;
+    if (!tiles.has(key)) tiles.set(key, { x: (i + 0.5) * span, z: (j + 0.5) * span, cells: [] });
+    tiles.get(key).cells.push(cell);
+  }
+  function release(tile) {
+    tile.mesh.removeFromParent();
+    tile.mesh.geometry.dispose();
+    tile.mesh = undefined;
+  }
+  function schedule(x, z) {
+    cx = x;
+    cz = z;
+    pending = [];
+    for (const tile of tiles.values()) {
+      tile.distance = (tile.x - x) ** 2 + (tile.z - z) ** 2;
+      if (tile.distance < (range + span) ** 2) {
+        if (tile.mesh === undefined) pending.push(tile);
+      } else if (tile.mesh && tile.distance > (range + 2 * span) ** 2) release(tile);
+    }
+    pending.sort((a, b) => b.distance - a.distance);
+  }
+  return {
+    update(pose, dark) {
+      group.visible = !!pose && dark > 0;
+      if (!group.visible) return;
+      material.uniforms.night.value = dark;
+      if (!tiles) {
+        tiles = new Map();
+        // regional roads are in memory. the toronto survey arrives asynchronously.
+        survey(register)
+          ?.then(() => {
+            cx = Infinity;
+          })
+          .catch((error) => console.warn("Flight lighting unavailable", error));
+      }
+      if ((cx - pose.x) ** 2 + (cz - pose.z) ** 2 > 760 ** 2) schedule(pose.x, pose.z);
+      if (!pending.length) return;
+      const deadline = performance.now() + 2;
+      while (pending.length) {
+        const tile = pending.pop();
+        tile.mesh = build(tile, material);
+        if (tile.mesh) group.add(tile.mesh);
+        if (performance.now() >= deadline) break;
+      }
+    },
+    dispose() {
+      group.removeFromParent();
+      for (const tile of tiles?.values() ?? []) if (tile.mesh) release(tile);
+      material.dispose();
+    },
+  };
+}
