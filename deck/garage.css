@@ -30,9 +30,6 @@
   bottom: auto;
   top: 105px;
 }
-.road-view[data-cabin] .places {
-  bottom: 28px;
-}
 .road-view .garage {
   position: absolute;
   top: 50%;
@@ -224,13 +221,27 @@
 }
 @media (pointer: coarse) {
   .road-view .vehicle-choice {
-    bottom: 190px;
+    bottom: 202px;
+  }
+  .road-view[data-cabin] .vehicle-choice {
+    bottom: 158px;
+  }
+}
+@media (max-width: 560px) and (min-height: 521px) {
+  .road-view:has(.at-grid:not([hidden])) .places {
+    left: auto;
+    right: 10px;
+    transform: none;
+    top: 107px;
+  }
+  .road-view:has(.places:not([hidden])) .tools .connect-pad {
+    top: 151px;
   }
 }
 .road-view[data-cabin]:has(.at-grid:not([hidden])) .guide {
-  top: 142px;
+  top: 151px;
 }
-@media (min-width: 801px) and (min-height: 550px) {
+@media (min-width: 801px) and (min-height: 550px) and (pointer: fine) {
   .road-view:not([data-cabin]) .places:not([hidden]) {
     bottom: 118px;
     left: auto;
@@ -241,6 +252,7 @@
     bottom: 170px;
   }
   .road-view[data-cabin] .places:not([hidden]) {
+    bottom: 28px;
     left: 24px;
     transform: none;
   }

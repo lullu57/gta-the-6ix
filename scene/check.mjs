@@ -160,15 +160,19 @@ try {
     const gl = document.querySelector(".road-view > canvas").getContext("webgl2");
     const clear = gl.clear;
     let impact = 0;
-    let renders = 0,
+    let rendered = false,
+      renders = 0,
       frames = 0;
     gl.clear = function (mask) {
-      if (this.getParameter(this.DRAW_FRAMEBUFFER_BINDING) === null) renders++;
+      if (this.getParameter(this.DRAW_FRAMEBUFFER_BINDING) === null) rendered = true;
       return clear.call(this, mask);
     };
     const start = performance.now();
     while (performance.now() - start < 5000) {
       await new Promise(requestAnimationFrame);
+      // the sky and road may both clear the screen in one displayed frame.
+      if (rendered) renders++;
+      rendered = false;
       frames++;
       impact = Math.max(
         impact,
@@ -199,20 +203,24 @@ try {
   await page.keyboard.up("Space");
   await reset();
   assert.equal(await page.getByTestId("parked").textContent(), "");
-  await page.keyboard.down("w");
-  await page.waitForFunction(() => Number(document.querySelector("[data-testid=ticks]").textContent) > 0);
-  const t0 = Number(await page.getByTestId("ticks").textContent());
-  await page.waitForFunction(
-    (t) => Number(document.querySelector("[data-testid=ticks]").textContent) >= t + 94,
-    t0,
+  // face the bremner lamp at the regular spawn. a timed turn changes
+  // trajectory with gearing, grip and frame delivery.
+  const [x, z] = start.split(",").map(Number);
+  const heading = Math.atan2(-16.1 - x, z + 288.57);
+  await page.evaluate(
+    async (grid) => {
+      const { startGrid } = await import("/deck/drive-controls.js");
+      startGrid(grid);
+    },
+    { x, z, heading },
   );
-  await page.keyboard.down("a");
+  await waitPose(page, 2, Number(heading.toFixed(5)));
+  await page.keyboard.down("w");
   await page.waitForFunction(
     () => document.querySelector("[data-testid=broken]")?.textContent?.length > 0,
     null,
     { timeout: 4500 },
   );
-  await page.keyboard.up("a");
   await page.keyboard.up("w");
   await page.keyboard.down("Space");
   await page.waitForFunction(() => Number(document.querySelector(".road-view").dataset.flying) > 0, null, {
@@ -307,6 +315,22 @@ try {
   });
   await load(phone);
   await shot(phone, "touch");
+  async function separated(a, b) {
+    const [one, two] = await Promise.all([a.boundingBox(), b.boundingBox()]);
+    assert.ok(one && two, "both touch targets must be visible");
+    assert.ok(
+      one.x + one.width <= two.x ||
+        two.x + two.width <= one.x ||
+        one.y + one.height <= two.y ||
+        two.y + two.height <= one.y,
+      a + " overlaps " + b,
+    );
+  }
+  const garage = phone.locator(".vehicle-choice");
+  const parking = phone.locator(".place-go");
+  const event = phone.locator(".at-grid");
+  await separated(parking, event);
+  await separated(garage, phone.locator(".tach"));
   assert.ok(await phone.getByTestId("drive").isVisible());
   await phone.locator(".look").tap();
   await phone.waitForTimeout(660);
@@ -347,6 +371,12 @@ try {
   const minimap = await phone.locator(".atlas").boundingBox();
   assert.ok(transit.y + transit.height < minimap.y, "transit must leave the landscape minimap visible");
   await shot(phone, "landscape");
+  await separated(parking, event);
+  await phone.locator(".camera").tap();
+  await camera(phone, "driver");
+  await separated(garage, phone.getByTestId("drive"));
+  await separated(parking, event);
+  await shot(phone, "touch-cockpit");
   await phone.close();
 
   const failure = await browser.newPage({ viewport: { width: 390, height: 844 } });
