@@ -48,6 +48,23 @@ fn surface(lane: &[[f32; 4]], p: Vec2) -> Surface {
     }
 }
 
+pub(super) fn can_arrive(p: Vec2, heading: f32, highway: u8) -> bool {
+    let lane = LANES[highway as usize - 1];
+    let start = point(lane[0]);
+    let last = lane.len() - 1;
+    let end = point(lane[last]);
+    let margin = AXLE + CAR_RADIUS;
+    if (p - start).dot((point(lane[1]) - start).normalize()) < margin
+        || (end - p).dot((end - point(lane[last - 1])).normalize()) < margin
+    {
+        return false;
+    }
+    let deck = surface(lane, p);
+    let facing = forward(heading);
+    let extent = CAR_RADIUS + AXLE * right(deck.tangent).dot(facing).abs();
+    facing.dot(deck.tangent) > 0.65 && deck.side.abs() + extent <= deck.limit
+}
+
 impl Driver {
     pub(crate) fn highway_pose(&self) -> String {
         if self.highway == 0 {

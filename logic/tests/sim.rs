@@ -512,3 +512,119 @@ fn controller_steering_and_gas_are_independent_and_release_without_a_restart() {
     sim.hold("KeyW", 500.);
     assert!(pose(&sim)[13] > 0.8);
 }
+
+#[test]
+fn toronto_map_places_the_car_at_rest_once_and_restart_returns_to_bremner() {
+    let mut g = game();
+    let start = pose(&g);
+    g.hold("KeyW", 800.);
+    let mut options = Options {
+        journey: "1,drive,9,-333,0.98".into(),
+        ..Options::default()
+    };
+    g.bind(&options.values(), None).unwrap();
+    g.run(34.);
+    let arrival = pose(&g);
+    assert_eq!(&arrival[..6], &[9., -333., 0.98, 9., -333., 0.98]);
+    assert_eq!(&arrival[6..], &[0., 0., 0., 0., 0., 900., 1., 0., 0.]);
+    g.hold("KeyW", 750.);
+    assert!(pose(&g)[7] > 1.);
+    options.restart = true;
+    options.journey.clear();
+    g.bind(&options.values(), None).unwrap();
+    g.run(34.);
+    assert_eq!(pose(&g), start);
+}
+
+fn request_journey(g: &mut Game, command: &str) {
+    let options = Options {
+        journey: command.into(),
+        ..Options::default()
+    };
+    g.bind(&options.values(), None).unwrap();
+    g.run(34.);
+}
+
+fn read_text(g: &Game, key: &str) -> String {
+    g.world().published(key).unwrap().as_str().unwrap().into()
+}
+
+#[test]
+fn toronto_map_distinguishes_the_two_decks_from_lower_simcoe_street() {
+    let mut g = game();
+    request_journey(&mut g, "1,drive,21.867,-665.416,-0.46054,1");
+    assert_eq!(&pose(&g)[..2], &[21.867, -665.416]);
+    assert!(read_text(&g, "highway").starts_with("1,11.350,"));
+    g.hold("KeyW", 500.);
+    assert!(pose(&g)[1] < -665.416);
+    request_journey(&mut g, "2,drive,12.053,-661.522,2.67877,2");
+    assert_eq!(&pose(&g)[..2], &[12.053, -661.522]);
+    assert!(read_text(&g, "highway").starts_with("2,11.350,"));
+    request_journey(&mut g, "3,drive,21.867,-665.416,-1.92048");
+    assert_eq!(&pose(&g)[..3], &[21.867, -665.416, -1.92048]);
+    assert!(read_text(&g, "highway").is_empty());
+}
+
+#[test]
+fn unsafe_or_unsupported_toronto_journeys_leave_the_flight_and_driver_untouched() {
+    let mut g = game();
+    let before = pose(&g);
+    g.tap("KeyF");
+    g.run(34.);
+    let flight = read_text(&g, "flight");
+    assert!(!flight.is_empty());
+    for command in [
+        "1,drive,-9000,8000,0",
+        "2,drive,-209,-357,0",
+        "3,drive,9,-333,NaN",
+        "4,drive,9,-333,0.98,1",
+        "5,drive,21.867,-665.416,2.68,1",
+        "6,drive,290.55,196.52,-0.29,1",
+        "7,drive,9,-333,0.98,3",
+        "8,walk,9,-333,0.98",
+        "9,fly,2,1",
+        "10,taxi,2,1",
+        "11,cruise,9,-333,0,500",
+        "bad,drive,9,-333,0.98",
+        // on the paved edge of bremner boulevard, overlapping a parked car.
+        "12,drive,42.273,-171.011,0.12192",
+    ] {
+        request_journey(&mut g, command);
+        assert_eq!(pose(&g), before, "{command}");
+        assert_eq!(read_text(&g, "flight"), flight, "{command}");
+    }
+    request_journey(&mut g, "13,drive,9,-333,0.98,0");
+    assert!(read_text(&g, "flight").is_empty());
+    assert_eq!(&pose(&g)[..3], &[9., -333., 0.98]);
+}
+
+#[test]
+fn map_can_reenter_your_own_car_but_does_not_escape_an_interior_or_a_held_grid() {
+    let mut g = game();
+    let before = pose(&g);
+    interact(&mut g);
+    assert_eq!(pose(&g)[6], 1.);
+    request_journey(&mut g, "1,drive,21.745,-268.604,-0.47884");
+    assert_eq!(pose(&g), before);
+    let mut options = Options {
+        holding: true,
+        journey: "2,drive,9,-333,0.98".into(),
+        ..Options::default()
+    };
+    g.bind(&options.values(), None).unwrap();
+    g.run(34.);
+    options.holding = false;
+    g.bind(&options.values(), None).unwrap();
+    g.run(34.);
+    assert_eq!(pose(&g), before);
+    options.visit = "garage,1".into();
+    g.bind(&options.values(), None).unwrap();
+    g.run(34.);
+    assert_eq!(read_text(&g, "room"), "garage");
+    let garage = pose(&g);
+    options.journey = "3,drive,9,-333,0.98".into();
+    g.bind(&options.values(), None).unwrap();
+    g.run(34.);
+    assert_eq!(pose(&g), garage);
+    assert_eq!(read_text(&g, "room"), "garage");
+}

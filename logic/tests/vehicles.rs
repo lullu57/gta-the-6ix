@@ -59,3 +59,25 @@ fn a_nearby_car_can_take_one_impulse_and_repairs_require_stopping() {
     game.run(1400.);
     assert_eq!(damage(&game), 0.);
 }
+
+#[test]
+fn map_travel_keeps_the_selected_vehicle_and_its_damage() {
+    let (mut g, mut settings) = launch("gt");
+    let pose = fields(&g);
+    settings.traffic = format!("1,{},{},0,-1,0,4", pose[0], pose[1] - 3.);
+    g.bind(&settings.values(), None).unwrap();
+    g.run(18.);
+    let damage = |g: &Sim<TorontoDrive>| g.world().published("damage").unwrap().as_number().unwrap();
+    let loss = damage(&g);
+    assert!(loss > 0.);
+    settings.journey = "1,drive,9,-333,0.98".into();
+    g.bind(&settings.values(), None).unwrap();
+    g.run(100.);
+    assert_eq!(&fields(&g)[..3], &[9., -333., 0.98]);
+    // reconfiguring a different vehicle would have cleared the damage at rest.
+    assert_eq!(damage(&g), loss);
+    settings.vehicle = "track".into();
+    g.bind(&settings.values(), None).unwrap();
+    g.run(34.);
+    assert_eq!(damage(&g), 0.);
+}

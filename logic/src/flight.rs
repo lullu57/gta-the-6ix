@@ -176,20 +176,43 @@ fn inside(p: Vec2) -> bool {
 }
 
 // contract inputs persist between ticks. consume each numbered journey only once.
-pub(super) fn travel(w: &mut World, command: &str) -> bool {
+pub(super) fn travel(w: &mut World, options: &super::Options) -> bool {
+    let command = options.journey.as_str();
     if command == w.resource::<Journey>().0 {
         return false;
     }
     w.resource_mut::<Journey>().0 = command.to_owned();
     let mut fields = command.split(',');
-    let (Some(_), Some(mode)) = (fields.next(), fields.next()) else {
+    let (Some(serial), Some(mode)) = (fields.next(), fields.next()) else {
         return false;
     };
+    if !location::REGIONAL && (mode != "drive" || options.holding || serial.parse::<u64>().is_err()) {
+        return false;
+    }
     let args: Vec<_> = fields.filter_map(|s| s.parse::<f32>().ok()).collect();
     if !args.iter().all(|v| v.is_finite()) || args.len() + 2 != command.split(',').count() {
         return false;
     }
     let next = match (mode, args.as_slice()) {
+        ("drive", &[x, z, h, ref layer @ ..]) if !location::REGIONAL => {
+            // the gardiner crosses street-level roads. only an explicit
+            // carriageway selection can place the car on its raised deck.
+            let highway = match layer {
+                [] | [0.] => 0,
+                [1.] => 1,
+                [2.] => 2,
+                _ => return false,
+            };
+            let point = Vec2::new(x, z);
+            let mut driver = w.resource_mut::<super::Driver>();
+            if !driver.can_arrive(point, h, highway) {
+                return false;
+            }
+            disembark(&mut driver, point, h, false);
+            driver.highway = highway;
+            Flight::default()
+        }
+        _ if !location::REGIONAL => return false,
         ("drive" | "walk", &[x, z, h]) if inside(Vec2::new(x, z)) => {
             disembark(
                 &mut w.resource_mut::<super::Driver>(),

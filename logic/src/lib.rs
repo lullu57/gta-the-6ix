@@ -187,7 +187,7 @@ impl Game for TorontoDrive {
     }
 
     fn tick(w: &mut World, input: &Input, options: &Options) {
-        if location::REGIONAL && flight::travel(w, &options.journey) {
+        if flight::travel(w, options) {
             publish_position(w, w.tick_end().tick);
             return;
         }

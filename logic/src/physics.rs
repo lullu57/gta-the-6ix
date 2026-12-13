@@ -130,6 +130,11 @@ fn forward(heading: f32) -> Vec2 {
     Vec2::new(math::sin(heading), -math::cos(heading))
 }
 
+fn body_points(position: Vec2, heading: f32) -> [Vec2; 3] {
+    let spine = forward(heading) * AXLE;
+    [position - spine, position, position + spine]
+}
+
 fn right(direction: Vec2) -> Vec2 {
     Vec2::new(-direction.y, direction.x)
 }
@@ -160,6 +165,21 @@ impl Driver {
             driver.car_heading = heading;
         }
         driver
+    }
+
+    pub(crate) fn can_arrive(&self, point: Vec2, heading: f32, highway: u8) -> bool {
+        if !self.visit.room.is_empty() || !in_district(point) {
+            return false;
+        }
+        if highway != 0 {
+            return gardiner::can_arrive(point, heading, highway);
+        }
+        // test the actual street and displaced cars, excluding the driver's
+        // own car which travels with them even if they are currently walking.
+        on_road(point)
+            && body_points(point, heading)
+                .into_iter()
+                .all(|p| self.street_contact(p, CAR_RADIUS, None).is_none())
     }
 
     pub fn damage(&self) -> f32 {
@@ -495,10 +515,7 @@ impl Driver {
     }
 
     // dynamic cars are few and can move outside their original grid cells.
-    fn local_contact(&self, p: Vec2, radius: f32, ignore: Option<usize>) -> Option<Contact> {
-        if !self.visit.room.is_empty() {
-            return self.room_contact(p, radius);
-        }
+    fn street_contact(&self, p: Vec2, radius: f32, ignore: Option<usize>) -> Option<Contact> {
         let mut hit = contact(p, radius, &self.knocked_down);
         for (id, car) in self.parked.iter().enumerate() {
             if Some(id) == ignore || p.distance_squared(car.position) > 12. {
@@ -519,6 +536,14 @@ impl Driver {
                 }
             }
         }
+        hit
+    }
+
+    fn local_contact(&self, p: Vec2, radius: f32, ignore: Option<usize>) -> Option<Contact> {
+        if !self.visit.room.is_empty() {
+            return self.room_contact(p, radius);
+        }
+        let mut hit = self.street_contact(p, radius, ignore);
         if self.walking {
             let spine = forward(self.car_heading) * AXLE;
             for offset in [-spine, Vec2::ZERO, spine] {
@@ -534,10 +559,8 @@ impl Driver {
         heading: f32,
         ignore: Option<usize>,
     ) -> Option<(Contact, Vec2)> {
-        let spine = forward(heading) * AXLE;
         let mut best: Option<(Contact, Vec2)> = None;
-        for offset in [-spine, Vec2::ZERO, spine] {
-            let point = position + offset;
+        for point in body_points(position, heading) {
             if let Some(c) = self.local_contact(point, CAR_RADIUS, ignore) {
                 if best.as_ref().is_none_or(|(old, _)| c.depth > old.depth) {
                     best = Some((c, point));

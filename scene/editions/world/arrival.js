@@ -4,7 +4,7 @@ const radius = 90;
 const horizon = 64;
 const halfCar = 1.25;
 
-function nearby(data, index, place) {
+function nearby(data, index, place, blocksOnly = false) {
   const outgoing = new Map(),
     blocks = [],
     seen = new Set();
@@ -25,6 +25,7 @@ function nearby(data, index, place) {
           s: Math.sin(angle),
         });
       }
+      if (blocksOnly) continue;
       const refs = chunk.refs;
       for (let q = 0; q < refs.length; q += 2) {
         const r = refs[q],
@@ -173,5 +174,59 @@ export function driveArrival(data, index, place) {
         if (s === 3 || clear >= horizon) break;
       }
     }
+  return result;
+}
+
+// a dropped pin selects a particular piece of road, even on a tight curve.
+// adjust along that segment for bumper clearance, never across to another road.
+export function pinArrival(data, index, point) {
+  if (!Number.isFinite(point.x) || !Number.isFinite(point.z)) return null;
+  const road = index.nearest(point.x, point.z);
+  if (!road || !Number.isFinite(road.distance) || road.distance > 120) return null;
+  const { r, k } = road;
+  const [name, width, layer, one, p] = data.roads[r];
+  const vx = p[k + 2] - p[k],
+    vz = p[k + 3] - p[k + 1];
+  const length = Math.hypot(vx, vz);
+  if (!(length > 0) || width < 2 * halfCar) return null;
+  const { blocks } = nearby(data, index, road, true);
+  const lane = one && width < 6.6 ? 0 : Math.min(2.25, width * 0.25, width / 2 - halfCar);
+  const lanes = lane === 0 ? [0] : one ? [lane, -lane, 0] : [lane, 0];
+  let best = Infinity,
+    result = null;
+  for (const sign of one ? [1] : [1, -1]) {
+    const dx = (sign * vx) / length,
+      dz = (sign * vz) / length;
+    const origin = (sign > 0 ? road.t : 1 - road.t) * length;
+    const start = Math.min(2.5, length / 2);
+    const end = length - Math.min(5, length / 2);
+    // prefer the legal lane nearest the click. try the centre if a facade
+    // blocks it, or shift a few metres along the same lane to clear the car.
+    for (const shift of [0, -3, 3, -6, 6, -9, 9]) {
+      const s = Math.max(start, Math.min(end, origin + shift));
+      const t = sign > 0 ? s / length : 1 - s / length;
+      for (const offset of lanes) {
+        const x = p[k] + vx * t - dz * offset;
+        const z = p[k + 1] + vz * t + dx * offset;
+        const distance = Math.hypot(point.x - x, point.z - z);
+        const score = distance + (offset === 0 ? lane * 2 : 0) + Math.max(0, 8 - (length - s));
+        if (score >= best || clearance(blocks, x, z, dx, dz, 3) < 3) continue;
+        best = score;
+        result = {
+          x,
+          z,
+          heading: Math.atan2(dx, -dz),
+          name: name || "Local road",
+          distance,
+          r,
+          k,
+          t,
+          width,
+          layer,
+          rise: index.rise(r, k, t),
+        };
+      }
+    }
+  }
   return result;
 }
