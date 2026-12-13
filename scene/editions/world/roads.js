@@ -8,6 +8,7 @@ const cell = (n) => Math.floor(n / tile);
 const key = (i, j) => i * 4096 + j;
 const clamp = (v) => Math.max(0, Math.min(1, v));
 const palette = {
+  sf: [0xe6ddcc, 0xc5b7a7, 0x99adb5, 0xe9e6d9, 0x91a7ae],
   beirut: [0xd4b993, 0xe3cfac, 0xcfc9b9, 0xbeaa90, 0xe4d6c4],
   dubai: [0xd6b88a, 0x8dabb5, 0xaebfc2, 0xe6d1b4, 0xe7e2d7],
   midtown: [0x987065, 0xaa9281, 0x938379, 0xc7c5c1, 0x768995],
@@ -65,7 +66,9 @@ export function roadIndex(data, height) {
     const [x, z] = b;
     if (gap(x, z) > 5 && !airside(x, z)) add(cell(x), cell(z)).blocks.push(b);
   }
-  function rise(r, k, t) {
+  function rise(r, k, t, x, z) {
+    const deck = index.highways?.rise?.(r, k, t, x, z);
+    if (deck != null) return deck;
     const cum = slopes.get(r);
     if (!cum) return 0;
     const a = cum[k / 2],
@@ -110,7 +113,7 @@ export function roadIndex(data, height) {
                 layer,
                 heading: h,
                 distance: Math.sqrt(ds),
-                rise: rise(r, k, t),
+                rise: rise(r, k, t, x, z),
                 r,
                 k,
                 t,
@@ -143,6 +146,9 @@ export function roadIndex(data, height) {
     const point = nearest(x, z, heading);
     const paved = point.distance < point.width * 0.5 + 0.7;
     pose.street = point.name;
+    // the simulation remembers the selected level through stacked crossings.
+    if (pose.carriageway && pose.roadY != null) return;
+    if (index.highways?.position?.(pose, point)) return;
     pose.roadY = height(x, z) + (paved ? 0.12 + point.rise : 0);
     pose.tunnel = paved && point.rise < -1;
     const dx = Math.sin(heading) * 1.8,
@@ -150,7 +156,8 @@ export function roadIndex(data, height) {
     pose.roadPitch = Math.atan2(surface(x + dx, z + dz) - surface(x - dx, z - dz), 3.6);
     if (pose.walking) pose.carY = surface(pose.carX, pose.carZ);
   }
-  return { chunks, gap, nearest, rise, position };
+  const index = { chunks, gap, nearest, rise, position };
+  return index;
 }
 
 function facade() {
@@ -245,7 +252,7 @@ export function createRoads(scene, data, height, index) {
       function edge(t, q, y) {
         const a = x + t * dx + q * sx,
           b = z + t * dz + q * sz;
-        return [a, height(a, b) + (trail ? 0 : rise(r, k, clamp(t))) + y, b];
+        return [a, height(a, b) + (trail ? 0 : rise(r, k, clamp(t), a, b)) + y, b];
       }
       for (let m = 0; m < count; m++) {
         const t = m / count,
@@ -291,7 +298,7 @@ export function createRoads(scene, data, height, index) {
           [, width, layer, one, p] = data.roads[r];
         if (cell((p[k] + p[k + 2]) * 0.5) !== chunk.i || cell((p[k + 1] + p[k + 3]) * 0.5) !== chunk.j)
           continue;
-        segment(r, k, p, width, layer, one);
+        if (!index.highways?.replaces?.(r, k)) segment(r, k, p, width, layer, one);
       }
     const geo = new T.BufferGeometry();
     geo.setAttribute("position", new T.Float32BufferAttribute(points, 3));

@@ -59,6 +59,8 @@ export async function loadWorld(signal) {
     const { scene, view, signal, focus, schedule, reset, available } = context;
     const terrain = await createTerrain(scene, profile);
     const roads = roadIndex(data, height);
+    const highways = await place.highways?.({ scene, data, height, roads, signal });
+    roads.highways = highways;
     const landscape = createRoads(scene, data, height, roads);
     const travel = (mode, ...args) => {
       reset();
@@ -85,7 +87,7 @@ export async function loadWorld(signal) {
       travel,
       nearest: roads.nearest,
       cityKey: place.key,
-      arrival: (p) => driveArrival(data, roads, p),
+      arrival: (p) => highways?.arrival?.(p) ?? driveArrival(data, roads, p),
       image: terrain.image,
       onRoute: landscape.onRoute,
     };
@@ -117,7 +119,10 @@ export async function loadWorld(signal) {
         life(pose, dt, hour, flight, activityAt(hour));
         context.conditions.observe(p, data.places);
         fields(pose, dt, hour, flight, liveCount);
-        if (!pose.room) landscape.update(p, flight, context.conditions.kind);
+        if (!pose.room) {
+          landscape.update(p, flight, context.conditions.kind);
+          highways?.update?.(p, flight, context.conditions.kind, hour);
+        }
         atlas(pose, dt, hour, flight);
         transit(pose, dt, hour, flight);
         boarding(pose, flight, available());
@@ -130,6 +135,7 @@ export async function loadWorld(signal) {
         if (flight) scene.fog.density = 0.00004 + 0.00014 * Math.exp(-flight.y / 480);
       },
       dispose() {
+        highways?.dispose?.();
         terrain.dispose();
       },
     };
