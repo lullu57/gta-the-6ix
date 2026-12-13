@@ -1,0 +1,173 @@
+import * as T from "./three.js";
+
+// local x points south, z west. the atlas starts in the northwest.
+const cells = 2048,
+  stride = cells + 1,
+  step = 180,
+  span = step * cells,
+  tile = 128;
+const north = -184320,
+  west = 138240;
+const bounds = [north, west - span, north + span, west];
+const uv = (x, z) => [(west - z) / span, (x - north) / span];
+const clamp = (x, top) => Math.max(0, Math.min(top, x));
+let samples;
+let street = false;
+
+function height(row, col) {
+  const h = samples[row * stride + col];
+  if (!street) return h;
+  // sink the low resolution terrain beneath the street mesh. ease out along the suburbs.
+  const x = north + row * step,
+    z = west - col * step;
+  const d = Math.max(-2700 - x, x - 3750, -4000 - z, z - 3500);
+  const t = clamp((d - 260) / 2500, 1);
+  return -1.4 + (h + 1.4) * t * t * (3 - 2 * t);
+}
+
+export function terrainHeight(x, z) {
+  if (!samples) return 0;
+  const i = clamp((x - north) / step, cells),
+    j = clamp((west - z) / step, cells);
+  const row = Math.min(cells - 1, Math.floor(i)),
+    col = Math.min(cells - 1, Math.floor(j));
+  const a = i - row,
+    b = j - col,
+    s = height(row + 1, col),
+    e = height(row, col + 1);
+  // use the same diagonal as the nearest detail level, including near cliffs.
+  return a + b <= 1
+    ? (1 - a - b) * height(row, col) + a * s + b * e
+    : (a + b - 1) * height(row + 1, col + 1) + (1 - a) * e + (1 - b) * s;
+}
+
+// even a distant tile keeps every edge vertex. a triangle fan along the rim
+// stitches it to any neighboring resolution without skirts or visible gaps.
+function topology(skip) {
+  const ids = new Map(),
+    offsets = [],
+    indices = [];
+  function vertex(row, col) {
+    const key = row * (tile + 1) + col;
+    if (!ids.has(key)) {
+      ids.set(key, offsets.length);
+      offsets.push([row, col]);
+    }
+    return ids.get(key);
+  }
+  for (let i = 0; i < tile; i += skip)
+    for (let j = 0; j < tile; j += skip) {
+      const r = i + skip,
+        c = j + skip;
+      const corners = [
+        [i, j],
+        [r, j],
+        [r, c],
+        [i, c],
+      ];
+      if (skip === 1 || (i && j && r < tile && c < tile)) {
+        const [a, b, d, e] = corners.map(([x, z]) => vertex(x, z));
+        indices.push(a, b, e, b, d, e);
+        continue;
+      }
+      const middle = vertex(i + skip / 2, j + skip / 2);
+      for (let k = 0; k < 4; k++) {
+        const [x, z] = corners[k],
+          [u, v] = corners[(k + 1) % 4];
+        const border = (x === u && (x === 0 || x === tile)) || (z === v && (z === 0 || z === tile));
+        const n = border ? skip : 1;
+        let prev = vertex(x, z);
+        for (let m = 1; m <= n; m++) {
+          const id = vertex(x + ((u - x) * m) / n, z + ((v - z) * m) / n);
+          indices.push(middle, prev, id);
+          prev = id;
+        }
+      }
+    }
+  return { offsets, index: indices };
+}
+
+async function asset(name) {
+  const response = await fetch(new URL(name, import.meta.url));
+  if (!response.ok) throw new Error("Unable to load " + name);
+  return response;
+}
+
+export async function createTerrain(scene) {
+  const [data, texture, border] = await Promise.all([
+    asset("lebanon-height.bin").then((r) => r.arrayBuffer()),
+    new T.TextureLoader().loadAsync(new URL("lebanon-color.webp", import.meta.url).href),
+    asset("lebanon-border.json").then((r) => r.json()),
+  ]);
+  if (data.byteLength !== stride * stride * 2) throw new Error("Invalid Lebanon elevation grid");
+  samples = new Int16Array(data);
+  street = false;
+  texture.colorSpace = T.SRGBColorSpace;
+  texture.anisotropy = 4;
+  const group = new T.Group();
+  group.name = "Lebanon";
+  // the atlas already includes slope shading and a satellite-based natural light pass.
+  const material = new T.MeshBasicMaterial({ map: texture, toneMapped: false });
+  const chunks = [],
+    levels = new Map();
+  function rebuild(chunk, skip) {
+    if (!levels.has(skip)) levels.set(skip, topology(skip));
+    const { index, offsets } = levels.get(skip);
+    const positions = new Float32Array(offsets.length * 3);
+    const coords = new Float32Array(offsets.length * 2);
+    for (let k = 0; k < offsets.length; k++) {
+      const i = chunk.i + offsets[k][0],
+        j = chunk.j + offsets[k][1];
+      positions[k * 3] = north + i * step;
+      positions[k * 3 + 1] = height(i, j);
+      positions[k * 3 + 2] = west - j * step;
+      coords[2 * k] = j / cells;
+      coords[2 * k + 1] = 1 - i / cells;
+    }
+    const geometry = new T.BufferGeometry();
+    geometry.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute("uv", new T.Float32BufferAttribute(coords, 2));
+    geometry.setIndex(index);
+    geometry.computeBoundingSphere();
+    if (chunk.mesh) {
+      chunk.mesh.geometry.dispose();
+      chunk.mesh.geometry = geometry;
+    } else {
+      chunk.mesh = new T.Mesh(geometry, material);
+      chunk.mesh.matrixAutoUpdate = false;
+      group.add(chunk.mesh);
+    }
+    chunk.skip = skip;
+  }
+  for (let i = 0; i < cells; i += tile)
+    for (let j = 0; j < cells; j += tile) {
+      chunks.push({ i, j, x: north + (i + tile / 2) * step, z: west - (j + tile / 2) * step });
+    }
+  const half = (tile * step) / 2;
+  const gap = (chunk, x, z) =>
+    Math.hypot(Math.max(0, Math.abs(chunk.x - x) - half), Math.max(0, Math.abs(chunk.z - z) - half));
+  function update(camera) {
+    if (!group.visible) return;
+    const { x, z } = camera.position;
+    for (const chunk of chunks) {
+      const d = gap(chunk, x, z);
+      const skip = d < 13000 ? 1 : d < 30000 ? 2 : d < 62000 ? 4 : d < 110000 ? 8 : 16;
+      if (chunk.skip !== skip) rebuild(chunk, skip);
+    }
+  }
+  function setStreetMode(enabled) {
+    if (street === enabled) return;
+    street = enabled;
+    for (const chunk of chunks) if (gap(chunk, 0, 0) < 10000) rebuild(chunk, chunk.skip);
+  }
+  function dispose() {
+    group.removeFromParent();
+    for (const chunk of chunks) chunk.mesh.geometry.dispose();
+    texture.dispose();
+    material.dispose();
+    if (samples?.buffer === data) samples = undefined;
+  }
+  update({ position: { x: 0, z: 0 } });
+  scene.add(group);
+  return { group, bounds, uv, image: texture.image, border, update, setStreetMode, dispose };
+}
