@@ -86,6 +86,37 @@ try {
   await page.locator('.timing[data-phase="racing"]').waitFor({ timeout: 6000 });
   assert.deepEqual(errors, []);
   console.log("the race countdown continues from the same point after resuming");
+  await page.close();
+
+  const phone = await browser.newPage({ isMobile: true, hasTouch: true, viewport: { width: 393, height: 852 } });
+  phone.on("pageerror", e => errors.push(e.message));
+  await phone.goto(process.argv[2] || "http://127.0.0.1:8765/");
+  const stick = phone.getByTestId("drive");
+  await stick.waitFor();
+  await phone.locator(".loading").waitFor({ state: "detached" });
+  const contact = async (control, id) => {
+    const { x, y, width, height } = await control.boundingBox();
+    return { x: x + width / 2, y: y + height / 2, id };
+  };
+  const first = await contact(stick, 1);
+  const second = await contact(phone.getByRole("button", { name: "Pause game" }), 2);
+  const session = await phone.context().newCDPSession(phone);
+  const touch = (type, ...touchPoints) => session.send("Input.dispatchTouchEvent", { type, touchPoints });
+  await touch("touchStart", first);
+  first.y -= 44;
+  await touch("touchMove", first);
+  await phone.waitForFunction(() => Number(document.querySelector("[data-testid=speed]").textContent) > 20);
+  await touch("touchStart", first, second);
+  await phone.getByRole("dialog", { name: "Paused" }).waitFor({ timeout: 3000 });
+  const frozen = await phone.getByTestId("city-pose").textContent();
+  await touch("touchEnd");
+  await phone.waitForTimeout(300);
+  assert.equal(await phone.getByTestId("city-pose").textContent(), frozen);
+  await phone.getByRole("button", { name: "Resume" }).tap();
+  await phone.waitForFunction(old => document.querySelector("[data-testid=city-pose]").textContent !== old, frozen);
+  assert.equal(Number((await phone.getByTestId("city-pose").textContent()).split(",")[13]), 0);
+  assert.deepEqual(errors, []);
+  console.log("a second finger can pause while steering without sticking the throttle");
 } finally {
   await browser.close();
 }

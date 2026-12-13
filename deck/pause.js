@@ -86,6 +86,13 @@ export function pauseMenu(world, view, { signal, focus, ready, info, change }) {
     focus();
   }
   button.onclick = open;
+  // browsers skip click on a second finger while the driving stick is held.
+  button.onpointerdown = event => {
+    if (event.pointerType === "touch" && !event.isPrimary) {
+      event.preventDefault();
+      open();
+    }
+  };
   find(".pause-resume").onclick = resume;
   restart.onclick = () => {
     const control = info().flight ? "relaunch" : "restart";
