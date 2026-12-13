@@ -252,6 +252,12 @@ async function visit(width, height, mobile) {
   await page.locator('#controls').waitFor();
   await shot('controls');
   await page.locator('#controls .dismiss').click();
+  await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+  await page.locator('.night-drive').evaluate(img => img.decode());
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await shot('closing');
+  await page.locator('.last [data-open="controls"]').click();
+  await page.locator('#controls[open] .dismiss').click();
   const repo = 'https://github.com/rami-maalouf/gta-the-6ix';
   assert.equal(await page.locator('footer .source').getAttribute('href'), repo);
   await page.locator('footer button').click();
@@ -261,6 +267,8 @@ async function visit(width, height, mobile) {
   }
   await shot('credits');
   await page.keyboard.press('Escape');
+  await page.locator('footer .back').click();
+  await page.waitForFunction(() => scrollY === 0);
   if (!mobile) {
     const game = process.env.GAME_URL || 'http://127.0.0.1:8765/';
     await page.goto('about:blank');
