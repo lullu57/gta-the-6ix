@@ -6,6 +6,7 @@ import { house } from "./houses.js";
 import { lombard } from "./lombard.js";
 
 const size = 125;
+const setback = 6.8;
 const cell = (x) => Math.floor(x / size);
 const key = (i, j) => i * 4096 + j;
 
@@ -23,8 +24,8 @@ function paving({ face }, height, [a, b, c, d, r, left, right, name]) {
   function strip(start, end, q, u, y, h, tint) {
     face(at(start, q, y), at(end, q, y), at(end, u, h), at(start, u, h), tint);
   }
-  const start = left ? 6.8 : 0,
-    end = length - (right ? 6.8 : 0);
+  const start = left ? setback : 0,
+    end = length - (right ? setback : 0);
   for (let i = start; i < end; i += 2.35) {
     const to = Math.min(i + 2.35, end);
     for (const sign of [-1, 1]) {
@@ -166,6 +167,7 @@ export function neighborhoods({ scene, data, height, schedule }) {
     }
   }
   return {
+    markingInset: (x, z) => (corner(x, z) ? setback : 0),
     trafficSpeed: (r) => (r === winding ? 2.55 : undefined),
     replaces: (r, k) => custom.has(r * 65536 + k),
     residential: (r, k) => residential.has(r * 65536 + k),

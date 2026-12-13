@@ -204,6 +204,10 @@ export function lombard({ road, height }) {
   // average the heading over the length of a car in each direction so the
   // inner kerbs do not fold back on themselves at the tightest turns.
   const rows = center.map((point, i) => {
+    // end the brickwork at the cross-street shoulders. extending it into
+    // hyde or leavenworth overlaps the asphalt at the same elevation.
+    const station = along(point.x, point.z);
+    if (station < 4.55 || station > length - 4.55) return null;
     const tangent = center[Math.min(i + 9, center.length - 1)]
       .clone()
       .sub(center[Math.max(0, i - 9)])
@@ -248,6 +252,7 @@ export function lombard({ road, height }) {
   for (let i = 1; i < rows.length; i++) {
     const a = rows[i - 1],
       b = rows[i];
+    if (!a || !b) continue;
     for (let j = 0; j < 8; j++) brick.quad(a.first + j, b.first + j, b.first + j + 1, a.first + j + 1);
     a.edges.forEach((start, j) => {
       const next = b.edges[j];

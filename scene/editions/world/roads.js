@@ -255,13 +255,17 @@ export function createRoads(scene, data, height, index) {
       const sx = -dz / length,
         sz = dx / length;
       const count = Math.ceil(length / 10);
+      // leave the intersection open between the residential crosswalks.
+      const inset = !trail && !layer && index.neighborhoods?.markingInset;
+      const paintStart = inset ? inset(x, z) / length : 0;
+      const paintEnd = inset ? 1 - inset(p[k + 2], p[k + 3]) / length : 1;
       function edge(t, q, y) {
         const a = x + t * dx + q * sx,
           b = z + t * dz + q * sz;
         return [a, height(a, b) + (trail ? 0 : rise(r, k, clamp(t), a, b)) + y, b];
       }
       for (let m = 0; m < count; m++) {
-        const t = m / count,
+        let t = m / count,
           u = (m + 1) / count;
         if (!trail && gap(x + (dx * (t + u)) / 2, z + (dz * (t + u)) / 2) < -1) continue;
         function strip(a, b, y, c, top = y, extend = 0, end = u) {
@@ -279,7 +283,11 @@ export function createRoads(scene, data, height, index) {
           continue;
         }
         const ext = m === 0 || m === count - 1 ? Math.min(0.12, 0.38 / length) : 0;
-        strip(-w, w, 0.12, black, 0.12, ext);
+        const apron = t < paintStart || u > paintEnd ? w + 0.68 : w;
+        strip(-apron, apron, 0.12, black, 0.12, ext);
+        t = Math.max(t, paintStart);
+        u = Math.min(u, paintEnd);
+        if (t >= u) continue;
         for (const side of [-1, 1]) {
           strip(side * w, side * (w + 0.68), 0.13, grey);
           if (width > 6) strip(side * (w - 0.39), side * (w - 0.25), 0.145, white);
