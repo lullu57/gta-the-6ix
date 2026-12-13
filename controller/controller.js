@@ -34,7 +34,9 @@ function onStatus(status, message) {
     expired: ["Code expired", "Press K on your Mac and scan the current QR code."],
     unavailable: [
       "Couldn’t pair",
-      "Check that both devices are on the same Wi-Fi. Press K on your Mac and leave Connect phone open while you enter the current code.",
+      location.pathname === "/controller/"
+        ? "Press K in the game and scan a fresh code. Keep the game open until your phone connects."
+        : "Check that both devices are on the same Wi-Fi. Press K on your Mac and leave Connect phone open while you enter the current code.",
     ],
     disconnected: ["Disconnected", "Press K in the game and scan the new code or enter its six digits."],
   }[status];

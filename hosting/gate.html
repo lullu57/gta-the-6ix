@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="same-origin">
+  <meta name="theme-color" content="#081425">
+  <link rel="icon" href="data:,">
+  <title>The 6ix | Private beta</title>
+  <style>
+    :root {color-scheme:dark; background:#081425; color:#fffaf0; font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;}
+    * {box-sizing:border-box}
+    body {margin:0}
+    main {
+      isolation:isolate; position:relative; min-height:100vh; min-height:100svh;
+      display:flex; align-items:center; overflow:hidden; padding:clamp(32px,8vw,160px);
+    }
+    .harbour {
+      position:absolute; inset:0 0 0 auto; z-index:-2; width:min(100%,168svh); height:100%;
+    }
+    main::before {
+      content:""; position:absolute; inset:0; z-index:-1;
+      background:linear-gradient(90deg,#081425 0%,#081425f5 max(18%,100% - 152svh),#081425ab max(33%,100% - 125svh),transparent max(60%,100% - 91svh));
+    }
+    form {width:min(365px,40vw)}
+    h1 {margin:0 0 14px -3%; width:102%}
+    h1 svg {display:block; width:100%}
+    .tag {
+      display:flex; gap:10px; align-items:center; margin:0;
+      font-size:12px; font-weight:740; text-transform:uppercase; letter-spacing:.17em;
+    }
+    .tag::before {content:""; width:26px; height:3px; background:#ff533d; transform:skewX(-24deg)}
+    label,#claim {display:block; margin:0 0 16px; font-size:17px; color:#e0e7f1}
+    #claim:empty {display:none}
+    input,button {
+      width:100%; min-height:54px; border:1px solid #71829b; border-radius:8px;
+      color:inherit; font:inherit; padding:12px 16px;
+    }
+    input {background:#081526c9; letter-spacing:.12em}
+    input::placeholder {color:#b4bfd2; letter-spacing:0}
+    input:focus-visible,button:focus-visible {outline:3px solid #fffaf0; outline-offset:4px}
+    button {
+      display:flex; justify-content:center; align-items:center; gap:14px; margin-top:14px;
+      cursor:pointer; font-weight:700; font-size:17px; color:white; background:#d62f26; border-color:transparent;
+    }
+    button:hover {background:#bd251d}
+    .error {font-size:15px; font-weight:550; color:#ffb5a6; margin:12px 0 0}
+    .error:empty {display:none}
+    form:has(.error:not(:empty)) input {border-color:#ff9985}
+    @media(max-aspect-ratio: 1/1), (max-width: 620px) and (min-height: 520px) {
+      main {
+        justify-content:center; align-items:flex-start;
+        --sky-height:max(235px,min(58svh,100svh - 300px));
+        padding:calc(var(--sky-height) * .76) 26px max(18px,env(safe-area-inset-bottom));
+      }
+      .harbour {width:clamp(100%,var(--sky-height) * 1.6,140%); height:var(--sky-height)}
+      main::before {
+        bottom:auto; height:var(--sky-height);
+        background:linear-gradient(transparent 49%,#08142575 65%,#081425 81%);
+      }
+      form {width:min(100%,365px)}
+      h1 {width:min(87%,290px); margin-bottom:8px}
+      label {font-size:16px; margin-bottom:13px}
+    }
+    @media(max-height:515px) and (min-aspect-ratio: 1/1) {
+      main {padding:24px 6vw}
+      main::before {background:linear-gradient(90deg,#081425 0%,#081425d9 35%,#08142594 50%,transparent 62%)}
+      form {width:min(315px,51vw)}
+      h1 {width:min(85%,41svh); margin-bottom:6px}
+      label {font-size:15px; margin-bottom:10px}
+      input,button {min-height:46px; padding:9px 13px}
+      button {margin-top:10px}
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <svg class="harbour" aria-hidden="true" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <linearGradient id="dusk" x2="0" y2="1">
+          <stop stop-color="#071629"/><stop offset=".36" stop-color="#344671"/>
+          <stop offset=".63" stop-color="#c06976"/><stop offset=".92" stop-color="#ffaf6a"/>
+        </linearGradient>
+        <radialGradient id="glow">
+          <stop stop-color="#ffcd8a"/><stop offset=".5" stop-color="#ff8658" stop-opacity=".5"/>
+          <stop offset="1" stop-color="#ef395d" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="sun" x2="0" y2="1">
+          <stop stop-color="#fffac8"/><stop offset="1" stop-color="#ffbd72"/>
+        </linearGradient>
+        <linearGradient id="blue" x2=".8" y2=".5">
+          <stop stop-color="#34456a"/><stop offset=".6" stop-color="#162744"/><stop offset="1" stop-color="#0d1b30"/>
+        </linearGradient>
+        <linearGradient id="lake" x2="0" y2="1">
+          <stop stop-color="#834959"/><stop offset=".2" stop-color="#353654"/>
+          <stop offset=".6" stop-color="#0e213a"/><stop offset="1" stop-color="#081425"/>
+        </linearGradient>
+        <linearGradient id="shade" x2="0" y2="1">
+          <stop stop-color="#081425" stop-opacity="0"/><stop offset="1" stop-color="#081425"/>
+        </linearGradient>
+        <pattern id="lights" width="39" height="45" patternUnits="userSpaceOnUse">
+          <path d="M1 3h8m3 0h3m9 0h3M6 9h3m16 0h8M1 15h3m5 0h3m5 0h4M2 21h3m8 0h4m9 0h3M8 27h10m14 0h5M4 33h5m17 0h3M2 39h3m7 0h3m15 0h5"
+            stroke="#afc8ea" stroke-opacity=".57" stroke-width="1.45"/>
+          <path d="M1 3h8M12 15h3m18 0h3M5 21h3m18 0h3M25 27h4M14 39h6" stroke="#ffbc78" stroke-width="1.8"/>
+        </pattern>
+        <pattern id="floor" width="10" height="6" patternUnits="userSpaceOnUse">
+          <path d="M0 1h10" stroke="#7d8ca6" stroke-width="1.5"/>
+        </pattern>
+        <pattern id="ripples" width="156" height="32" patternUnits="userSpaceOnUse">
+          <path d="M0 1h26m17 0h74m-95 4h19m53 0h10m18 0h34M61 8h32m31 0h9M8 13h32m34 0h58M21 17h68m13 0h39M0 22h42m15 0h13m51 0h35M38 26h48m-70 4h9m83 0h27"
+            stroke="#ffc794" stroke-opacity=".36" stroke-width="1.6"/>
+        </pattern>
+        <g id="glass">
+          <path fill="url(#blue)" d="M0 0h46v230H0z"/>
+          <path fill="url(#lights)" d="M4 5h38v225H4z"/>
+          <path fill="#031023" opacity=".55" d="M31 0h15v230H31z"/>
+          <path fill="none" stroke="#f29d80" stroke-width="1.5" d="M46 98V1H3"/>
+        </g>
+        <g id="condo">
+          <path fill="#233453" d="M0 0h11v-9h23v9h11v164H0z"/>
+          <path fill="url(#floor)" d="M0 4h45v160H0z"/>
+          <path fill="url(#lights)" d="M1 5h43v160H1z"/>
+          <path fill="#08172f" opacity=".6" d="M11-9h12v173H11zM0 0h6v164H0z"/>
+        </g>
+        <g id="buildings">
+          <path fill="#48446a" d="M265 572v-95h53v-35h26v20h52v-89h39v64h16v-42h23v71h28v-63h29v48h50v-35h28v-21h38v56h68v-67h35v53h43v-7h29v-33h60v42h23V315h36v115h24v-56h56v70h48v-42h27v-61h21v231z"/>
+          <use href="#glass" x="377" y="352"/>
+          <use href="#condo" x="409" y="417"/>
+          <use href="#glass" x="477" y="375"/>
+          <use href="#condo" x="514" y="411"/>
+          <use href="#glass" x="603" y="420"/>
+          <use href="#condo" x="642" y="457"/>
+          <use href="#glass" x="753" y="431"/>
+          <use href="#glass" x="805" y="392"/>
+          <path fill="#233354" d="M862 404v-89l20-21 16 21v89z"/>
+          <use href="#glass" x="859" y="330"/>
+          <path fill="#15243d" d="M931 378l9-33h22v-22h16v22h23v162h-70z"/>
+          <use href="#glass" x="947" y="349"/>
+          <use href="#glass" x="1030" y="280"/>
+          <path fill="#0c1b31" d="M1034 280v-6h26v6z"/>
+          <use href="#glass" x="1096" y="344"/>
+          <path d="M1113 344v-32m11 32v-39" stroke="#27314c" stroke-width="2"/>
+          <use href="#glass" x="1160" y="320"/>
+          <use href="#condo" x="820" y="432"/>
+          <use href="#condo" x="894" y="390"/>
+          <use href="#condo" x="990" y="427"/>
+          <use href="#condo" x="1140" y="423"/>
+          <g transform="translate(704)">
+            <path fill="#101f37" d="M-22 568Q-9 460-6 283V186h12v97q3 177 16 285z"/>
+            <path fill="#df674f" d="M0 568V275h5q1 162 14 293z"/>
+            <path fill="#18283c" d="M4 268l6 300h6L6 268z"/>
+            <path fill="#15243f" d="M-9 201l-4-6v-5l7-5 3-33h6l3 33 7 5v5l-4 6z"/>
+            <path stroke="#f26e50" stroke-width="2" d="M-12 194h24M1 202v64"/>
+            <path stroke="#172032" stroke-width="3" d="M0 154v-50"/>
+            <path stroke="#ed8776" stroke-dasharray="6 6" stroke-width="3" d="M0 158v-44"/>
+            <path fill="#0a1931" d="M-29 265l16-6 6-7h14l6 7 16 6-2 7-6 3-2 10-10 7H-9l-10-7-2-10-6-3z"/>
+            <path stroke="#f1443e" d="M-29 266h58m-52 7h46m-42 11h38" stroke-width="2.5"/>
+            <path stroke="#ffcea4" stroke-dasharray="2 2" stroke-width="3" d="M-19 278h38M-10 261h20"/>
+            <circle cy="104" r="6" fill="#ff4444" opacity=".32"/><circle cy="104" r="2.5" fill="#ff8d70"/>
+          </g>
+          <path d="M458 572v-59c18-89 170-89 200 0v59z" fill="#112441"/>
+          <path fill="#6e6781" d="M465 512c21-80 163-82 187 0z"/>
+          <path d="M484 513c18-85 120-85 149 0m-127 0c16-85 85-85 103 0m-66 0c3-85 22-85 32 0" stroke="#263853" stroke-width="4" fill="none"/>
+          <path stroke="#ffae8c" d="M495 469q80-52 141 13" fill="none" stroke-width="3"/>
+          <path d="M455 518h205m-200 10h194" stroke="#ff9876" stroke-width="3" stroke-dasharray="10 4"/>
+          <use href="#condo" x="672" y="515"/>
+          <use href="#condo" x="739" y="491"/>
+          <use href="#condo" x="785" y="473"/>
+          <use href="#glass" x="932" y="462"/>
+          <use href="#glass" x="1025" y="393"/>
+          <use href="#condo" x="1061" y="442"/>
+          <use href="#glass" x="1124" y="468"/>
+          <path fill="#0a1b33" d="M233 565v-34h196v-58h48v73h136v-17h34v11h72v-43h23v42h26v31h31v-62h38v28h18v-24h26v-47h31v34h18v25h24v12h30v-60h22v31h21v21h70v-35h22v45h18v-70h46v104H233z"/>
+          <path fill="url(#lights)" d="M429 473h48v88h-48zM611 541h181v21H611zM800 516h38v47h-38zM882 470h31v86h-31zM977 481h25v80h-25zM1123 505h19v51h-19zM1165 475h35v80h-35z"/>
+          <path fill="#061124" d="M260 557h316v4h100v-9h43v12h83v-5h151v-9h58v5h83v5h106v16H260z"/>
+          <path stroke="#ffc395" stroke-width="3" stroke-dasharray="2 9 7 7 1 12 2 4 3 23" d="M303 565h897"/>
+        </g>
+        <clipPath id="shore"><path d="M0 0h1200v575H0z"/></clipPath>
+      </defs>
+      <rect width="1200" height="575" fill="url(#dusk)"/>
+      <ellipse cx="773" cy="427" rx="413" ry="331" fill="url(#glow)"/>
+      <circle cx="773" cy="420" r="132" fill="url(#sun)"/>
+      <g fill="#ffb097" opacity=".28">
+        <path d="M429 340l168-9 14 3 52 4zM778 332l292-18-13 7 35 1-101 5zM813 358l166-8-21 6z"/>
+        <path d="M611 381l119-6 141 6zM947 253l132-9 53 8z"/>
+      </g>
+      <path fill="#ffa084" stroke="#ffa084" d="M960 212l14-3-9-10 5-1 14 9 13-2 6 2-5 3-14 2-8 10-5 1 4-10-13 2-5-6h3z"/>
+      <path d="M942 216l-177 32" stroke="#ffb391" opacity=".55" stroke-width="1.6" stroke-linecap="round"/>
+      <use href="#buildings" clip-path="url(#shore)"/>
+      <path fill="url(#lake)" d="M0 575h1200v225H0z"/>
+      <g transform="translate(0 1075) scale(1 -.87)" opacity=".65">
+        <use href="#buildings" clip-path="url(#shore)"/>
+      </g>
+      <path d="M521 580v135m134-133v54m34-48v59m26-67v159m44-155v117m31-118v45m78-45v80m69-77v138m51-130v54m144-67v63"
+        stroke="#ff885a" stroke-dasharray="1 4 2 10 1 3 1 7 1 1" stroke-width="11" opacity=".5"/>
+      <path fill="url(#ripples)" d="M0 575h1200v225H0z"/>
+      <path fill="url(#shade)" d="M0 575h1200v225H0z"/>
+    </svg>
+    <form action="/unlock" method="post" autocomplete="off">
+      <input type="hidden" name="next" value="__NEXT_PATH__">
+      <p class="tag">Private beta</p>
+      <h1>
+        <svg role="img" aria-label="The 6ix" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 766 345">
+          <title>The 6ix</title>
+          <defs>
+            <g id="script" fill-rule="evenodd">
+              <path d="M17 78C13 43 50 35 122 34C161 33 191 28 215 15C219 42 203 59 152 66L127 69C103 113 77 174 69 202C60 231 41 236 16 220C26 206 36 182 48 156L87 72C49 75 30 84 25 99Q19 92 17 78Z"/>
+              <path d="M111 219C134 159 167 94 182 73C192 59 210 56 227 64L182 148C211 117 234 99 253 111C269 121 256 145 242 167C226 194 230 202 263 172L269 186C249 211 218 234 200 219C177 201 219 149 213 148C206 146 161 195 150 222C136 228 120 226 111 219Z"/>
+              <path d="M282 180C279 206 313 204 354 163L361 176C322 227 271 239 252 210C230 176 275 107 320 107C368 107 347 167 282 180ZM287 163C313 153 326 132 319 128C314 125 296 141 287 163Z"/>
+              <path d="M443 124C497 83 548 111 519 170C499 211 453 240 413 227C353 208 402 96 475 44C514 16 566 3 570 36C572 53 546 78 518 84C520 76 536 59 533 52C516 50 467 87 443 124ZM429 190C436 224 502 158 483 139C468 126 425 165 429 190Z"/>
+              <path d="M549 120C556 106 579 103 594 112C575 146 556 182 559 191C562 201 584 180 596 165L604 178C576 219 537 241 521 215C511 196 528 159 549 120Z"/>
+              <path d="M577 166C604 135 610 104 632 104C647 103 653 117 656 142C683 116 696 106 714 106Q733 107 728 126C709 123 683 150 661 169C666 208 690 203 729 157L734 172C719 204 691 228 665 228C643 228 631 211 629 193C611 211 600 232 580 229Q570 227 566 219C583 207 605 181 624 164L620 143C603 173 587 194 571 204Z"/>
+            </g>
+            <path id="leaf" d="M580 91L584 79L564 62L574 60L575 47L587 53L591 48L598 61L605 32L614 40L628 24L627 47L636 43L621 65L636 58L634 65L649 64L641 76L644 81L614 86L610 92L601 89L596 100L589 100L594 89Z"/>
+          </defs>
+          <g transform="translate(7 66) rotate(-5)">
+            <path fill="#ff4c36" d="M32 268C174 230 568 231 704 250C725 253 724 274 716 284C566 246 203 246 32 268Z"/>
+            <use xlink:href="#script" fill="#102444" stroke="#102444" stroke-width="8" stroke-linejoin="round" transform="translate(-3 8)"/>
+            <use xlink:href="#script" fill="#fffaf0"/>
+            <use xlink:href="#leaf" fill="#ff4c36"/>
+          </g>
+        </svg>
+      </h1>
+      <p id="claim" role="status"></p>
+      <div id="access">
+        <label for="key">Enter your access key to play.</label>
+        <input id="key" name="key" type="password" placeholder="Access key" required
+          autocomplete="off" enterkeyhint="go" aria-describedby="error">
+        <p id="error" class="error" role="alert">__ERROR__</p>
+        <button type="submit">
+          Enter The 6ix
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 12h16m-7-7 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.3"/>
+          </svg>
+        </button>
+      </div>
+    </form>
+  </main>
+  <script>
+    async function claimController(token) {
+      document.querySelector("#access").hidden = true;
+      const status = document.querySelector("#claim");
+      const fragment = location.hash;
+      let message = "This QR code is invalid or expired. Press K in the game and scan a new code.";
+      if (token && new URLSearchParams(location.search).get("claimed") !== "1") {
+        status.textContent = "Connecting to your game…";
+        try {
+          const response = await fetch("/claim", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ token }),
+            redirect: "error",
+            signal: AbortSignal.timeout(12000)
+          });
+          if (response.ok && location.hash === fragment) {
+            location.replace("/controller/?claimed=1" + fragment);
+            return;
+          }
+          if (response.status >= 500 || response.status === 429) {
+            message = "The game is busy. Wait a moment and scan the QR code again.";
+          }
+        } catch {
+          message = "Couldn’t reach your game. Check your connection and scan the QR code again.";
+        }
+      }
+      if (location.hash !== fragment) return;
+      history.replaceState(null, "", location.pathname);
+      status.textContent = message;
+    }
+
+    const form = document.querySelector("form");
+    const key = form.elements.key;
+    function openInvite() {
+      const fragment = new URLSearchParams(location.hash.slice(1));
+      if (fragment.has("access")) {
+        key.value = fragment.get("access");
+        history.replaceState(null, "", location.pathname + location.search);
+        if (key.value) form.requestSubmit();
+      } else if (location.pathname === "/controller/" && fragment.has("token")) {
+        claimController(fragment.get("token"));
+      }
+    }
+    addEventListener("pagehide", () => { key.value = ""; });
+    addEventListener("hashchange", openInvite);
+    openInvite();
+  </script>
+</body>
+</html>

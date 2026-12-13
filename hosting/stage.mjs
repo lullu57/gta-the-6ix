@@ -1,0 +1,54 @@
+import { copyFile, mkdir, readdir, rename, rm } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { packMedia } from "./pack-media.mjs";
+
+const root = dirname(import.meta.dir);
+const build = join(import.meta.dir, ".build");
+const assets = join(build, "staging");
+const published = join(build, "assets");
+const game = join(root, "target/web-dist");
+const skip = new Set(["app.plan.map.json", "bake.json"]);
+const files = new Set();
+
+async function stage(source, name) {
+  if (files.has(name)) throw Error("duplicate web asset " + name);
+  files.add(name);
+  const target = join(assets, name);
+  await mkdir(dirname(target), { recursive: true });
+  await copyFile(source, target);
+}
+
+async function tree(source, prefix = "") {
+  for (const entry of await readdir(source, { withFileTypes: true })) {
+    if (entry.name.startsWith(".") || skip.has(entry.name)) continue;
+    const from = join(source, entry.name);
+    const name = prefix + entry.name;
+    if (entry.isDirectory()) await tree(from, name + "/");
+    else if (entry.isFile()) await stage(from, source === game && name === "index.html" ? "play/index.html" : name);
+    else throw Error("unexpected link or special file " + name);
+  }
+}
+
+// refuse stale local-only builds before replacing the disposable staging directory.
+for (const name of ["hosted.js", "live-air.js", "controller-panel.js", "controllers.css", "location.js"]) {
+  const source = Bun.file(join(root, "deck", name));
+  const output = Bun.file(join(game, "deck", name));
+  if (!(await output.exists()) || await source.text() !== await output.text()) {
+    throw Error("rebuild Toronto first with bun exact.mjs web-build");
+  }
+}
+await rm(assets, { recursive: true, force: true });
+await tree(game);
+await tree(join(root, "launch/public"));
+for (const file of ["index.html", "controller.css", "controller.js", "link.js"]) {
+  await stage(join(root, "controller", file), "controller/" + file);
+}
+for (const name of ["index.html", "play/index.html", "deck/bremner.glb", "app.wasm"]) {
+  if (!files.has(name)) throw Error("incomplete build, missing " + name);
+}
+const media = await packMedia(assets);
+// keep the unchunked model and trailer outside the directory watched by wrangler dev.
+await rm(published, { recursive: true, force: true });
+await rename(assets, published);
+await Bun.write(join(build, "media.json"), JSON.stringify(media));
+console.log("staged", files.size, "files including", Object.keys(media));

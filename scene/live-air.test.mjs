@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { commercialFlights, flightRelay } from "./air-feed.mjs";
+import { commercialFlights, flightFeed, flightRelay } from "./air-feed.mjs";
 import { nearbyFlights } from "../deck/live-air.js";
 
 const at = 1800000000000;
@@ -22,6 +22,16 @@ const url = "http://127.0.0.1:8766/flights";
 const origin = "http://127.0.0.1:8765";
 const get = (site = origin, path = url, method = "GET") =>
   new Request(path, { method, headers: { Origin: site } });
+
+test("the hosted feed uses worker-compatible redirects and never follows a new destination", async () => {
+  let mode;
+  const feed = flightFeed(async (_, options) => {
+    mode = options.redirect;
+    return Response.redirect("https://example.org/");
+  });
+  expect((await feed("toronto")).status).toBe(503);
+  expect(mode).toBe("manual");
+});
 
 test("the relay projects airliners into scene metres and returns no registration or transponder fields", () => {
   const { planes } = commercialFlights(

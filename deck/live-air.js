@@ -1,5 +1,6 @@
 import { createTrafficAircraft } from "./aircraft.js";
 import { place } from "./location.js";
+import { hosted } from "./hosted.js";
 
 const paths = new Map([
   ["toronto-drive", "/flights"],
@@ -7,7 +8,7 @@ const paths = new Map([
   ["beirut-drive", "/flights/beirut"],
   ["dubai-drive", "/flights/dubai"],
 ]);
-const endpoint = paths.has(place.key) ? "http://127.0.0.1:8766" + paths.get(place.key) : null;
+const endpoint = paths.has(place.key) ? (hosted ? "" : "http://127.0.0.1:8766") + paths.get(place.key) : null;
 const interval = 45000;
 const timestamp = new Intl.DateTimeFormat("en-CA", {
   timeZone: place.timeZone,
@@ -102,7 +103,7 @@ export function createLiveAir(scene, signal, notify) {
       const response = await fetch(endpoint, {
         signal: controller.signal,
         redirect: "error",
-        credentials: "omit",
+        credentials: hosted ? "same-origin" : "omit",
         referrerPolicy: "no-referrer",
       });
       if (controller !== pending) return;

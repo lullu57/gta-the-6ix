@@ -1,5 +1,6 @@
 import { place } from "./location.js";
 import { canPairPhone } from "./phone-origins.js";
+import { hosted } from "./hosted.js";
 
 const gamepadIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h8c3 0 4 2 5 5l1.5 7a2.6 2.6 0 0 1-4.4 2L15 16H9l-3.1 3a2.6 2.6 0 0 1-4.4-2L3 10c1-3 2-5 5-5Z"/><path d="M5.5 10.5h5M8 8v5m7-1.5h.1M18 9h.1"/></svg>`;
 const layout = [
@@ -30,6 +31,7 @@ export function controllerPanel(view, { signal, focus, onFrame, release }) {
   view.querySelector(".tools").prepend(open);
   const dialog = document.createElement("dialog");
   dialog.className = "controller-panel";
+  if (hosted) dialog.classList.add("hosted");
   dialog.setAttribute("aria-labelledby", "controller-title");
   dialog.innerHTML = `
     <header><h2 id="controller-title">Controllers</h2>
@@ -43,13 +45,13 @@ export function controllerPanel(view, { signal, focus, onFrame, release }) {
       <div class="pair-info" hidden>
         <img alt="Scan to pair this phone" width="192" height="192">
         <div><h3>Scan with your camera</h3>
-          <p>Join this Mac’s Wi-Fi. Keep this window open until your phone connects.</p>
-          <p>Or open <b class="pair-address"></b> on your phone and enter</p>
+          <p>${hosted ? "Open the link on your phone. No beta key or shared Wi-Fi needed." : "Join this Mac’s Wi-Fi. Keep this window open until your phone connects."}</p>
+          <p>${hosted ? "Or sign in with your beta key at" : "Or open"} <b class="pair-address"></b> ${hosted ? "and enter this code" : "on your phone and enter"}</p>
           <strong class="pair-code"></strong>
         </div>
       </div>
       <button class="pair-retry" type="button" hidden>New code</button>
-      <footer>Use a trusted Wi-Fi network. One phone can play at a time.</footer>
+      <footer>${hosted ? "Only share your pairing code with your own phone." : "Use a trusted Wi-Fi network. One phone can play at a time."}</footer>
     </section>
     <section class="pad-guide" hidden>
       <p class="pad-status" role="status"></p>
@@ -99,18 +101,20 @@ export function controllerPanel(view, { signal, focus, onFrame, release }) {
   }
   function invite() {
     stop();
-    if (!canPairPhone(location.origin)) {
+    if (!hosted && !canPairPhone(location.origin)) {
       stop("Open the game on your Mac with the city launcher. Phone pairing only works in the local game.");
       retry.hidden = true;
       return;
     }
     status.textContent = "Creating your code…";
-    const ws = new WebSocket("ws://127.0.0.1:8768/host");
+    const ws = new WebSocket(hosted ? location.origin.replace(/^http/, "ws") + "/host" : "ws://127.0.0.1:8768/host");
     socket = ws;
     ws.onopen = () => ws.send('{"type":"invite"}');
     ws.onclose = () => {
       if (socket === ws) {
-        stop("Can’t reach the phone service. Reopen the city launcher on your Mac, then try again.");
+        stop(hosted
+          ? "Phone connection lost. Try again or reload the game to renew your access."
+          : "Can’t reach the phone service. Reopen the city launcher on your Mac, then try again.");
         retry.textContent = "Try again";
       }
     };
@@ -121,7 +125,11 @@ export function controllerPanel(view, { signal, focus, onFrame, release }) {
         case "invite": {
           info.hidden = false;
           find("img").src = msg.qr;
-          find(".pair-address").textContent = msg.url;
+          const address = find(".pair-address");
+          if (hosted) {
+            const url = new URL(msg.url);
+            address.replaceChildren(url.origin, document.createElement("wbr"), url.pathname);
+          } else address.textContent = msg.url;
           find(".phone-pair footer").textContent = msg.url.startsWith("https:")
             ? "Keep the game in front on your Mac. Enable tilt in the phone’s controls."
             : "Touch controls work on trusted Wi-Fi. Tilt needs HTTPS.";

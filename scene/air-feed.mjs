@@ -117,14 +117,14 @@ function cooldown(header, now) {
   return Number.isFinite(ms) ? Math.max(interval, ms) : 300000;
 }
 
-export function flightRelay(request = fetch, clock = Date.now) {
+export function flightFeed(request = fetch, clock = Date.now) {
   const feeds = new Map();
   let blockedUntil = 0;
   async function refresh(region, feed) {
     feed.cache = null;
     try {
       const url = "https://api.adsb.lol/v2/lat/" + regions[region].area;
-      const response = await request(url, { signal: AbortSignal.timeout(6000), redirect: "error" });
+      const response = await request(url, { signal: AbortSignal.timeout(6000), redirect: "manual" });
       if (response.status === 429) {
         const now = clock();
         // the upstream quota belongs to the public ip, across all editions.
@@ -138,6 +138,28 @@ export function flightRelay(request = fetch, clock = Date.now) {
       feed.next = clock() + interval;
     }
   }
+  return async (region, headers = { "Cache-Control": "no-store" }) => {
+    if (!feeds.has(region)) feeds.set(region, { cache: null, pending: null, next: 0 });
+    const feed = feeds.get(region);
+    if (clock() >= Math.max(feed.next, blockedUntil)) {
+      feed.pending ??= refresh(region, feed).finally(() => {
+        feed.pending = null;
+      });
+    }
+    if (feed.pending) await feed.pending;
+    const now = clock();
+    if (now < blockedUntil) {
+      headers["Retry-After"] = String(Math.ceil((blockedUntil - now) / 1000));
+      return Response.json({}, { status: 429, headers });
+    }
+    return feed.cache
+      ? Response.json({ ...feed.cache, refreshAt: feed.next }, { headers })
+      : Response.json({}, { status: 503, headers });
+  };
+}
+
+export function flightRelay(request = fetch, clock = Date.now) {
+  const feed = flightFeed(request, clock);
   return async (req) => {
     const origin = req.headers.get("Origin");
     const region = origins.get(origin);
@@ -156,22 +178,7 @@ export function flightRelay(request = fetch, clock = Date.now) {
         headers: { ...headers, "Access-Control-Allow-Methods": "GET" },
       });
     if (req.method !== "GET") return new Response(null, { status: 405, headers });
-    if (!feeds.has(region)) feeds.set(region, { cache: null, pending: null, next: 0 });
-    const feed = feeds.get(region);
-    if (clock() >= Math.max(feed.next, blockedUntil)) {
-      feed.pending ??= refresh(region, feed).finally(() => {
-        feed.pending = null;
-      });
-    }
-    if (feed.pending) await feed.pending;
-    const now = clock();
-    if (now < blockedUntil) {
-      headers["Retry-After"] = String(Math.ceil((blockedUntil - now) / 1000));
-      return Response.json({}, { status: 429, headers });
-    }
-    return feed.cache
-      ? Response.json({ ...feed.cache, refreshAt: feed.next }, { headers })
-      : Response.json({}, { status: 503, headers });
+    return feed(region, headers);
   };
 }
 

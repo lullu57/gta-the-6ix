@@ -108,6 +108,14 @@
   background: #020b195e;
   backdrop-filter: blur(6px);
 }
+.controller-panel.hosted {
+  width: min(602px, calc(100vw - 28px));
+}
+.hosted .pair-address {
+  margin: 4px 0;
+  font-weight: 600;
+  color: #80ffdf;
+}
 .controller-panel [hidden] {
   display: none !important;
 }

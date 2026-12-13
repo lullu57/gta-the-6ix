@@ -1,0 +1,19 @@
+{
+  "name": "the-6ix-beta",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "keys": "bun keys.mjs",
+    "stage": "bun stage.mjs",
+    "dev": "bun stage.mjs && wrangler dev --local --ip 127.0.0.1 --port 9180",
+    "deploy": "bun stage.mjs && wrangler deploy --secrets-file ../.exact/hosting/secret.json"
+  },
+  "dependencies": {
+    "qrcode": "1.5.4"
+  },
+  "devDependencies": {
+    "jsqr": "^1.4.0",
+    "pngjs": "^7.0.0",
+    "wrangler": "4.173.1"
+  }
+}
