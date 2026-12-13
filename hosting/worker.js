@@ -35,12 +35,13 @@ function destination(path) {
 function entry(env, next, player) {
   const state = { ...providers(env), next, player: player && { name: player.name } };
   const json = JSON.stringify(state).replaceAll("<", "\\u003c");
-  return new Response(gate.replace("__ACCOUNT_STATE__", () => json), {
+  const page = gate.replace("__DRIVER__", player ? "river" : "ace").replace("__ACCOUNT_STATE__", () => json);
+  return new Response(page, {
     headers: {
       ...privateHeaders,
       "Content-Type": "text/html; charset=utf-8",
-      "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; " +
-        "connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; img-src data:",
+      "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; " +
+        "connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; img-src 'self'; font-src 'self'",
     },
   });
 }

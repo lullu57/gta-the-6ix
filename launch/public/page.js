@@ -1,3 +1,5 @@
+import { parallax } from './parallax.js';
+
 const select = (selector) => document.querySelector(selector);
 // old beta bookmarks carried an invitation in the fragment. it is no longer used.
 if (location.hash.startsWith('#access=')) history.replaceState(null, '', location.pathname + location.search);
@@ -214,45 +216,15 @@ const artwork = skyline.cloneNode(true);
 artwork.querySelector('img').alt = '';
 foreground.prepend(artwork);
 
-let x = 0, y = 0, aimX = 0, aimY = 0;
-let motionFrame = 0;
-let lastTime = 0;
-function moveCover(now) {
-  motionFrame = 0;
-  const progress = Math.max(0, Math.min(1, scrollY / hero.offsetHeight));
-  if (!auto() || progress >= 1 || document.hidden) {
-    x = y = aimX = aimY = 0;
-    for (const plane of [skyline, foreground, title, tagline]) plane.style.removeProperty('transform');
-    return;
-  }
-  const ease = 1 - Math.exp(-Math.min(40, now - lastTime) / 100);
-  lastTime = now;
-  x += (aimX - x) * ease;
-  y += (aimY - y) * ease;
+parallax(hero, (x, y, progress) => {
   const front = progress * (2 - progress);
   skyline.style.transform = `translate3d(${x * -.98}%,${y * -.7 - progress * 11}%,0) scale(${1.026 + progress * .085})`;
   foreground.style.transform = `translate3d(${x * -1.9 - front * 3.5}%,${y * -1.24 - front * 17}%,0) scale(${1.043 + front * .12})`;
   title.style.transform = `perspective(1000px) translate3d(${x * 3.7}%,${y * 3.3 - front * 27}%,0) rotateY(${x * 4}deg) rotateX(${y * -3}deg)`;
   tagline.style.transform = `translate3d(${x * 1.1}%,${y * 3 - front * 40}%,0)`;
-  if (Math.abs(aimX - x) + Math.abs(aimY - y) > .001) queueMotion();
-}
-function queueMotion() {
-  if (!motionFrame) motionFrame = requestAnimationFrame(moveCover);
-}
-hero.onpointermove = event => {
-  if (event.pointerType !== 'mouse' || !auto()) return;
-  aimX = 2 * event.clientX / innerWidth - 1;
-  aimY = 2 * event.clientY / innerHeight - 1;
-  queueMotion();
-};
-hero.onpointerleave = () => {
-  aimX = aimY = 0;
-  queueMotion();
-};
-window.addEventListener('scroll', queueMotion, {passive:true});
-window.addEventListener('resize', queueMotion);
-reduced.addEventListener('change', queueMotion);
-queueMotion();
+}, () => {
+  for (const plane of [skyline, foreground, title, tagline]) plane.style.removeProperty('transform');
+});
 
 for (const item of document.querySelectorAll('details')) {
   item.addEventListener('toggle', () => {

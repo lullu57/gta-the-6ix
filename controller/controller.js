@@ -20,6 +20,8 @@ let state,
   noticeTimer,
   tilt,
   tiltTimer;
+// the standalone lan controller has no access to the hosted artwork.
+if (location.pathname === "/controller/") $("#pair").classList.add("hosted");
 const link = connect({ onStatus, onState });
 
 function send(action) {

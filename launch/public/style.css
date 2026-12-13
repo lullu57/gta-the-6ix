@@ -189,9 +189,20 @@ kbd{display:inline-block;padding:3px 7px;min-width:26px;border:1px solid #ffffff
 .text-link{margin-left:30px}
 footer{padding:36px var(--edge);gap:26px;color:#acb2ba;font-size:13px;flex-wrap:wrap}
 footer span{margin-right:auto}
-.privacy{width:min(680px,100% - 2 * var(--edge));margin:auto;padding:clamp(36px,6vw,96px) 0}
-.home-link{display:inline-block}
-.privacy h1{font-size:clamp(56px,7vw,90px);line-height:1;letter-spacing:-.065em;margin:36px 0 20px}
+footer nav{display:flex;align-items:center;gap:24px}
+footer nav :is(a,button){min-height:44px;display:flex;align-items:center}
+.notice{background:#0c1024}
+.notice header{position:relative;isolation:isolate;height:clamp(235px,31vw,580px);display:grid;align-items:center}
+.notice .street-scene{z-index:-1;left:auto;width:90%}
+.notice .street-frame{top:40%;translate:-88% -40%}
+.notice .street-scene:after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(90deg,#0c1024,#0c102467 26%,transparent 58%),linear-gradient(0deg,#0c1024,transparent 23%);
+}
+.notice .home-link{margin-left:var(--edge);width:min(30vw,440px)}
+.notice .home-link img{width:100%;height:auto}
+.privacy{width:min(680px,100% - 2 * var(--edge));margin:auto;padding:clamp(20px,3vw,60px) 0 76px}
+.privacy h1{font-size:clamp(56px,7vw,90px);line-height:1;letter-spacing:-.065em;margin:0 0 20px}
 .privacy h2{font-size:clamp(25px,3vw,34px);letter-spacing:-.04em;margin:1.5em 0 .55em}
 .privacy p{font-weight:470;font-size:clamp(16px,1.5vw,19px);color:#dde4ec;margin-bottom:1em}
 .privacy p a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
@@ -213,6 +224,10 @@ dialog[open]{animation:appear .2s ease-out}
 dl div{display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--rule);font-size:14px;gap:8px}
 dd{white-space:nowrap}
 
+@media(max-width:1180px){
+  footer{row-gap:8px}
+  footer nav{flex-basis:100%;justify-content:space-between;gap:12px}
+}
 @media(max-width:1050px){
   :root{--edge:4.4vw}
   .features{grid-template-columns:1.32fr 1fr}
@@ -233,9 +248,14 @@ dd{white-space:nowrap}
   .last::before{background:linear-gradient(0deg,#081425 5%,#0814258c 71%,transparent)}
   .last h2{font-size:14vw;margin-bottom:.48em}
   .text-link{margin-left:15px;font-size:13px}
-  footer{gap:18px;font-size:12px}
-  footer span{margin:0 0 0 auto}
-  footer button{margin-left:auto}
+  footer{gap:8px 16px;font-size:13px}
+  footer nav{justify-content:flex-start;column-gap:20px;row-gap:0;flex-wrap:wrap}
+  footer nav :is(a,button){min-height:42px}
+  .notice header{height:clamp(226px,65vw,370px);align-items:end}
+  .notice .street-scene{width:100%;max-width:none}
+  .notice .street-frame{left:95%;translate:-95% -40%}
+  .notice .street-scene:after{background:linear-gradient(0deg,#0c1024,transparent 33%)}
+  .notice .home-link{width:min(38vw,212px)}
   .sheet{padding:20px}
   .sheet h2{font-size:39px}
 }

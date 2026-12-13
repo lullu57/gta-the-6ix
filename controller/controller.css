@@ -138,6 +138,50 @@ p {
   border-color: transparent;
   padding: 0 22px;
 }
+@font-face {
+  font-family: Archivo;
+  font-weight: 100 900;
+  src: url(/fonts/archivo.woff2) format("woff2");
+  font-display: swap;
+}
+#pair.hosted {
+  --accent: #ffcf46;
+  --rim: #83869c;
+  color: #fff9ed;
+  background: #0c1024;
+  font-family: Archivo, system-ui, sans-serif;
+}
+#pair.hosted:has(#manual:not([hidden])) {
+  justify-items: start;
+  padding-inline: max(6vw, env(safe-area-inset-left)) max(6vw, env(safe-area-inset-right));
+  background:
+    linear-gradient(90deg, #0c1024 0%, #0c1024e0 31%, #0c102499 48%, transparent 70%),
+    url(/media/driver-ace.webp) right center / cover no-repeat;
+}
+#pair.hosted form {
+  width: min(360px, 48%);
+}
+#pair.hosted .wordmark {
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 750;
+}
+#pair.hosted p { color: #e0deed; }
+#pair.hosted h1 { font-size: 32px; font-weight: 820; letter-spacing: -0.04em; }
+#pair.hosted :is(button, input) { border-radius: 8px; }
+#pair.hosted .primary { font-size: 16px; font-weight: 800; }
+@media (orientation: portrait) {
+  #pair.hosted:has(#manual:not([hidden])) {
+    --art: min(78vw, 47svh);
+    place-items: start center;
+    padding-block-start: calc(var(--art) + 16px);
+    background:
+      linear-gradient(0deg, #0c1024, transparent 24%) top / 100% var(--art) no-repeat,
+      url(/media/driver-ace.webp) 94% top / auto var(--art) no-repeat #0c1024;
+  }
+  #pair.hosted form { width: min(390px, 100%); }
+}
 #panel {
   touch-action: none;
   overflow: hidden;

@@ -19,6 +19,27 @@ async function shot(target, name, mask = []) {
   });
 }
 
+async function checkEntryMotion(page) {
+  await page.locator(".street-scene .cars").waitFor();
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await Promise.all([...document.images].map(img => img.decode()));
+  });
+  const controls = page.locator("#signin");
+  const before = await controls.boundingBox();
+  await page.mouse.move(1350, 160);
+  await page.waitForFunction(() => {
+    const offset = selector => new DOMMatrix(getComputedStyle(document.querySelector(selector)).transform).m41;
+    return offset(".cars") < offset(".street-frame img:first-child") && offset("h1 img") > 0;
+  });
+  const after = await controls.boundingBox();
+  if (before.x !== after.x || before.y !== after.y) throw Error();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.locator(".cars").waitFor({ state: "detached" });
+  if (await page.locator("h1 img").evaluate(img => getComputedStyle(img).transform !== "none")) throw Error();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+}
+
 async function check() {
   const { origin, protocol } = new URL(address);
   const local = isLocal(address);
@@ -85,6 +106,8 @@ async function check() {
   await game.waitForFunction(() => scrollY === 0);
   await play.click();
   await expectSignIn(game);
+  stage = "check the sign-in artwork, motion preferences and stationary controls";
+  await checkEntryMotion(game);
 
   stage = "choose Yonge and Dundas on the public map";
   const start = "/play/?start=yonge";
