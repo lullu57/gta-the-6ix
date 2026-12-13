@@ -5,6 +5,7 @@ shape Hud
   broken: string
   parked: string
   ticks: number
+  room: string
 
 shape Viewport
   pointer: string
@@ -18,16 +19,19 @@ component TorontoDrive
   state holding = false
   state weather = "clear"
   state controller = ""
+  state visit = ""
   resource hud = exactSurface("world") as shape Hud
   resource viewport = exactViewport() as shape Viewport
   resource page = exactPage() as shape Page
   action restart
     if page.platform != "web"
       observe("drive.restarted")
+    visit = ""
     grid = ""
     holding = false
     again = not again
   action startGrid(locked: bool, place: string)
+    visit = ""
     grid = place
     holding = locked
     again = not again
@@ -35,18 +39,22 @@ component TorontoDrive
     holding = locked
   action setWeather(kind: string)
     weather = kind
+  action setVisit(zone: string)
+    visit = zone
   action setController(frame: string)
     controller = frame
   view
     main width="100%" height="100%" color="#ffffff"
       if page.platform == "web"
         input testId="road-weather" value=weather input=setWeather display="none"
+        input testId="place-input" value=visit input=setVisit display="none"
         input testId="controller-input" value=controller input=setController display="none"
         input testId="race-grid" value=grid input=startGrid(false) display="none"
         input testId="race-grid-held" value=grid input=startGrid(true) display="none"
         input testId="grid-hold" type="checkbox" checked=holding change=holdGrid display="none"
-      canvas surface=world(restart=again, grid=grid, holding=holding, weather=weather, controller=controller) testId="world" width="100%" height="100%" position="relative"
+      canvas surface=world(restart=again, grid=grid, holding=holding, weather=weather, controller=controller, visit=visit) testId="world" width="100%" height="100%" position="relative"
         text hud.pose testId="city-pose" aria-hidden=true font-size=0
+        text hud.room testId="room" aria-hidden=true font-size=0
         text hud.flight testId="flight" aria-hidden=true font-size=0
         text hud.broken testId="broken" aria-hidden=true font-size=0
         text hud.parked testId="parked" aria-hidden=true font-size=0

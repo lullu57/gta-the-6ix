@@ -4,6 +4,9 @@ use exact_game::*;
 use std::fmt::Write;
 use std::sync::LazyLock;
 
+#[path = "places.rs"]
+mod places;
+
 const CAR_RADIUS: f32 = 0.98;
 const AXLE: f32 = 1.26;
 const WALK_RADIUS: f32 = 0.35;
@@ -66,6 +69,7 @@ pub(super) struct Driver {
     pub throttle: f32,
     pub brake: f32,
     pub broken: String,
+    pub visit: places::Visit,
     knocked_down: Vec<u8>,
     parked: Vec<Parked>,
     velocity: Vec2,
@@ -93,6 +97,7 @@ impl Default for Driver {
             throttle: 0.,
             brake: 0.,
             broken: String::new(),
+            visit: places::Visit::default(),
             knocked_down: vec![0; PROPS.len()],
             parked: PARKING
                 .iter()
@@ -190,7 +195,9 @@ impl Driver {
             return false;
         }
 
-        self.advance_parked(dt);
+        if self.visit.room.is_empty() {
+            self.advance_parked(dt);
+        }
         let previous = (self.position, self.heading);
         self.impact = (self.impact - 3. * dt).max(0.);
         if self.walking {
@@ -245,7 +252,7 @@ impl Driver {
     }
 
     fn drive(&mut self, axis: Vec2, handbrake: bool, dt: f32) {
-        let paved = on_road(self.position);
+        let paved = !self.visit.room.is_empty() || on_road(self.position);
         let facing = self.forward();
         let along = self.velocity.dot(facing);
         let pace = along.abs();
@@ -445,6 +452,9 @@ impl Driver {
 
     // dynamic cars are few and can move outside their original grid cells.
     fn local_contact(&self, p: Vec2, radius: f32, ignore: Option<usize>) -> Option<Contact> {
+        if !self.visit.room.is_empty() {
+            return self.room_contact(p, radius);
+        }
         let mut hit = contact(p, radius, &self.knocked_down);
         for (id, car) in self.parked.iter().enumerate() {
             if Some(id) == ignore || p.distance_squared(car.position) > 12. {
