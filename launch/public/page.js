@@ -1,4 +1,6 @@
 const select = (selector) => document.querySelector(selector);
+// old beta bookmarks carried an invitation in the fragment. it is no longer used.
+if (location.hash.startsWith('#access=')) history.replaceState(null, '', location.pathname + location.search);
 const backdrop = select('.screen video');
 const motion = select('.motion');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');

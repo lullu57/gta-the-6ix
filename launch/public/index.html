@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>The 6ix | Toronto, playable in your browser</title>
-  <meta name="description" content="Race around Rogers Centre, catch the 505 on Dundas and take off from Billy Bishop. Play The 6ix, an open-world Toronto driving and flight game.">
+  <meta name="description" content="Drive and fly across Toronto in your browser. Play The 6ix solo today and preview private races for up to eight friends.">
   <meta name="theme-color" content="#0b0d10">
   <meta property="og:title" content="The 6ix | Toronto is your playground">
   <meta property="og:description" content="Race the streets and fly the skyline of Toronto. Play right in your browser.">
@@ -22,6 +22,7 @@
     <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
     <symbol id="go" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
     <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 2 22 12 5 22Z"/></symbol>
+    <symbol id="drivers" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3.5"/><path d="M2 21v-2.5C2 15 5 14 9 14s7 1 7 4.5V21M16 4a3.5 3.5 0 0 1 0 7m2 3.5c2.5.5 4 1.8 4 4V21"/></symbol>
     <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 4v16m8-16v16"/></symbol>
     <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
     <symbol id="pin" viewBox="0 0 24 24"><path d="M19.5 10C19.5 15 12 22 12 22S4.5 15 4.5 10a7.5 7.5 0 0 1 15 0Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
@@ -47,7 +48,10 @@
       <div class="intro">
         <h1><img src="wordmark.svg" alt="The 6ix" width="766" height="345"></h1>
         <p>Race downtown. Fly the skyline.<br>Explore Toronto in your browser.</p>
-        <button class="btn watch" data-open="cinema"><svg><use href="#play"/></svg>Watch trailer<span>0:24</span></button>
+        <div class="hero-actions">
+          <button class="btn watch" data-open="cinema"><svg><use href="#play"/></svg>Watch trailer<span>0:24</span></button>
+          <a class="preview-link" href="#multiplayer"><svg aria-hidden="true"><use href="#drivers"/></svg>Multiplayer preview</a>
+        </div>
       </div>
       <div class="lower">
         <a class="discover" href="#explore"><span><svg><use href="#arrow"/></svg></span>Explore the city</a>
@@ -61,6 +65,31 @@
           </div>
           <button class="motion" aria-label="Pause background"><svg><use href="#pause"/></svg></button>
         </div>
+      </div>
+    </section>
+
+    <section class="multiplayer" id="multiplayer" aria-labelledby="multiplayer-title">
+      <div class="race-intro">
+        <div class="eyebrow"><svg aria-hidden="true"><use href="#drivers"/></svg>Multiplayer preview</div>
+        <h2 id="multiplayer-title">Race your <em>friends.</em></h2>
+        <p>In our prototype, up to eight drivers can share a private link, drop a meeting pin and race from Rogers Centre to the Eaton Centre.</p>
+      </div>
+      <figure class="race-preview">
+        <div class="race-stills">
+          <img loading="lazy" width="1920" height="1080" src="media/driver-ace.webp" alt="Ace’s mint car beside River’s gold car under the CN Tower on Bremner Boulevard">
+          <img loading="lazy" width="1920" height="1080" src="media/driver-river.webp" alt="River’s view of the same start, facing the two cars with Ace marked four metres away">
+        </div>
+        <figcaption>
+          <span id="driver-label">Switch driver</span>
+          <div class="driver-switch" role="radiogroup" aria-labelledby="driver-label">
+            <label><input type="radio" name="driver" value="ace" checked>Ace</label>
+            <label><input type="radio" name="driver" value="river">River</label>
+          </div>
+        </figcaption>
+      </figure>
+      <div class="race-update">
+        <p>The current beta is solo. Private rooms are in testing.</p>
+        <a href="https://www.youtube.com/@ramimaalouf" target="_blank" rel="noopener noreferrer">Follow Rami on YouTube <svg aria-hidden="true"><use href="#go"/></svg></a>
       </div>
     </section>
 
@@ -105,6 +134,8 @@
   <footer>
     <a href="#home" aria-label="Back to top"><img src="wordmark.svg" width="108" height="49" alt="The 6ix"></a>
     <span>Built with Exact</span>
+    <a href="https://www.linkedin.com/in/rami-m" target="_blank" rel="noopener noreferrer">Rami on LinkedIn</a>
+    <a href="./privacy.html">Privacy</a>
     <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
     <button data-open="credits">Credits</button>
   </footer>
@@ -138,6 +169,7 @@
   <dialog id="credits" class="sheet" aria-labelledby="about">
     <button class="dismiss" aria-label="Close credits"><svg><use href="#close"/></svg></button>
     <h2 id="about">Credits</h2>
+    <p>The multiplayer preview shows two connected browsers in a separate prototype. The cars were positioned for these stills, with the other driver’s in-game name tag visible.</p>
     <p>The 6ix is an independent game set in Toronto, built with Exact. The footage combines gameplay with in-engine camera paths, staged traffic and a recorded handbrake turn. The original score is “Last Exit East”.</p>
     <p>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Contains information licensed under the <a href="https://open.toronto.ca/open-data-licence/">Open Government Licence – Toronto</a>.</p>
     <p>Vector GT and Vector R adapt <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept">Car Concept</a> by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. The game changes the branding, finish, lights, plates and wheel rigging.</p>

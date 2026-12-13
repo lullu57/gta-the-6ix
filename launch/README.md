@@ -6,6 +6,8 @@ For development with an existing game server, use the SSD environment and run `b
 
 ## Hosting
 
+The public site includes an interactive multiplayer preview at `/#multiplayer`. Its two images came from two connected browsers in the separate Toronto Drive Together prototype. The cars were positioned on Bremner and photographed from two in-game cameras with the other player's name tag visible. Play now opens the solo game. The hosted signup, privacy notice and phone pairing flows are described in [the hosting guide](../hosting/README.md).
+
 The static page and the Exact game can be hosted separately. The example below prepares static files locally with absolute social preview and game links. Supply the real HTTPS addresses before publishing. This command does not upload anything.
 
 ```sh

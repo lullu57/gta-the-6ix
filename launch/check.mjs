@@ -64,6 +64,17 @@ async function visit(width, height, mobile) {
   await page.waitForFunction(() => !document.querySelector('audio').paused && !document.querySelector('.screen video').paused);
   assert(await page.locator('#cinema video').evaluate(v => v.paused && v.currentTime === 0));
   await page.locator('.sound').click();
+  await page.locator(".preview-link").click();
+  assert.equal(new URL(page.url()).hash, "#multiplayer");
+  await page.locator(".race-stills img:visible").evaluate(img => img.decode());
+  await shot("multiplayer-ace");
+  await page.getByRole("radio", { name: "River" }).check();
+  await page.locator(".race-stills img:visible").evaluate(img => img.decode());
+  assert.equal(await page.locator(".race-stills img:visible").getAttribute("src"), "media/driver-river.webp");
+  await shot("multiplayer-river");
+  await page.keyboard.press("ArrowLeft");
+  assert(await page.getByRole("radio", { name: "Ace" }).isChecked());
+  assert.equal(await page.locator(".race-update a").getAttribute("href"), "https://www.youtube.com/@ramimaalouf");
   await page.locator("details[open] summary").press("Enter");
   assert.equal(await page.locator("details[open]").count(), 0);
   assert.equal(await page.locator(".still img").getAttribute("src"), "media/drive.jpg");
