@@ -191,6 +191,9 @@ footer{padding:36px var(--edge);gap:26px;color:#acb2ba;font-size:13px;flex-wrap:
 footer span{margin-right:auto}
 footer nav{display:flex;align-items:center;gap:24px}
 footer nav :is(a,button){min-height:44px;display:flex;align-items:center}
+footer .support{display:inline-flex;align-items:center;gap:8px;color:var(--paper);min-height:44px}
+footer .support svg{width:17px;height:17px;color:#ff9986}
+footer .support:hover svg{fill:currentColor}
 .notice{background:#0c1024}
 .notice header{position:relative;isolation:isolate;height:clamp(235px,31vw,580px);display:grid;align-items:center}
 .notice .street-scene{z-index:-1;left:auto;width:90%}
@@ -250,6 +253,7 @@ dd{white-space:nowrap}
   .text-link{margin-left:15px;font-size:13px}
   footer{gap:8px 16px;font-size:13px}
   footer nav{justify-content:flex-start;column-gap:20px;row-gap:0;flex-wrap:wrap}
+  footer .support{flex-basis:100%}
   footer nav :is(a,button){min-height:42px}
   .notice header{height:clamp(226px,65vw,370px);align-items:end}
   .notice .street-scene{width:100%;max-width:none}

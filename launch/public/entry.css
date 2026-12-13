@@ -24,13 +24,20 @@ a,button{touch-action:manipulation}
 a{text-underline-offset:3px}
 button{border:0;background:none;cursor:pointer;padding:0}
 :focus-visible{outline:3px solid var(--gold);outline-offset:4px}
-.back{
+.back,.support{
   display:flex;align-items:center;gap:9px;min-height:44px;text-decoration:none;
   position:absolute;font-size:15px;font-weight:650;line-height:1.25;
 }
 .back{top:max(18px,env(safe-area-inset-top));left:var(--edge)}
 .back svg{stroke-width:2.4}
-.back:hover,.link:hover,.privacy a:hover{color:var(--gold)}
+.support{
+  display:none;right:max(3.5vw,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));
+  font-size:14px;color:#fff4e6;text-shadow:0 2px 5px #090c1e;
+}
+main:has(#member:not([hidden])) .support{display:flex}
+.support svg{color:#ff9986}
+.support:hover svg{fill:currentColor}
+.back:hover,.support:hover,.link:hover,.privacy a:hover{color:var(--gold)}
 h1{width:83%;margin:0 0 1.65em -3%}
 h1 img{display:block;width:100%;height:auto;filter:drop-shadow(0 4px 1px #09163088)}
 h2{font-size:clamp(30px,2.6vw,43px);letter-spacing:-.045em;font-weight:820;line-height:1.07;margin-bottom:.68em}
@@ -110,6 +117,7 @@ form button[type=submit]:active{translate:0 2px;box-shadow:0 2px 0 #a76527}
   h1{position:absolute;width:min(50%,245px);top:var(--art);left:50%;translate:-50% -51%;margin:0}
   h2,#claim{margin-top:clamp(58px,15vw,80px);font-size:clamp(27px,7vw,32px);text-align:center}
   .privacy,.error,.detail{text-align:center}
+  .support{position:static;margin-top:18px;color:#d3d3e2}
   #member .detail{margin-bottom:19px}
 }
 @media(max-width:370px),(max-height:760px) and (orientation:portrait){
@@ -122,6 +130,7 @@ form button[type=submit]:active{translate:0 2px;box-shadow:0 2px 0 #a76527}
   .launch{gap:11px;padding:13px;font-size:18px}
   .launch small{font-size:13px}
   .launch svg{width:25px}
+  .support{margin-top:6px}
 }
 @media(max-height:565px) and (min-aspect-ratio:11/10){
   main{--edge:max(5.5vw,env(safe-area-inset-left));padding-block:54px max(14px,env(safe-area-inset-bottom))}
@@ -138,4 +147,5 @@ form button[type=submit]:active{translate:0 2px;box-shadow:0 2px 0 #a76527}
   .launch{padding:11px 14px;font-size:17px;gap:12px}
   .launch small{font-size:13px}
   .launch+.launch{margin-top:10px}
+  .support{bottom:6px;font-size:13px}
 }

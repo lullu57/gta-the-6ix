@@ -19,6 +19,15 @@ async function shot(target, name, mask = []) {
   });
 }
 
+async function checkSupport(page, visible) {
+  const link = page.locator("a.support");
+  if (await link.isVisible() !== visible) throw Error();
+  if (visible && !await link.evaluate(a =>
+    a.href === "https://github.com/sponsors/rami-maalouf?frequency=one-time" &&
+    a.target === "_blank" && a.relList.contains("noreferrer")
+  )) throw Error();
+}
+
 async function checkEntryMotion(page) {
   await page.locator(".street-scene .cars").waitFor();
   await page.evaluate(async () => {
@@ -68,6 +77,7 @@ async function check() {
   const play = game.locator("a.start").first();
   await play.waitFor();
   await game.waitForLoadState("load");
+  await checkSupport(game, true);
   await shot(game, "landing");
 
   stage = "play the public trailer and check media ranges";
@@ -107,6 +117,7 @@ async function check() {
   await play.click();
   await expectSignIn(game);
   stage = "check the sign-in artwork, motion preferences and stationary controls";
+  await checkSupport(game, false);
   await checkEntryMotion(game);
 
   stage = "choose Yonge and Dundas on the public map";
@@ -124,6 +135,7 @@ async function check() {
 
   stage = "sign in and choose solo at Yonge and Dundas";
   await signInLocally(game, { next: start });
+  await checkSupport(game, true);
   await shot(game, "choices");
   await game.locator("#drive").click();
   try {
