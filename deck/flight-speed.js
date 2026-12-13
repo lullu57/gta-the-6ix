@@ -70,13 +70,14 @@ export function createFlightSpeed(box, signal, selectRate) {
   let previousRate, previousHint;
   return (pose) => {
     if (!pose) return close();
-    const { rate, canFastForward, y, turnback, state } = pose;
+    const { rate, maxRate, y, turnback, state } = pose;
     let tip = "";
-    if (!canFastForward) {
+    if (maxRate === 4) tip = "Up to 4× below 65 m";
+    if (maxRate === 1) {
       if (turnback) tip = "Turning back";
       else if (state === 3) tip = "Recover from stall";
       else if (state === 5) tip = "Reset to fly again";
-      else tip = y < 65 ? "Climb to 65 m" : "Available in cruise";
+      else tip = state === 2 && y < 65 ? "Climb to 65 m" : "Release brake";
     }
     if (rate === previousRate && tip === previousHint) return;
     previousRate = rate;
@@ -85,10 +86,10 @@ export function createFlightSpeed(box, signal, selectRate) {
     toggle.ariaLabel = "Flight speed " + rate + "×" + (tip ? " · " + tip : "");
     toggle.title = "Flight speed · " + (tip || "[ slower · ] faster · 0 reset");
     toggle.toggleAttribute("data-fast", rate > 1);
-    toggle.toggleAttribute("data-locked", !canFastForward);
+    toggle.toggleAttribute("data-locked", maxRate === 1);
     hint.textContent = tip || "[ slower · ] faster · 0 reset";
     for (const choice of options) {
-      choice.disabled = !canFastForward;
+      choice.disabled = maxRate === 1 || Number(choice.dataset.rate) > maxRate;
       choice.setAttribute("aria-pressed", String(Number(choice.dataset.rate) === rate));
     }
   };

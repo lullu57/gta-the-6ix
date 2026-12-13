@@ -139,7 +139,7 @@ With power on, the Dash climbs toward 420 m and the A220 toward 610 m until you 
 | C / Q / T | Cycle chase, cockpit and cinematic views, hold to look behind, or look toward the terminal while stopped, Pearson in the west or the CN Tower downtown. Drag to look around and press Escape to recenter. |
 | M | Pan and zoom the flight chart. Select **Toronto streets** and pick a road to return to the car. The small map shows the bearing and distance to the runway. |
 
-Fast-forward unlocks at 65 m. At 20×, ten minutes of flying takes 30 seconds. The airspeed gauge still shows the aircraft's actual speed. Brake, Land, Reset and leaving flight restore 1×. The game also returns to 1× below 65 m, in a stall or during an automatic turn at the map edge.
+Choose 1×, 2× or 4× on the runway, even before moving. The setting carries through the assisted climb. At 65 m, the faster options unlock up to 20×. At 20×, ten minutes of flying takes 30 seconds. The airspeed gauge still shows the aircraft's actual speed. Brake, Land, Reset and leaving flight restore 1×. The game also returns to 1× on a low approach below 65 m, in a stall or during an automatic turn at the map edge.
 
 On a gamepad, press **Menu / Options** to step up and click the **left stick** to return to 1×. On a paired phone, use **−** and **+** to change speed and tap the multiplier to return to 1×.
 

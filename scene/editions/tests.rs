@@ -327,12 +327,12 @@ fn regional_flyovers_can_fast_forward_and_new_journeys_start_at_normal_time() {
     tap(&mut g, "Digit6");
     g.run(500.);
     let cruise = fields::<16>(&g, "flight");
-    assert_eq!(&cruise[14..], &[20., 1.]);
+    assert_eq!(&cruise[14..], &[20., 20.]);
     assert!(z - cruise[2] > 1300.);
     journey(&mut g, command);
     let next = fields::<16>(&g, "flight");
     near(next[0], next[2], x, z);
-    assert_eq!(&next[14..], &[1., 1.]);
+    assert_eq!(&next[14..], &[1., 20.]);
 }
 
 #[test]

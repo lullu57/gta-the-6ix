@@ -28,7 +28,7 @@ export function flightPose(raw, runways, previous) {
     runway,
     gear,
     rate,
-    available,
+    maxRate,
   ] = fields;
   const pose = {
     x,
@@ -46,7 +46,8 @@ export function flightPose(raw, runways, previous) {
     runway,
     gear,
     rate,
-    canFastForward: available === 1,
+    maxRate,
+    canFastForward: rate < maxRate,
     airport: runways?.[runway]?.code ?? (type === 1 ? "YYZ" : "YTZ"),
   };
   pose.airline = flightAirline(pose.airport, pose, previous);

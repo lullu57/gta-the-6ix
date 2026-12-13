@@ -345,13 +345,6 @@ pub(super) fn tick(w: &mut World, input: &Input, controls: &Controls) -> bool {
             return true;
         }
         let drive = controls.axes(input.stick("yoke"));
-        if flight.speed == 0.
-            && flight.throttle == 0.
-            && drive.y <= 0.
-            && controls.throttle.unwrap_or_default() == 0.
-        {
-            return true;
-        }
         if let Some(power) = controls.throttle {
             flight.throttle = power;
         }
@@ -375,13 +368,17 @@ pub(super) fn tick(w: &mut World, input: &Input, controls: &Controls) -> bool {
         // advance in normal physics steps so a fast frame cannot skip a roof,
         // the start of a stall or an automatic turn at the edge of the map.
         for _ in 0..flight.rate() {
+            // a parked pilot can still select a rate or release the brakes.
+            if flight.speed == 0. && flight.throttle == 0. && drive.y <= 0. {
+                break;
+            }
             flight.step(drive, pitch, brake, dt);
             if flight.guided_until_height > 0. && flight.altitude <= flight.guided_until_height {
                 flight.guided_until_height = 0.;
                 flight.rate_index = 0;
                 break;
             }
-            if !flight.can_fast_forward(brake) {
+            if flight.rate() > flight.max_rate(brake) {
                 flight.rate_index = 0;
                 break;
             }
@@ -443,19 +440,32 @@ impl Flight {
         RATES[self.rate_index as usize].0
     }
 
-    fn can_fast_forward(&self, brake: bool) -> bool {
-        self.phase == Phase::Airborne && self.altitude >= 65. && self.return_turn == 0. && !brake
+    fn max_rate(&self, brake: bool) -> u8 {
+        if brake || self.return_turn != 0. {
+            return 1;
+        }
+        match self.phase {
+            Phase::Airborne if self.altitude >= 65. => 20,
+            // carry the runway setting through rotation, but protect low approaches.
+            Phase::Airborne if self.departure => 4,
+            Phase::Ready | Phase::Rolling | Phase::Landed => 4,
+            _ => 1,
+        }
     }
 
     fn select_rate(&mut self, input: &Input, brake: bool) {
-        if !self.can_fast_forward(brake) {
+        let limit = self.max_rate(brake);
+        if limit == 1 {
             self.rate_index = 0;
-        } else if let Some(index) = RATES.iter().position(|&(_, action)| input.pressed(action)) {
+        } else if let Some(index) = RATES
+            .iter()
+            .position(|&(rate, action)| rate <= limit && input.pressed(action))
+        {
             self.rate_index = index as u8;
         } else if input.pressed("slower") {
             self.rate_index = self.rate_index.saturating_sub(1);
-        } else if input.pressed("faster") {
-            self.rate_index = (self.rate_index + 1).min(RATES.len() as u8 - 1);
+        } else if input.pressed("faster") && self.rate() < limit {
+            self.rate_index += 1;
         }
     }
 
@@ -480,7 +490,7 @@ impl Flight {
             self.runway,
             self.gear(),
             self.rate(),
-            u8::from(self.can_fast_forward(brake)),
+            self.max_rate(brake),
         )
     }
 

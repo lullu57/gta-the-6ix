@@ -51,8 +51,73 @@ fn fast_forward_matches_the_same_flight_time_at_normal_speed() {
         fast.run(500.);
         normal.run(500. * rate);
         let p = flight(&fast);
-        assert_eq!(&p[14..], &[rate as f32, 1.]);
+        assert_eq!(&p[14..], &[rate as f32, 20.]);
         assert_eq!(&p[..14], &flight(&normal)[..14], "{key}");
+    }
+}
+
+#[test]
+fn runway_rates_match_normal_physics_and_carry_into_climb() {
+    for airport in ["KeyY", "KeyP"] {
+        let mut fast = game();
+        let mut normal = game();
+        for g in [&mut fast, &mut normal] {
+            tap(g, airport);
+            assert_eq!(&flight(g)[14..], &[1., 4.]);
+        }
+        for (key, rate) in [
+            ("BracketRight", 2.),
+            ("BracketRight", 4.),
+            ("BracketRight", 4.),
+            ("Digit6", 4.),
+            ("BracketLeft", 2.),
+            ("Digit0", 1.),
+            ("Digit3", 4.),
+        ] {
+            tap(&mut fast, key);
+            assert_eq!(&flight(&fast)[14..], &[rate, 4.], "{airport} {key}");
+        }
+        fast.key_down("KeyW");
+        normal.key_down("KeyW");
+        let mut rolling = false;
+        let mut climbing = false;
+        for _ in 0..18 {
+            fast.run(500.);
+            normal.run(2000.);
+            let p = flight(&fast);
+            assert_eq!(&p[..14], &flight(&normal)[..14], "{airport} {p:?}");
+            assert_eq!(p[14], 4.);
+            if p[1] >= 65. {
+                assert_eq!(p[15], 20.);
+                break;
+            }
+            assert_eq!(p[15], 4.);
+            rolling |= p[9] == 1. && p[6] > 0.;
+            climbing |= p[9] == 2. && p[1] > 0.;
+        }
+        assert!(rolling && climbing && flight(&fast)[1] >= 65.);
+        tap(&mut fast, "Digit6");
+        assert_eq!(flight(&fast)[14], 20.);
+    }
+}
+
+#[test]
+fn brake_resets_runway_time_and_releases_even_when_parked() {
+    let mut g = game();
+    tap(&mut g, "KeyF");
+    for moving in [false, true] {
+        tap(&mut g, "Digit3");
+        if moving {
+            g.hold("KeyW", 500.);
+            assert!(flight(&g)[6] > 0.);
+        }
+        assert_eq!(&flight(&g)[14..], &[4., 4.]);
+        g.key_down("Space");
+        tap(&mut g, "BracketRight");
+        assert_eq!(&flight(&g)[14..], &[1., 1.]);
+        g.key_up("Space");
+        g.run(34.);
+        assert_eq!(&flight(&g)[14..], &[1., 4.]);
     }
 }
 
@@ -61,9 +126,9 @@ fn rate_steps_clamp_and_only_apply_to_the_current_flight() {
     let mut g = game();
     tap(&mut g, "KeyF");
     tap(&mut g, "Digit6");
-    assert_eq!(&flight(&g)[14..], &[1., 0.]);
+    assert_eq!(&flight(&g)[14..], &[1., 4.]);
     g.hold("KeyW", 24500.);
-    assert_eq!(&flight(&g)[14..], &[1., 1.]);
+    assert_eq!(&flight(&g)[14..], &[1., 20.]);
     for rate in [2., 4., 8., 10., 20., 20.] {
         tap(&mut g, "BracketRight");
         assert_eq!(flight(&g)[14], rate);
@@ -83,7 +148,7 @@ fn rate_steps_clamp_and_only_apply_to_the_current_flight() {
     tap(&mut g, "KeyF");
     assert_eq!(published(&g, "flight"), "");
     tap(&mut g, "KeyF");
-    assert_eq!(&flight(&g)[14..], &[1., 0.]);
+    assert_eq!(&flight(&g)[14..], &[1., 4.]);
 }
 
 #[test]
@@ -104,7 +169,7 @@ fn fast_forward_stops_on_braking_descent_below_65m_stall_or_turnback() {
             }
         }
         let p = flight(&g);
-        assert_eq!(&p[14..], &[1., 0.], "{key:?} {p:?}");
+        assert_eq!(&p[14..], &[1., 1.], "{key:?} {p:?}");
         match key {
             Some("Space") => assert!(p[1] > 65. && p[9] == 2.),
             Some("ArrowDown") => assert!(p[1] < 65. && p[9] == 2.),
@@ -225,7 +290,9 @@ fn assisted_approach_lands_stops_and_can_depart_again_at_both_airports() {
         assert_eq!(end[9], 4., "{end:?}");
         assert!(end[1] == 0. && end[6] == 0. && end[7] == 0. && end[8] == 0.);
         assert_eq!(&end[11..13], &start[11..13]);
-        g.hold("KeyW", takeoff_time);
+        tap(&mut g, "Digit3");
+        assert_eq!(&flight(&g)[14..], &[4., 4.]);
+        g.hold("KeyW", takeoff_time / 4.);
         assert_eq!(flight(&g)[9], 2., "{:?} after {end:?}", flight(&g));
     }
 }

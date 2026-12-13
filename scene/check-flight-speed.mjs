@@ -38,12 +38,25 @@ try {
   await key.press("6");
   await press(toggle);
   await rate(1);
-  assert.equal(await panel.locator("button:disabled").count(), 6);
+  assert.deepEqual(await panel.locator("button:enabled").allTextContents(), ["1×", "2×", "4×"]);
+  assert.deepEqual(await panel.locator("button:disabled").allTextContents(), ["8×", "10×", "20×"]);
   await shot("ground");
-  await press(toggle);
+  await press(panel.locator('[data-rate="2"]'));
+  await rate(2);
+  await key.press("]");
+  await rate(4);
+  await key.press("]");
+  await key.press("6");
+  await rate(4);
   await key.down("w");
-  await page.waitForFunction(() => plane()[1] > 100 && plane()[15] === 1, null, { timeout: 60000 });
+  await page.waitForFunction(() => plane()[9] === 1 && plane()[6] > 2);
+  await rate(4);
+  await shot("rolling");
+  await page.waitForFunction(() => plane()[1] > 100 && plane()[15] === 20, null, { timeout: 15000 });
   await key.up("w");
+  await rate(4);
+  await key.press("0");
+  await rate(1);
   await key.press("]");
   await rate(2);
   await key.press("[");
@@ -82,7 +95,7 @@ try {
   await toggle.waitFor({ state: "hidden" });
   assert.equal(await page.getByTestId("flight").textContent(), "");
   assert.deepEqual(errors, []);
-  console.log(url, "Passed takeoff, speed selection, cockpit, braking and return to street.");
+  console.log(url, "Passed runway limit, accelerated takeoff, cruise, cockpit, braking and return to street.");
 } catch (error) {
   await shot("failure");
   console.error(errors, await page.getByTestId("flight").textContent({ timeout: 1000 }).catch(() => null));

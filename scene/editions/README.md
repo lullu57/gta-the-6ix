@@ -47,7 +47,7 @@ For the night approach, set the clock to **Night** and the weather to **Clear**.
 
 Hold **W** through liftoff. **W/S** change throttle, **A/D** steer or bank and the up and down arrows control pitch. **C** cycles cameras. **L** starts the landing approach. Hold **Space** through touchdown until stopped, then press **F** to leave on foot at the terminal and **E** to get into the car. Leaving flight early with **F** returns you to your previous ground position.
 
-At 65 m or higher, click the multiplier beside the compass to choose **1×, 2×, 4×, 8×, 10× or 20×**. Press **[** to slow down, **]** to speed up and **0** to restore normal time. See [flight controls](../../README.md#flying) for gamepad and phone shortcuts. Each game keeps its own flight boundaries.
+Click the multiplier beside the compass to choose **1×, 2× or 4×** while parked, on the runway or during the initial climb. At 65 m, **8×, 10× and 20×** also become available. Press **[** to slow down, **]** to speed up and **0** to restore normal time. Braking returns you to **1×**. See [flight controls](../../README.md#flying) for gamepad and phone shortcuts. Each game keeps its own flight boundaries.
 
 ### Local aircraft
 
