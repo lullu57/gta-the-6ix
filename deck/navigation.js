@@ -41,33 +41,80 @@ export function navigation(button, district, region) {
   const density = Math.min(2, 3200 / Math.max(width, height));
   atlas.width = Math.ceil(width * density);
   atlas.height = Math.ceil(height * density);
-  const pen = atlas.getContext("2d");
-  pen.setTransform(density, 0, 0, density, density * west, -density * north);
-  pen.fillStyle = "#142334";
-  pen.fillRect(-west, north, width, height);
-  function path(points) {
-    pen.beginPath();
-    for (const [x, z] of points) pen.lineTo(-z, x);
-  }
-  for (const [areas, ink] of [
+  // the inset uses one bitmap. when pixels become visible, redraw only the
+  // shapes covering the viewport at the actual screen resolution.
+  const layers = [
     [parks, "#244b43"],
     [buildings, "#2b3c4d"],
     [water, "#174968"],
-  ]) {
-    pen.fillStyle = ink;
-    for (const poly of areas) {
-      path(poly);
-      pen.fill();
+    [roads, "#8396a6"],
+  ];
+  function visible(shapes, camera, w, h) {
+    if (!camera) return shapes;
+    if (!shapes.length) return [];
+    let cells = index.get(shapes);
+    if (!cells) {
+      cells = spatialGrid(200);
+      for (const shape of shapes) {
+        let n = Infinity,
+          e = Infinity,
+          s = -Infinity,
+          west = -Infinity;
+        for (const [x, z] of shape.points ?? shape) {
+          n = Math.min(n, x);
+          s = Math.max(s, x);
+          e = Math.min(e, z);
+          west = Math.max(west, z);
+        }
+        const pad = shape.width ?? 0;
+        cells.add(n - pad, e - pad, s + pad, west + pad, shape);
+      }
+      index.set(shapes, cells);
+    }
+    const nw = camera.point(0, 0),
+      se = camera.point(w, h);
+    return new Set(cells.overlap(nw.x, se.z, se.x, nw.z));
+  }
+  const index = new Map();
+  function surface(pen, camera, w, h) {
+    function path(points) {
+      pen.beginPath();
+      for (const [x, z] of points) pen.lineTo(-z, x);
+    }
+    pen.fillStyle = "#142334";
+    pen.fillRect(-west, north, width, height);
+    pen.lineJoin = pen.lineCap = "round";
+    for (const [shapes, ink] of layers) {
+      pen.fillStyle = pen.strokeStyle = ink;
+      for (const shape of visible(shapes, camera, w, h)) {
+        if (shape.points) {
+          path(shape.points);
+          pen.lineWidth = shape.width;
+          pen.stroke();
+        } else {
+          path(shape);
+          pen.fill();
+        }
+      }
+    }
+    if (place.flight && !place.regional) {
+      for (const lane of carriageways) {
+        path(lane);
+        pen.lineWidth = 10;
+        pen.strokeStyle = "#172435";
+        pen.stroke();
+        pen.lineWidth = 6;
+        pen.strokeStyle = "#d8ab61";
+        pen.stroke();
+      }
     }
   }
-  pen.lineJoin = pen.lineCap = "round";
+  const pen = atlas.getContext("2d");
+  pen.setTransform(density, 0, 0, density, density * west, -density * north);
+  surface(pen);
   const streets = new Map(),
     nearby = spatialGrid(64);
   for (const road of roads) {
-    path(road.points);
-    pen.lineWidth = road.width;
-    pen.strokeStyle = "#8396a6";
-    pen.stroke();
     for (let i = 1; i < road.points.length; i++) {
       const [x, z] = road.points[i - 1],
         [x1, z1] = road.points[i];
@@ -84,17 +131,6 @@ export function navigation(button, district, region) {
         Math.max(z, z1) + 32,
         segment,
       );
-    }
-  }
-  if (place.flight && !place.regional) {
-    for (const lane of carriageways) {
-      path(lane);
-      pen.lineWidth = 10;
-      pen.strokeStyle = "#172435";
-      pen.stroke();
-      pen.lineWidth = 6;
-      pen.strokeStyle = "#d8ab61";
-      pen.stroke();
     }
   }
   function street(pose) {
@@ -193,7 +229,16 @@ export function navigation(button, district, region) {
     ctx.fillRect(0, 0, w, h);
     explorer?.base(ctx, { w, h, scale, X, Y }, detail);
     if (detail) {
-      ctx.drawImage(atlas, left, top, width * scale, height * scale);
+      if (camera && scale * dpr > density * 1.25) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(left, top, width * scale, height * scale);
+        ctx.clip();
+        ctx.translate(X(0), Y(0));
+        ctx.scale(scale, scale);
+        surface(ctx, camera, w, h);
+        ctx.restore();
+      } else ctx.drawImage(atlas, left, top, width * scale, height * scale);
       ctx.strokeStyle = "#eebd80";
       ctx.lineWidth = 1.5;
       ctx.setLineDash([5, 4]);
