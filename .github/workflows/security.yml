@@ -1,0 +1,90 @@
+name: Pre-production security
+
+on:
+  pull_request:
+  push:
+    branches: ["**"]
+  merge_group:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  audit:
+    name: Dependency advisories (${{ matrix.project }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [hosting, scene]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /${{ matrix.project }}/package.json
+            /${{ matrix.project }}/bun.lock
+      - name: Check the locked runtime and development dependencies
+        shell: bash
+        env:
+          PROJECT: ${{ matrix.project }}
+          BUN_IMAGE: oven/bun:1.4.5-debian@sha256:3dddea58e1f8f2240eca906b023fedb944f9a8352515a35309fd0c879fe00aaa
+        run: |
+          set -euo pipefail
+          # read blobs directly so the networked container never follows checkout symlinks.
+          umask 022
+          inputs="$RUNNER_TEMP/manifests"
+          mkdir "$inputs"
+          git show "HEAD:$PROJECT/package.json" > "$inputs/package.json"
+          git show "HEAD:$PROJECT/bun.lock" > "$inputs/bun.lock"
+          marker=$(cat /proc/sys/kernel/random/uuid)
+          echo "::stop-commands::$marker"
+          trap 'echo "::$marker::"' EXIT
+          docker run --rm --user 1000:1000 --read-only \
+            --cap-drop ALL --security-opt no-new-privileges \
+            --cpus 1 --memory 512m --memory-swap 512m --pids-limit 96 \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=32m --env HOME=/tmp \
+            --mount "type=bind,src=$inputs,dst=/audit,readonly" --workdir /audit \
+            --entrypoint /usr/local/bin/bun "$BUN_IMAGE" audit --audit-level=low
+
+  regression:
+    name: Offline hosting, multiplayer and browser tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the same isolated suite as the local release check
+        shell: bash
+        run: |
+          set -euo pipefail
+          # treat test output as log text, including strings that resemble runner commands.
+          marker=$(cat /proc/sys/kernel/random/uuid)
+          echo "::stop-commands::$marker"
+          trap 'echo "::$marker::"' EXIT
+          bash hosting/security/test.sh
+          bash hosting/security/browser-test.sh
+
+  gate:
+    name: Security gate
+    if: ${{ always() }}
+    needs: [audit, regression]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require both lockfile checks and the offline suite
+        shell: bash
+        env:
+          ADVISORIES: ${{ needs.audit.result }}
+          REGRESSION: ${{ needs.regression.result }}
+        run: |
+          printf 'Dependency advisories (hosting and scene) %s\nOffline regression suite %s\n' \
+            "$ADVISORIES" "$REGRESSION" >> "$GITHUB_STEP_SUMMARY"
+          [[ "$ADVISORIES" == success && "$REGRESSION" == success ]]
