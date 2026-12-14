@@ -1,3 +1,4 @@
+import { spatialGrid } from "./spatial.js";
 import { place } from "./location.js";
 // all distances are metres. local x points south, and local z points west.
 export const start = place.start;
@@ -25,11 +26,21 @@ function projection(a, b, point) {
 }
 
 export function streetGraph(roads) {
-  const nodes = new Map();
+  const nodes = [];
+  const columns = new Map();
+  const grid = spatialGrid(64);
   function node(point) {
-    const key = point.join(",");
-    if (!nodes.has(key)) nodes.set(key, { point, edges: [] });
-    return nodes.get(key);
+    const [x, z] = point;
+    let column = columns.get(x);
+    if (!column) columns.set(x, column = new Map());
+    let n = column.get(z);
+    if (!n) {
+      n = { point, edges: [], order: nodes.length };
+      nodes.push(n);
+      column.set(z, n);
+      grid.add(x, z, x, z, n);
+    }
+    return n;
   }
   function connect(a, b, name) {
     const length = distance(a.point, b.point);
@@ -52,35 +63,45 @@ export function streetGraph(roads) {
   function nearest(point) {
     let best,
       limit = Infinity;
-    for (const n of nodes.values()) {
+    function check(n) {
       const d = distance(n.point, point);
-      if (d < limit) {
+      if (d < limit || (d === limit && n.order < best.order)) {
         best = n;
         limit = d;
       }
     }
+    const [x, z] = point;
+    for (const n of grid.overlap(x - 64, z - 64, x + 64, z + 64)) check(n);
+    // Beyond this radius an unvisited cell could have a closer node.
+    if (limit > 64) for (const n of nodes.values()) check(n);
     return best;
   }
   function leg(from, to) {
     const source = nearest(from),
       end = nearest(to);
+    if (!source || !end) return null;
     const cost = new Map([[source, 0]]),
       previous = new Map(),
-      open = [source],
-      queued = new Set(open);
-    // shortest route over shared street nodes, following one-way carriageways.
-    for (let i = 0; i < open.length; i++) {
-      const current = open[i];
-      queued.delete(current);
+      open = [{ node: source, score: 0, priority: 0 }];
+    // A* with straight-line distance, a lower bound on every street path.
+    // Keep the smallest estimate at the end. Skip superseded entries.
+    while (open.length) {
+      const { node: current, score } = open.pop();
+      if (current === end) break;
+      if (cost.get(current) !== score) continue;
       for (const { next, name, length } of current.edges) {
-        const score = cost.get(current) + length;
-        if (score >= (cost.get(next) ?? Infinity)) continue;
-        cost.set(next, score);
+        const candidate = score + length;
+        if (candidate >= (cost.get(next) ?? Infinity)) continue;
+        cost.set(next, candidate);
         previous.set(next, { node: current, name });
-        if (!queued.has(next)) {
-          open.push(next);
-          queued.add(next);
+        const priority = candidate + distance(next.point, end.point);
+        let lo = 0, hi = open.length;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (open[mid].priority > priority) lo = mid + 1;
+          else hi = mid;
         }
+        open.splice(lo, 0, { node: next, score: candidate, priority });
       }
     }
     if (!cost.has(end)) return null;
