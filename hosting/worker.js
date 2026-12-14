@@ -16,7 +16,8 @@ export { DriveDistrict } from "./district.js";
 
 const flights = flightFeed();
 const pages = new Set(["/play/", "/controller/"]);
-const starts = new Set(place.starts.map(({ id }) => "/play/?start=" + encodeURIComponent(id)));
+const startPath = id => id ? "/play/?start=" + encodeURIComponent(id) : "/play/";
+const starts = new Map(place.starts.map(start => [startPath(start.id), start]));
 const publicAssets = new Set(landing);
 const controller = new Set(["/controller/controller.css", "/controller/controller.js", "/controller/link.js"]);
 const privateHeaders = {
@@ -37,6 +38,16 @@ function destination(path) {
 function entry(env, next, player) {
   const state = { ...providers(env), next, player: player && publicPlayer(player) };
   if (player) {
+    state.spawns = place.spawns.map(spot => ({ ...spot, path: startPath(spot.id) }));
+    // keep a shared walk, metro ride or flight selected until the driver changes it.
+    const linked = starts.get(next);
+    if (linked && !state.spawns.some(spot => spot.path === next)) {
+      state.spawns.unshift({
+        path: next,
+        title: linked.site?.title ?? (linked.station ? "Union Station" : "Billy Bishop Airport"),
+        street: linked.site?.walk ? "On foot" : linked.station ? "Subway" : linked.departure ? "Flight" : "Drive",
+      });
+    }
     state.edition = driverReward(player.number);
     state.memberSince = new Intl.DateTimeFormat("en-CA", {
       timeZone: "America/Toronto", year: "numeric", month: "long",

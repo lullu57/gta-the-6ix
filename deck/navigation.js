@@ -6,18 +6,14 @@ import { mobile } from "./mobile.js";
 import { eventColor } from "./events.js";
 import { spatialGrid } from "./spatial.js";
 import { flightChart } from "./flight-deck.js";
-import { shortName as abbreviate, eaton } from "./routes.js";
+import { shortName as abbreviate } from "./routes.js";
 const landmarks = place.landmarks ?? [
-  [...eaton, "Eaton Centre"],
   [-209, -357, "CN Tower"],
   [-92, -192, "Rogers Centre"],
   [-53.11, -1179.74, "Island ferry"],
   ...approaches.map(({ x, z, name }) => [x, z, name]),
-  [-1118.77, -2557.4, "Distillery"],
-  [-1568.6, 854.67, "Kensington"],
+  ...place.sights.map(({ road, label, title }) => [road.x, road.z, label ?? title]),
   [-3020.84, 183.1, "ROM"],
-  [-2508.92, 36, "Queen’s Park"],
-  [-2200.4, 439.2, "U of T"],
   [-897.44, -1640.67, "St. Lawrence"],
 ];
 
@@ -181,6 +177,7 @@ export function navigation(button, district, region) {
       last.regionalRoute === regionalRoute &&
       last.route === nav.route &&
       last.pins === nav.pins &&
+      last.sight === nav.sight &&
       last.selected === nav.selected &&
       !nav.rivals &&
       !last.rivals &&
@@ -204,6 +201,7 @@ export function navigation(button, district, region) {
       route: nav.route,
       gate: nav.next,
       pins: nav.pins,
+      sight: nav.sight,
       selected: nav.selected,
       rivals: nav.rivals,
     };
@@ -348,8 +346,19 @@ export function navigation(button, district, region) {
       }
     }
     targets.length = 0;
+    const sight = full && nav.sight;
     for (const [x, z, title] of landmarks) {
       if (!detail || X(z) < 0 || X(z) > w || Y(x) < 0 || Y(x) > h) continue;
+      if (sight) {
+        if (x !== sight.road.x || z !== sight.road.z) continue;
+        ctx.beginPath();
+        ctx.arc(X(z), Y(x), 10, 0, Math.PI * 2);
+        ctx.fillStyle = "#ffcf7955";
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#ffcf79";
+        ctx.stroke();
+      }
       ctx.beginPath();
       ctx.arc(X(z), Y(x), 3, 0, Math.PI * 2);
       ctx.fillStyle = "#ffcf79";
@@ -359,7 +368,15 @@ export function navigation(button, district, region) {
         const half = ctx.measureText(title).width / 2;
         const px = Math.max(half + 6, Math.min(w - half - 6, X(z)));
         const below = title === "Rogers Centre" || (w < 520 && ["U of T", "St. Lawrence"].includes(title));
-        const py = Y(x) + (below ? 17 : -10);
+        // keep neighbouring names independently tappable on narrow maps.
+        const offsets = sight ? [-19, 26] : below ? [17, -10, 35, -28] : [-10, -28, 17, 35];
+        const offset = offsets.find((dy) => {
+          const y = Y(x) + dy;
+          return y >= 13 && y < h - 3 &&
+            !targets.some((t) => Math.abs(t.px - px) < half + t.half + 5 && Math.abs(t.py - y) < 17);
+        });
+        if (offset === undefined) continue;
+        const py = Y(x) + offset;
         targets.push({ px, py, half, x, z, title });
         labelAt(title, px, py, "#ffdc97");
       }

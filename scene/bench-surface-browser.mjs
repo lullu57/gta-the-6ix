@@ -24,20 +24,21 @@ try {
     const path=scene.getObjectByName('path');
     const versions=[(await import('/baseline.js')).surfaceHeight,(await import('/spatial.js')).surfaceHeight];
     const times=[[],[]],first=[];
-    let sum=0;
+    const samples=[];
     for(let j=0;j<26;j++){
       for(const i of j%2?[1,0]:[0,1]){
         const source = new Scene();
         source.add(path.clone());
         const start=performance.now();
         const h=versions[i](source);
-        sum+=h(21.745,-268.604);
+        samples[i]=h(21.745,-268.604);
         const elapsed=performance.now()-start;
         if(!j)first.push(elapsed);
         if(j>=5)times[i].push(elapsed);
       }
     }
+    if(samples[0]!==samples[1]) throw Error("Spawn heights differ");
     const [before,after]=times.map(t=>t.sort((a,b)=>a-b)[10]);
-    return {before,after,speedup:before/after,first,sum};
+    return {before,after,speedup:before/after,first,spawnHeight:samples[0]};
   }));
 }finally{await browser.close()}

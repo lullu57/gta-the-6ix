@@ -563,8 +563,10 @@ export function createAtlas({
         const [outbound, inbound] = selectedRunways();
         depart(op, op === "fly" ? outbound : inbound, Number(aircraft.value));
       }
-      if (op === "cruise" && inBounds(selected))
-        depart("cruise", selected.x, selected.z, p?.heading || 0, 1400);
+      if (op === "cruise" && inBounds(selected)) {
+        const bearing = selected.custom ? null : data.flyoverHeadings?.[selected.name];
+        depart("cruise", selected.x, selected.z, bearing ?? p?.heading ?? 0, 1400);
+      }
       if (op === "drive" && access) {
         const start = !selected.custom && data.driveStarts?.[selected.name];
         if (start) return depart("drive", ...start);

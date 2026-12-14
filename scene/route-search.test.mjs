@@ -19,3 +19,13 @@ test("nearest ties at cell boundaries retain insertion order", () => {
   expect(plan([64, 0], [53, 0]).length).toBe(12);
   expect(streetGraph([])([1, 2], [3, 4])).toBeNull();
 });
+
+test("only identical endpoints join roads inside one snap cell", () => {
+  const plan = streetGraph([
+    { points: [[0, 0], [0, 10]], name: "North" },
+    { points: [[0, 10], [10, 10]], name: "Cross" },
+    { points: [[0, 10.001], [0, 20]], name: "Unconnected" },
+  ]);
+  expect(plan([0, 0], [10, 10]).points).toEqual([[0, 0], [0, 10], [10, 10]]);
+  expect(plan([0, 0], [0, 20])).toBeNull();
+});

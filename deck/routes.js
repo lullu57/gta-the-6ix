@@ -27,24 +27,17 @@ function projection(a, b, point) {
 
 export function streetGraph(roads) {
   const nodes = [];
-  const columns = new Map();
   const grid = spatialGrid(64);
   function node(point) {
     const [x, z] = point;
-    let column = columns.get(x);
-    if (!column) columns.set(x, column = new Map());
-    let n = column.get(z);
-    if (!n) {
-      n = { point, edges: [], order: nodes.length };
-      nodes.push(n);
-      column.set(z, n);
-      grid.add(x, z, x, z, n);
-    }
+    // Reuse the snap grid for exact point identity. Streets sharing one
+    // endpoint must connect, but nearby points in the same cell stay distinct.
+    for (const n of grid.at(x, z))
+      if (n.point[0] === x && n.point[1] === z) return n;
+    const n = { point, edges: [], order: nodes.length };
+    nodes.push(n);
+    grid.add(x, z, x, z, n);
     return n;
-  }
-  function connect(a, b, name) {
-    const length = distance(a.point, b.point);
-    if (length > 0.01) a.edges.push({ next: b, name, length });
   }
   for (const { points, name, one } of roads) {
     for (let i = 1; i < points.length; i++) {
@@ -54,8 +47,11 @@ export function streetGraph(roads) {
       const steps = Math.ceil(distance(a, b) / 16);
       for (let j = 1; j <= steps; j++) {
         const to = node(j === steps ? b : between(a, b, j / steps));
-        connect(from, to, name);
-        if (!one) connect(to, from, name);
+        const length = distance(from.point, to.point);
+        if (length > 0.01) {
+          from.edges.push({ next: to, name, length });
+          if (!one) to.edges.push({ next: from, name, length });
+        }
         from = to;
       }
     }

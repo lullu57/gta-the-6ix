@@ -1,4 +1,11 @@
 import { place } from "./location.js";
+
+function sightseeing(...ids) {
+  return ids.map((id) => {
+    const { x, z } = place.sights.find((site) => site.id === id).road;
+    return [x, z];
+  });
+}
 // ordered control points on the downtown street graph. race grids face the first gate.
 const entries = place.entries ?? [
   {
@@ -188,6 +195,46 @@ const entries = place.entries ?? [
       [-1385, -1269],
     ],
   },
+  {
+    id: "bitondos",
+    name: "Bitondo’s Pizza Run",
+    district: "Little Italy",
+    type: "delivery",
+    limit: 210,
+    pickup: place.pizzeria.title,
+    dropoff: place.destinationName,
+    objective: "Pizza on board",
+    success: "Pizza delivered",
+    brief:
+      "Stop at 11 Clinton Street for two hot pies. Turn right on College and get them to the Eaton Centre. Brake inside the last gate to deliver.",
+    points: [
+      [-1463.84, 1757.43],
+      [place.pizzeria.x, place.pizzeria.z],
+      place.destination,
+    ],
+  },
+  {
+    id: "campus",
+    name: "Campus Shuttle",
+    district: "University of Toronto",
+    type: "shuttle",
+    limit: 240,
+    brief: "Leave St. George Street for TMU. Stop on Yonge at the Student Learning Centre, pick up the Kerr Hall crew on Church, then drop everyone at Allan Gardens.",
+    dropoff: "Allan Gardens",
+    success: "Class trip complete",
+    points: sightseeing("uoft", "tmu", "lake-devo", "allan-gardens"),
+  },
+  {
+    id: "boardwalk",
+    name: "Beach to Berczy",
+    district: "HTO Park",
+    type: "shuttle",
+    limit: 165,
+    brief: "Head east from HTO Park. Stop at Harbourfront Centre to collect the dog walkers, then bring them to Berczy Park on Wellington.",
+    dropoff: "Berczy Park",
+    success: "Walkers delivered",
+    points: sightseeing("hto", "harbourfront", "berczy"),
+  },
 ];
 
 export function cityEvents(directions, catalog = entries) {
@@ -196,7 +243,7 @@ export function cityEvents(directions, catalog = entries) {
     const route = directions(...(laps === 2 ? [...points, ...points.slice(1)] : points));
     if (!route) throw new Error("Disconnected event: " + entry.id);
     const stops = [];
-    if (entry.type === "shuttle") {
+    if (entry.type === "shuttle" || entry.pickup) {
       for (const point of points.slice(1, -1)) {
         const at = route.closest(point).along;
         route.gates = route.gates.filter((gate) => Math.abs(at - gate) > 38);
@@ -205,6 +252,7 @@ export function cityEvents(directions, catalog = entries) {
       route.gates.push(...stops);
       route.gates.sort((a, b) => a - b);
     }
+    if (entry.dropoff) stops.push(route.length);
     const [x, z] = route.at(0);
     return {
       ...entry,
@@ -357,9 +405,9 @@ export function eventRun(course) {
     const at = route.gates[run.passed],
       [x, z] = route.at(at);
     const delta = Math.hypot(pose.x - x, pose.z - z);
-    const pickup = stops.includes(at);
-    run.stop = pickup && delta <= 45;
-    if (delta > 11 || (pickup && speed > 0.6)) return;
+    const mustStop = stops.includes(at);
+    run.stop = mustStop && delta <= 45;
+    if (delta > 11 || (mustStop && speed > 0.6)) return;
     run.stop = false;
     if (++run.passed === route.gates.length) finish();
   }

@@ -11,4 +11,4 @@ The game pools all observed dates and locations by recorded hour. Each hour's su
 
 NYC Open Data's [public access policy](https://cityofnewyork.github.io/opendatatsm/publicpolicies.html) describes reuse under Administrative Code § 23-502(d). The game includes derived aggregates and gameplay adjustments. The City does not endorse or validate the simulation. Run `bun scene/editions/activity/surveys.mjs` to repeat the two public queries and compare their results against the bundled snapshot.
 
-Beirut and Dubai use authored profiles. They model morning and evening commutes, busier sidewalks near sunset and a midday dip in outdoor walking in Dubai. These are gameplay assumptions. No numeric traffic or pedestrian measurements are attributed to either city.
+Beirut, Calgary, Dubai and San Francisco use authored profiles. They model morning and evening commutes, busier sidewalks near sunset and a midday dip in outdoor walking in Dubai. These times and densities are gameplay assumptions.

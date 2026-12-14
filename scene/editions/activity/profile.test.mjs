@@ -1,10 +1,13 @@
 import { expect, test } from "bun:test";
-import { copyFile, mkdtemp, rm } from "node:fs/promises";
+import { copyFile, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 // the regional build places shared modules and the selected city in one deck.
 const scene = join(import.meta.dir, "../..");
+const shared = (await readdir(join(scene, "../deck"))).filter(
+  (name) => name.endsWith(".js") && name !== "location.js",
+);
 const focus = { x: 0, z: 0, speed: 0, carX: 110, carZ: 110, carHeading: 0, spectating: true };
 const paths = {
   walks: Array.from({ length: 10 }, (_, i) => [
@@ -14,29 +17,15 @@ const paths = {
   crossings: [],
 };
 
-for (const city of ["nyc", "beirut", "dubai", "sf"]) {
+for (const city of ["nyc", "beirut", "dubai", "sf", "calgary"]) {
   test(city + " applies local activity to traffic and to stable sidewalk occupants", async () => {
     const dir = await mkdtemp(join(tmpdir(), "city-activity-"));
     try {
       const stage = (source, name) => copyFile(join(scene, source, name), join(dir, name));
+      // match the build order so new material imports also resolve in the test deck.
+      await Promise.all(shared.map((file) => stage("../deck", file)));
       await stage("editions/world", "activity-profile.js");
       for (const file of ["location.js", "signs.js", "courses.js"]) await stage(city, file);
-      for (const file of [
-        "foot-traffic.js",
-        "walker-impacts.js",
-        "traffic-flow.js",
-        "surfaces.js",
-        "mobile.js",
-        "shopfronts.js",
-        "union-station.js",
-        "square-screens.js",
-        "nathan-phillips.js",
-        "waterfront.js",
-        "distillery.js",
-        "spatial.js",
-        "three.js",
-      ])
-        await stage("../deck", file);
       const { place } = await import(join(dir, "location.js"));
       const { activityAt } = await import(join(dir, "activity-profile.js"));
       const { demand } = await import(join(dir, "traffic-flow.js"));

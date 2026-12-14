@@ -1,0 +1,32 @@
+import * as courses from "./courses.js";
+import { citySigns } from "./signs.js";
+
+export const place = {
+  ...courses,
+  title: "Calgary Drive",
+  city: "Calgary",
+  plate: "Alberta",
+  prefixes: ["YYC", "BOW", "AB", "CAL", "YBW"],
+  slogan: "Wild Rose Country",
+  district: "Downtown Calgary",
+  key: "calgary-drive",
+  latitude: 51.047,
+  longitude: -114.064,
+  timeZone: "America/Edmonton",
+  startHour: 10.5,
+  roadFog: 0.00059,
+  routeLabel: "Calgary Tower",
+  intro: [0.33, 0.11],
+  tower: [300.2, -60.5, 190.8],
+  towerName: "Calgary Tower",
+  taxis: false,
+  flight: true,
+  mountainHeading: Math.PI,
+  regional: true,
+  utcOffset: -6,
+  rail: false,
+  surveys: false,
+  ghosts: false,
+  citySigns,
+  scenery: async (context) => (await import("./rockies.js")).rockies(context),
+};

@@ -1,6 +1,8 @@
 import { mobile } from "./mobile.js";
 import * as T from "./three.js";
 import { shopfronts } from "./shopfronts.js";
+import { bitondosMaterials } from "./bitondos.js";
+import { destinationMaterials } from "./destinations.js";
 import { unionStation } from "./union-station.js";
 import { nathanPhillipsMaterials } from "./nathan-phillips.js";
 import { waterfrontMaterials } from "./waterfront.js";
@@ -493,6 +495,8 @@ export function applyMaterials(model, maps, citySigns) {
     Object.assign(settings, nathanPhillipsMaterials(model));
     Object.assign(settings, waterfrontMaterials(canvasMap, randomStream));
     Object.assign(settings, distilleryMaterials(canvasMap, randomStream, surface));
+    Object.assign(settings, bitondosMaterials(canvasMap, randomStream));
+    Object.assign(settings, destinationMaterials(canvasMap, randomStream));
     settings.granite = surface("paving", 0x858489, 0.28);
     settings.sankofalight = { color: 0xfff8d9, emissive: 0xffecb2, emissiveIntensity: 1.8 };
     settings.sankofawater = {
