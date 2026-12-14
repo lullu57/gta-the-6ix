@@ -117,15 +117,23 @@ def ctrain(cache, rails):
 def westbound(roads, places, pin, road):
     # put the car on the westbound carriageway rather than relying on the
     # nearest lane of the divided highway or the direction of the previous trip.
-    _, x, z = next(p for p in places if p[0] == pin)
+    point = next(p for p in places if p[0] == pin)
+    _, x, z = point
     for name, width, layer, one, path in roads:
         if name != road or layer or not one:
             continue
-        for a, b in pairwise(zip(path[::2], path[1::2])):
+        for i, (a, b) in enumerate(pairwise(zip(path[::2], path[1::2]))):
+            if pin == ROCKIES and b == (x, z) and b[1] - a[1] > 450:
+                # insert an approach node before the exit ramp separates.
+                f = 380 / dist(a, b)
+                a = tuple(round(q + f * (p - q), 1) for p, q in zip(a, b))
+                path[2 * i + 2 : 2 * i + 2] = a
+                point[1:] = a
+                x, z = a
             if a == (x, z) and b[1] - z > 50:
                 length = dist(a, b)
                 dx, dz = (b[0] - x) / length, (b[1] - z) / length
-                offset = min(width / 4, 2.25)
+                offset = 1.8
                 return [
                     x + dx * 6 - dz * offset,
                     z + dz * 6 + dx * offset,
