@@ -34,11 +34,12 @@ test("www and insecure navigation preserve path and query, but never redirect fo
   }
 });
 
-test("all worlds use the shared account with a fixed, allowlisted return destination", async () => {
+test("city and project links redirect only to their fixed destinations", async () => {
   const account = next => "https://playthe6ix.com/account/?next=" + encodeURIComponent(next);
   const routes = [
     ["/toronto", account("/play/")],
     ["/account", account("/cities/")],
+    ["/github", "https://github.com/rami-maalouf/open-city-streets"],
     ["/contribute", "https://github.com/rami-maalouf/open-city-streets/blob/main/CONTRIBUTING.md"],
     ...["new-york", "dubai", "beirut", "san-francisco", "calgary"].map(city => ["/" + city, account("/worlds/" + city + "/")]),
   ];

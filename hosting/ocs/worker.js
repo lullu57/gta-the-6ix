@@ -1,8 +1,10 @@
 import { cityWaitlist } from "../city-waitlist.js";
 import { acceptProfile, gameLink, gameOrigin, hubPlayer } from "../hub-profile.js";
 
+const repository = "https://github.com/rami-maalouf/open-city-streets";
 const links = new Map([
-  ["/contribute", "https://github.com/rami-maalouf/open-city-streets/blob/main/CONTRIBUTING.md"],
+  ["/github", repository],
+  ["/contribute", repository + "/blob/main/CONTRIBUTING.md"],
 ]);
 const files = new Set(["/index.html", "/styles.css", "/app.js", "/globe.js", "/media/three-license.txt", "/cities.js", "/favicon.svg", "/robots.txt"]);
 const media = /^\/media\/(?:[\w-]+\/)*[\w-]+\.(?:avif|jpe?g|png|svg|webp|mp4|webm|vtt)$/;
