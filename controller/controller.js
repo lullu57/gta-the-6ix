@@ -268,7 +268,7 @@ function stopInput() {
 
 hold("#wheel", (event, start) => {
   if (tilt) disableTilt();
-  steer(event ? clamp((event.clientX - start.clientX) / ($("#wheel").clientWidth * 0.36)) : 0);
+  steer(event ? clamp((event.clientX - start.clientX) / ($("#wheel").clientWidth * 0.4)) : 0);
 });
 
 function stick(selector, move) {
@@ -354,7 +354,8 @@ function orientation(event) {
     notice("Tilt calibrated. Touch the wheel or stick to stop.");
     repeat();
   }
-  const axis = (delta) => Math.sign(delta) * clamp((Math.abs(delta) - 0.04) / 0.37, 0);
+  const range = state.mode === "drive" ? 0.42 : 0.37;
+  const axis = (delta) => Math.sign(delta) * clamp((Math.abs(delta) - 0.04) / range, 0);
   steer(axis(x - tilt.x), -axis(y - tilt.y));
   send();
 }

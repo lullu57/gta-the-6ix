@@ -508,7 +508,7 @@ fn sustained_left_turn_takes_down_the_lamp_at_bremner() {
     let vx = fields[1].parse::<f32>().unwrap();
     let vz = fields[2].parse::<f32>().unwrap();
     assert!(
-        (-12.0..-10.5).contains(&vx) && (5.0..6.5).contains(&vz),
+        (-12.5..-11.0).contains(&vx) && (4.0..5.5).contains(&vz),
         "{record}"
     );
     g.run(400.);

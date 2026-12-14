@@ -101,11 +101,14 @@ try {
   await shot("drive");
   const gas = await center("#gas");
   const wheel = await center("#wheel", 2);
+  const width = await page.locator("#wheel").evaluate((el) => el.clientWidth);
   await touch("touchStart", gas);
   await touch("touchStart", gas, wheel);
-  await touch("touchMove", gas, { ...wheel, x: wheel.x + 62 });
-  await eventually(() => frames.filter((f) => f.y === 1 && f.x > 0.5 && f.x < 1).length >= 3);
+  await touch("touchMove", gas, { ...wheel, x: wheel.x + width / 4 });
+  await eventually(() => frames.filter((f) => f.y === 1 && Math.abs(f.x - 0.625) < 0.01).length >= 3);
   await shot("steer");
+  await touch("touchMove", gas, { ...wheel, x: wheel.x + width * 0.45 });
+  await eventually(() => frames.at(-1).x === 1 && frames.at(-1).y === 1);
   await touch("touchCancel");
   await eventually(() => frames.at(-1).x === 0 && frames.at(-1).y === 0);
   await touch("touchStart", await center("#reverse"));
@@ -132,7 +135,9 @@ try {
     );
   await tilt(0);
   await tilt(20);
-  await eventually(() => frames.at(-1).x > 0.5);
+  await eventually(() => frames.at(-1).x > 0.7 && frames.at(-1).x < 0.74);
+  await tilt(-30);
+  await eventually(() => frames.at(-1).x === -1);
   await page.tap("#tilt-off");
   await eventually(() => frames.at(-1).x === 0);
 
