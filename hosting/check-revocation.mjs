@@ -2,19 +2,22 @@
 import assert from "node:assert/strict";
 import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
 import { expectSignIn, isLocal, signInLocally } from "./check-login.mjs";
+import { worldPages } from "./worlds.js";
 import { sharedPath } from "./shared-store.js";
 
 export async function checkRevocation(browser, hub = "http://localhost:9192", game = "http://127.0.0.1:9190") {
   assert([hub, game].every(url => isLocal(url) && new URL(url).origin === url), "local origins required");
-  const context = await browser.newContext({ serviceWorkers: "block" });
-  context.setDefaultTimeout(15000);
+  const [context, other] = await Promise.all([0, 1].map(() => browser.newContext({ serviceWorkers: "block" })));
   let step = "open the local account";
   try {
-    await context.route("**/*", route => [hub, game].includes(new URL(route.request().url()).origin)
-      ? route.continue() : route.abort());
+    for (const session of [context, other]) {
+      session.setDefaultTimeout(20000);
+      await session.route("**/*", route => [hub, game].includes(new URL(route.request().url()).origin)
+        ? route.continue() : route.abort());
+    }
     const account = await context.newPage();
-    const profile = async () => {
-      const response = await context.request.get(hub + "/api/player", { maxRedirects: 0 });
+    const profile = async (session = context) => {
+      const response = await session.request.get(hub + "/api/player", { maxRedirects: 0 });
       assert.equal(response.status(), 200);
       assert.match(response.headers()["cache-control"], /no-store/);
       return (await response.json()).player;
@@ -40,8 +43,16 @@ export async function checkRevocation(browser, hub = "http://localhost:9192", ga
     assert.equal(alias.status(), 307);
     const shared = alias.headers().location;
     assert(sharedPath.test(shared));
-    const assets = ["/app.wasm", "/worlds/calgary/app.wasm", "/deck/scenery/index.json", shared];
-    for (const path of assets) assert.equal((await head(path)).status(), 200);
+    const regions = Array.from(worldPages.keys(), path => path + "app.wasm");
+    const assets = ["/app.wasm", ...regions, "/deck/scenery/index.json", "/deck/three.js", shared];
+    for (const path of assets) assert.equal((await head(path)).status(), path === "/deck/three.js" ? 307 : 200);
+
+    step = "establish an independent signed-in browser";
+    const second = await other.newPage();
+    await second.goto(link.headers().location);
+    await signInLocally(second);
+    const independent = await profile(other);
+    assert(independent?.number > 0 && independent.number !== driver.number);
 
     // keep the socket in a separate same-origin tab so navigation cannot close it.
     step = "join the drive with the linked driver";
@@ -72,12 +83,15 @@ export async function checkRevocation(browser, hub = "http://localhost:9192", ga
     for (const path of assets) assert.equal((await head(path)).status(), 403);
     await account.goto(game + "/play/?online=1");
     await expectSignIn(account);
-    console.log("sign-out revoked the hub profile, live drive, game entry and private assets");
+    step = "verify the second driver still has independent access";
+    assert.deepEqual(await profile(other), independent);
+    assert.equal((await other.request.head(game + "/app.wasm", { maxRedirects: 0 })).status(), 200);
+    console.log("sign-out revoked the profile, live drive and all city assets, preserving the second driver");
   } catch (error) {
     // browser diagnostics may contain simulated codes and session data.
     throw Error("failed to " + step + " (" + error.name + ")");
   } finally {
-    await context.close();
+    await Promise.all([context.close(), other.close()]);
   }
 }
 
