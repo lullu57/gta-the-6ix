@@ -1,6 +1,6 @@
 # Open City Streets
 
-The [city hub](https://open-city-streets.ramim66809.workers.dev/) runs on its own Cloudflare Worker. It sends players to [Toronto](https://playthe6ix.com/play/) through `/toronto`. Only the existing Toronto site handles game access, sign-in and multiplayer.
+The [city hub](https://opencitystreets.com/) runs on its own Cloudflare Worker. It sends players to [Toronto](https://playthe6ix.com/play/) through `/toronto`. Only the existing Toronto site handles game access, sign-in and multiplayer.
 
 Share `/new-york`, `/san-francisco`, `/dubai`, `/beirut` or `/calgary` to open the waitlist with a city selected. Use `/#request` for a different city and `/contribute` for the [contribution guide](../../CONTRIBUTING.md).
 
@@ -27,7 +27,7 @@ BROWSER=webkit bun ocs/check.mjs http://127.0.0.1:9182
 
 ## Deploy
 
-The production D1 binding uses the existing Toronto database with migration 0004 applied. Both configurations target the same Worker. Use the empty environment for the initial workers.dev deployment. Once the domain is registered and the zone is active, use `domains` for the cutover and subsequent deployments to keep both hostnames attached. The www hostname redirects to the apex.
+The production D1 binding uses the existing Toronto database with migration 0004 applied. Both configurations target the same Worker. Deploy with `--env domains` to keep both hostnames attached. The www hostname redirects to the apex.
 
 ```sh
 bun ocs/stage.mjs

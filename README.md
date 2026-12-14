@@ -2,6 +2,8 @@
 
 Drive, walk and fly through the Greater Toronto Area in your browser. Explore on your own or meet other drivers downtown.
 
+Toronto is the first playable city in [Open City Streets](https://opencitystreets.com/). [Join a city waitlist](https://opencitystreets.com/#next), [request your hometown](https://opencitystreets.com/#request) or [help build a city](CONTRIBUTING.md).
+
 **[Play The 6ix](https://playthe6ix.com/play/)** · [Trailer and map](https://playthe6ix.com/) · [Support the project](https://github.com/sponsors/rami-maalouf?frequency=one-time) · [MIT license](LICENSE) · [Data and asset credits](NOTICES.md)
 
 ![Illustration of two cars on the Gardiner Expressway at sunset with the CN Tower in the background](launch/public/media/driver-ace.webp)
