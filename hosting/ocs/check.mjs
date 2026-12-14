@@ -15,6 +15,7 @@ async function check(browser, device, width, height) {
     viewport: { width, height }, isMobile: mobile, hasTouch: mobile, serviceWorkers: "block",
   });
   page.setDefaultTimeout(10000);
+  const requestCity = "Lisbon, Portugal";
   const email = "ocs-" + device + "@example.org";
   const problems = [];
   const submissions = [];
@@ -37,7 +38,7 @@ async function check(browser, device, width, height) {
     const body = request.postDataJSON();
     submissions.push(body);
     if (origin !== local || api !== local + "/api/cities") return route.fulfill({ status: 204 });
-    if (body.email !== email || body.city !== "Calgary" || body.consent !== true || body.website !== "") {
+    if (body.email !== email || body.city !== requestCity || body.consent !== true || body.website !== "") {
       problems.push("blocked invalid local submission");
       return route.abort();
     }
@@ -81,15 +82,50 @@ async function check(browser, device, width, height) {
 
   await page.goto(origin);
   await page.evaluate(() => Promise.all([...document.images].map(image => image.decode())));
+  const globe = page.locator("#globe");
+  await page.locator(".model.ready").waitFor();
   const lighting = page.locator("#lighting");
+  const action = page.locator("#action");
+  const regional = (await page.locator("#account").count()) > 0;
+  const routes = ["toronto","new-york","calgary","san-francisco","dubai","beirut"];
   assert.equal(await lighting.getAttribute("aria-pressed"), "false");
-  assert.equal(await page.locator(".night").evaluate(img => getComputedStyle(img).opacity), "0");
+  assert.equal(await action.getAttribute("href"), origin + "/toronto");
   await inspect("home");
   await lighting.click();
   assert.equal(await lighting.getAttribute("aria-pressed"), "true");
   await inspect("night");
   await lighting.click();
-  assert.equal(await lighting.getAttribute("aria-pressed"), "false");
+  await page.evaluate(() => {
+    const tour = document.querySelector(".tour");
+    scrollTo(0, (tour.offsetHeight - tour.firstElementChild.offsetHeight) / 5);
+  });
+  await page.waitForSelector('.stage[data-city="New York"]');
+  await globe.press("ArrowRight");
+  await page.waitForSelector('.stage[data-city="Calgary"]');
+  for (const [index, slug] of routes.entries()) {
+    const button = page.locator(".stops button").nth(index);
+    await button.click();
+    await page.waitForFunction(i => document.querySelectorAll(".stops button")[i].getAttribute("aria-current") === "true", index);
+    const href = regional || index === 0 ? "/" + slug : "#" + slug;
+    assert.equal(await action.getAttribute("href"), origin + "/" + href.replace(/^\//,""));
+    assert.equal(await page.locator(".destinations a").nth(index).getAttribute("href"), href);
+    await inspect(slug, false);
+  }
+  await page.locator("#forward").click();
+  await page.waitForSelector('.stage[data-city="Toronto"]');
+  await page.locator(".marker").waitFor();
+  const box = await globe.boundingBox();
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - box.width * .37, y, {steps:4});
+  await page.mouse.up();
+  await page.locator(".marker").waitFor({state:"hidden"});
+  await page.locator("#prev").click();
+  await page.waitForSelector('.stage[data-city="Beirut"]');
+  await page.locator(".marker").waitFor();
+  await inspect("beirut");
+  await page.locator("#forward").click();
 
   await page.locator("#watch").click();
   await page.locator("#trailer[open]").waitFor();
@@ -97,14 +133,23 @@ async function check(browser, device, width, height) {
   await inspect("trailer", false);
   await dismiss(page.locator("#trailer"));
 
-  for (const duplicate of [false, true]) {
+  if (!regional) {
     await page.locator('.destinations a[href="#calgary"]').click();
     await expectCity("#calgary", "Calgary");
-    assert.equal(await consent.isChecked(), false);
+    await inspect("city");
+    await dismiss(dialog);
+  }
+  for (const duplicate of [false,true]) {
+    await page.locator('.request[href="#request"]').click();
+    await form.waitFor();
+    if (!regional) await expectCity("#request","other");
+    assert.equal(await consent.isChecked(),false);
     if (!duplicate) {
-      await inspect("city");
-      await invalid("email");
+      await inspect("custom");
+      await invalid("city");
     }
+    await form.locator('[name="city"]').fill(requestCity);
+    if (!duplicate) await invalid("email");
     await form.locator('[name="email"]').fill(email);
     if (!duplicate) {
       await invalid("consent");
@@ -115,23 +160,13 @@ async function check(browser, device, width, height) {
     await submit.click();
     const success = dialog.locator(".city-success");
     await success.waitFor();
-    assert.match(await success.textContent(), /Calgary/);
+    assert.match(await success.textContent(), /Lisbon/);
     assert.equal(await form.isVisible(), false);
     if (!duplicate) await inspect("success");
     await dismiss(dialog);
   }
 
-  await page.locator('.request[href="#request"]').click();
-  await expectCity("#request", "other");
-  await form.locator('[name="city"]').waitFor();
-  await invalid("city");
-  await inspect("custom", false);
-  await dismiss(dialog);
-
-  await page.goto(origin + "/beirut");
-  await expectCity("#beirut", "Beirut");
-  await inspect("beirut", false);
-  const expected = { city: "Calgary", email, consent: true, website: "" };
+  const expected = { city: requestCity, email, consent: true, website: "" };
   assert.deepEqual(submissions, [expected, expected]);
   await page.close();
   console.log(device + " passed with " + (origin === local ? "local" : "simulated") + " submissions");

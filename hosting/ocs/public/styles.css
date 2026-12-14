@@ -1,191 +1,243 @@
 @font-face {
-  font-family: Anton;
-  src: url(/fonts/anton.woff2) format("woff2");
+  font-family: Fredoka;
+  src: url(/fonts/fredoka.woff2) format("woff2");
+  font-weight: 400 700;
   font-display: swap;
 }
 @font-face {
-  font-family: Archivo;
-  src: url(/fonts/archivo.woff2) format("woff2");
-  font-weight: 100 900;
+  font-family: Nunito;
+  src: url(/fonts/nunito.woff2) format("woff2");
+  font-weight: 400 1000;
   font-display: swap;
 }
-
 :root {
-  color-scheme: dark;
-  --ink: #07111e;
-  --paper: #fffaf0;
-  --gold: #ffce3e;
-  --muted: #bbcad8;
-  --line: #ffffff2e;
-  --edge: clamp(22px, 6vw, 114px);
-  font: 16px/1.45 Archivo, Arial, sans-serif;
-  color: var(--paper);
-  background: var(--ink);
+  --ink: #102e50;
+  --blue: #1465eb;
+  --gold: #ffcf40;
+  --paper: #fffdf6;
+  --edge: clamp(22px, 6.4vw, 130px);
+  --soft: #3a5570;
+  --line: #193f672b;
+  font: 650 16px/1.5 Nunito, Arial, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
 }
 * { box-sizing: border-box }
 [hidden] { display: none !important }
 body, h1, h2, p, fieldset { margin: 0 }
 body:has(dialog[open]) { overflow: hidden }
-button, input { font: inherit; color: inherit }
-button, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation }
-a { text-decoration: none; color: inherit }
-button { background: none; padding: 0; border: 0; cursor: pointer }
-:focus-visible { outline: 3px solid #6fe2ff; outline-offset: 4px }
-svg {
-  width: 1.25em;
-  height: 1.25em;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  flex: none;
-}
+a, button { color: inherit; -webkit-tap-highlight-color: transparent; touch-action: manipulation }
+a { text-decoration: none }
+button, input { color: inherit; font: inherit }
+button { padding: 0; border: 0; background: none; cursor: pointer }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 4px }
+svg { width: 1.28em; height: 1.28em; stroke: currentColor; stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; fill: none; flex: none }
 .icons { position: absolute; width: 0; height: 0 }
-.wrap { width: min(calc(100% - 2 * var(--edge)), 1540px); margin-inline: auto }
-.bar, .row, nav, .github, .actions, .lighting, .lighting span, .request {
+.wrap { margin-inline: auto; width: min(calc(100% - 2 * var(--edge)), 1510px) }
+.bar, .brand, nav, .github, #lighting, .actions, .controls, .pager, .stops, #scroll, .row, .request, .marker {
   display: flex;
   align-items: center;
 }
-.bar, .row { justify-content: space-between }
-header { border-bottom: 1px solid var(--line); background: #070f1b }
-header .bar { min-height: clamp(64px, 5.1vw, 80px) }
-.brand, h1, h2, .destinations span, .city-postcard span {
-  font-family: Anton, Impact, sans-serif;
-  font-weight: 400;
-  text-transform: uppercase;
-  line-height: 1.04;
-  transform: skew(-8deg);
-  transform-origin: bottom left;
-}
-.brand { display: flex; align-items: center; font-size: 32px; letter-spacing: -.01em }
-.brand i, h2::before {
-  display: inline-block;
-  width: .78em;
-  height: .82em;
-  background: linear-gradient(90deg, #ff7f23 22%, transparent 22% 35%, #ffa923 35% 60%, transparent 60% 73%, var(--gold) 73%);
-  transform: skew(-15deg);
-  margin: 0 .23em 0 .1em;
-}
-nav { gap: clamp(20px, 2.9vw, 52px); font-weight: 650; font-size: 15px }
-nav a { padding-block: 10px }
-.github { gap: 9px; border-left: 1px solid var(--line); padding: 3px 0 3px clamp(20px, 2.9vw, 52px) }
-.github svg { width: 21px; height: 21px }
-.github .out { width: 14px; height: 14px; color: var(--muted) }
-
-.hero {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  background: #032d54;
-  border-bottom: 1px solid var(--line);
-}
-.hero img, .hero::after {
-  position: absolute;
-  right: 0;
+.bar, .controls, .row { justify-content: space-between }
+.tour { --height: max(650px, 100svh); height: calc(var(--height) + 185svh) }
+.stage {
+  position: sticky;
   top: 0;
-  height: 100%;
+  height: var(--height);
+  overflow: clip;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  isolation: isolate;
+  background: linear-gradient(158deg, #d7f2ff, #aedfff 72%, #dff8ff);
+}
+.sky {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: radial-gradient(ellipse at 65% 49%, #edffffad, transparent 52%),
+    linear-gradient(0deg, #f6fcff 0%, #f7fdff99 15%, transparent 60%);
+}
+header, .controls { position: relative; z-index: 3 }
+header.bar { min-height: clamp(82px, 11svh, 126px) }
+.brand { gap: 8px; font: 630 clamp(24px, 2vw, 34px)/1 Fredoka, sans-serif; letter-spacing: -.008em }
+.brand img { width: 2em; height: auto; margin-left: -.15em }
+nav { font-weight: 820; font-size: clamp(16px, 1.21vw, 19px); gap: clamp(20px, 2.65vw, 50px) }
+nav a { padding-block: 9px }
+.github { gap: 8px }
+.github svg { width: 1.25em; height: 1.25em }
+.github .out { width: .83em; height: .83em }
+#lighting, .pager > button {
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  justify-content: center;
+  background: #ffffffa8;
+  box-shadow: 0 2px 5px #2e5a8210, inset 0 0 0 1px #ffffff85;
+}
+#lighting[aria-pressed="false"] svg + svg, #lighting[aria-pressed="true"] svg:first-child { display: none }
+#account {
+  border-radius: 30px;
+  background: var(--ink);
+  color: white;
+  padding: 11px 23px;
+  max-width: min(16vw, 180px);
+  min-width: max-content;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  margin-left: -1vw;
+}
+#account.signed-in { min-width: 0 }
+.scene { position: relative; display: flex; align-items: center }
+.intro { position: relative; z-index: 2; width: 43%; padding-bottom: 3svh; pointer-events: none }
+.intro > * { pointer-events: auto }
+h1, h2 {
+  font-family: Fredoka, Arial, sans-serif;
+  font-weight: 630;
+  line-height: .94;
+  letter-spacing: -.012em;
+}
+h1 { font-size: min(9.35vw, 16svh, 166px); text-wrap: balance }
+h1 span { display: block }
+em { font-style: normal; color: var(--blue) }
+h1 em { position: relative; white-space: nowrap }
+h1 em::after {
+  content: "";
+  position: absolute;
+  left: -2%;
+  right: 0;
+  bottom: -.02em;
+  height: .12em;
+  background: url("media/swoosh.svg") center / 100% 100% no-repeat;
   z-index: -1;
 }
-.hero img { width: 100% }
-.hero[data-view] img { transition: opacity .5s }
-.night { opacity: 0 }
-.hero[data-view="night"] .night { opacity: 1 }
-.hero::after {
-  content: "";
-  width: 100%;
-  background: linear-gradient(90deg, #021427db, #0322437a 29%, transparent 53%),
-    linear-gradient(0deg, #01101ead, transparent 17%);
-}
-.scene {
-  position: relative;
-  display: flex;
-  align-items: center;
-  min-height: clamp(503px, 42.8vw, 760px);
-  padding-block: 44px 64px;
-}
-h1 {
-  font-size: clamp(82px, 8.85vw, 158px);
-  letter-spacing: -.015em;
-  line-height: 1;
-  text-shadow: -.025em .045em 0 #00152885;
-}
-em { color: var(--gold); font-style: normal }
-h1 em { display: block; font-size: 1.098em }
-.intro p, .build p {
-  font-size: clamp(17px, 1.35vw, 23px);
-  max-width: 22.7em;
-  margin: 1.2em 0 1.55em;
-  text-wrap: pretty;
-  text-shadow: 0 1px 6px #0007;
-  font-weight: 480;
-}
-.actions { gap: 14px }
-.btn, .actions > button {
-  min-height: 55px;
-  padding: 0 27px;
-  border-radius: 9px;
+.stage[data-city="San Francisco"] h1 { font-size: min(7.35vw, 13svh, 136px) }
+.story p, .build p { max-width: 22em; font-size: clamp(18px, 1.52vw, 25px); line-height: 1.47; margin: 1.5em 0; color: var(--soft); text-wrap: pretty }
+.actions { gap: clamp(19px, 2vw, 36px); white-space: nowrap }
+.btn, #watch, .request {
   display: inline-flex;
-  align-items: center;
   justify-content: center;
-  gap: 12px;
-  font-size: 17px;
-  font-weight: 760;
-  white-space: nowrap;
-  transition: background-color .16s, transform .16s;
+  align-items: center;
+  gap: .55em;
+  font-weight: 880;
+  line-height: 1.2;
+  transition: transform .18s, box-shadow .18s, background-color .18s;
 }
-.btn { background: var(--gold); color: var(--ink) }
-#watch { background: #0714268c; border: 1px solid #ffffff85; backdrop-filter: blur(10px) }
-#watch svg { width: 17px }
-.lighting {
-  position: absolute;
-  right: 0;
-  bottom: 4%;
-  gap: 15px;
-  text-shadow: 0 1px 5px #000;
-  font-size: 14px;
-  font-weight: 600;
-}
-.lighting span { gap: 6px }
-#lighting {
-  display: flex;
-  padding: 4px;
-  gap: 3px;
-  border-radius: 24px;
-  background: #050e1ee8;
-  border: 1px solid #ffffff5e;
-}
-#lighting svg { padding: 7px; width: 33px; height: 33px; border-radius: 50%; transition: .2s }
-#lighting[aria-pressed="false"] > :first-child, #lighting[aria-pressed="true"] > :last-child {
+.btn {
   background: var(--gold);
   color: var(--ink);
+  padding: 0 1.55em;
+  min-height: 3.22em;
+  border-radius: 5em;
+  font-size: clamp(18px, 1.4vw, 24px);
+  box-shadow: 0 .21em 0 #eda322, 0 .48em .7em #be74111c;
 }
+.btn svg { width: 1em; height: 1em }
+#watch { font-size: clamp(16px, 1.25vw, 21px); padding-block: 13px }
+#watch svg { width: 1.48em; height: 1.48em }
+.world {
+  position: absolute;
+  left: 46%;
+  right: 0;
+  height: 100%;
+  pointer-events: none;
+}
+.model {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: min(65.5vw, 100svh, 1110px);
+  aspect-ratio: 1;
+}
+#globe { width: 100%; height: 100%; display: block; touch-action: pan-y pinch-zoom; pointer-events: auto; cursor: grab; border-radius: 50% }
+#globe:active { cursor: grabbing }
+.float-shadow {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% min(25vw, 38svh, 430px);
+  width: 73%;
+  height: 6%;
+  background: radial-gradient(ellipse, #4e93bd42, transparent 70%);
+}
+.marker {
+  position: absolute;
+  translate: -50% -100%;
+  padding: .5em .93em;
+  gap: .46em;
+  font: 580 clamp(17px, 1.42vw, 24px)/1.25 Fredoka, sans-serif;
+  letter-spacing: -.015em;
+  white-space: nowrap;
+  color: var(--ink);
+  background: white;
+  border-radius: 40px;
+  box-shadow: 0 4px 0 #112c5424, 0 6px 20px #104e913d;
+  pointer-events: auto;
+}
+.marker::before {
+  content: "";
+  position: absolute;
+  width: .84em;
+  height: .84em;
+  top: 100%;
+  left: 50%;
+  translate: -50% -60%;
+  background: white;
+  transform: rotate(45deg);
+  border-radius: 3px;
+}
+.marker i {
+  border-radius: 100% 100% 100% 18%;
+  rotate: -45deg;
+  width: .86em;
+  height: .86em;
+  margin-bottom: .08em;
+  border: .28em solid #ff5741;
+}
+.marker svg { width: .85em; height: .85em; stroke-width: 2.7 }
+.controls { min-height: clamp(88px, 12svh, 136px) }
+#scroll { gap: 11px; font-size: 15px; font-weight: 770 }
+#scroll svg { width: 20px; height: 22px }
+.pager { position: absolute; right: 27%; translate: 50% 0; gap: 15px }
+.pager > button { display: grid; place-items: center; border: 1.5px solid var(--line); background: #ffffffad }
+#prev svg { transform: rotate(180deg) }
+.stops button { width: 23px; height: 42px; display: grid; place-items: center }
+.stops button::before { content:""; width: 9px; height: 9px; border-radius: 50%; background: currentColor; opacity: .22 }
+.stops button[aria-current=true]::before { opacity: 1; background: var(--blue); width: 13px; height: 13px }
+.night .stage { background: linear-gradient(150deg, #102040, #213a76 65%, #335895); color: white; --soft: #dae8ff; --line: #ffffff30 }
+.night .sky {
+  background-image: radial-gradient(1.5px 1.5px at 20px 30px, #fff, transparent), radial-gradient(1.2px 1.2px at 85px 90px,#fff,transparent);
+  background-size: 153px 131px, 114px 123px;
+}
+.night h1 em { color: #9edfff }
+.night .pager > button, .night #lighting { background: #223b70 }
+.night .stops button[aria-current=true]::before { background: var(--gold) }
+.night #account { background: white; color: var(--ink) }
 
-.cities { padding-block: clamp(38px, 3.45vw, 75px) clamp(50px, 5vw, 98px) }
-h2 { font-size: clamp(38px, 3.25vw, 60px) }
-.cities h2::before { content: ""; margin-right: .32em; width: .6em; height: .8em }
-.row p { margin-top: 12px; color: var(--muted); font-size: clamp(16px, 1.15vw, 19px) }
-.request { color: var(--gold); gap: 7px; font-weight: 700; padding-block: 12px }
+.cities { padding-block: clamp(42px, 6vw, 108px) }
+h2 { font-size: clamp(42px, 4.8vw, 78px); line-height: 1.04 }
+.row p { margin-top: 13px; font-size: clamp(16px, 1.4vw, 22px); color: var(--soft) }
+.request { border-radius: 50px; border: 2px solid var(--ink); padding: 15px 22px; font-size: 17px; flex-shrink: 0 }
 .destinations {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: clamp(12px, 1.3vw, 26px);
-  margin-top: 26px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(15px, 2vw, 36px);
+  margin-top: 38px;
 }
 .destinations a, .city-postcard {
   position: relative;
-  overflow: hidden;
   isolation: isolate;
+  overflow: hidden;
   container-type: size;
-  background-color: #132437;
+  background-color: #c4dfef;
 }
 .destinations a {
-  aspect-ratio: 4 / 5;
-  border-radius: 13px;
+  border-radius: clamp(20px, 2vw, 36px);
+  aspect-ratio: 1.37;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  box-shadow: 0 0 0 1px var(--line);
 }
 .city-art {
   position: absolute;
@@ -203,195 +255,145 @@ h2 { font-size: clamp(38px, 3.25vw, 60px) }
 [data-city="Beirut"] .city-art { background-position: 100% 100% }
 [data-city="Calgary"] .city-art { background: url(/media/calgary.webp) center / cover }
 [data-city="other"] .city-art { background: url(/media/driver-river.webp) 80% 50% / cover }
+[data-city="Toronto"] .city-art { background: url(/media/toronto-day.webp) 75% 50% / cover; height: 101cqh }
 .destinations a::after, .city-postcard::after {
   content: "";
   position: absolute;
   z-index: -1;
   inset: 0;
-  background: linear-gradient(0deg, #030b16f5, #030b16b5 17%, transparent 43%);
+  background: linear-gradient(0deg, #061b37f2, #061b3796 21%, transparent 58%);
 }
-.destinations span { font-size: min(10.8cqw, 39px); margin: 7% }
-.destinations small {
-  display: block;
-  margin-top: 7px;
-  font: 500 clamp(12px, 5.7cqw, 16px)/1.15 Archivo, sans-serif;
-  color: #e1eaf1;
-  text-transform: none;
-  transform: skew(8deg);
-}
-.destinations svg {
-  border: 1px solid #ffffff8c;
-  border-radius: 50%;
-  width: 14cqw;
-  height: 14cqw;
-  padding: 2.4cqw;
-  align-self: center;
-  position: absolute;
-  bottom: 7%;
-  right: 7%;
-}
-.build {
-  background: linear-gradient(90deg, #050e1b 0%, #061328e8 26%, transparent 78%),
-    url(/media/driver-river.webp) center 62% / cover;
-  border-block: 1px solid var(--line);
-  padding-block: clamp(54px, 6vw, 116px);
-}
-.build h2 { font-size: clamp(45px, 5vw, 88px) }
-footer.bar { min-height: 106px; color: var(--muted); font-size: 14px }
-footer nav { font-size: 14px; font-weight: 500 }
-footer span { font-weight: 750; color: var(--paper) }
+.destinations span, .city-postcard span { color: white; font: 580 10cqw/1 Fredoka, sans-serif; letter-spacing: -.01em }
+.destinations span { margin: 7% }
+.destinations small { display: block; font: 660 clamp(14px, 4.5cqw, 20px)/1.2 Nunito, sans-serif; margin-top: 6px; letter-spacing: normal }
+.destinations svg { padding: 3cqw; margin: 0 6% 6% 0; border-radius: 50%; background: white; width: 12cqw; height: 12cqw }
+.build { padding: clamp(54px, 6vw, 108px) 0; background: #caedff; text-align: center }
+.build p { margin-inline: auto; max-width: 30em }
+footer { min-height: 102px; font-weight: 850 }
+footer nav { font-size: 15px }
 
-dialog {
-  padding: 0;
-  max-width: calc(100% - 28px);
-  max-height: 92dvh;
-  border: 1px solid #ffffff45;
-  border-radius: 18px;
-  background: var(--ink);
-  color: var(--paper);
-  box-shadow: 0 32px 99px #0009;
-  overscroll-behavior: contain;
-}
-dialog::backdrop { background: #010714cd; backdrop-filter: blur(9px) }
-.dismiss {
-  display: grid;
-  place-items: center;
-  width: 39px;
-  height: 39px;
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  border-radius: 50%;
-  z-index: 1;
-  border: 1px solid var(--line);
-  background: #07111edd;
-}
-#trailer { width: min(1150px, 148dvh) }
-video { width: 100%; display: block; aspect-ratio: 16/9; background: black }
+dialog { padding: 0; max-width: calc(100% - 32px); max-height: 92dvh; border: 0; border-radius: 30px; background: var(--paper); color: var(--ink); box-shadow: 0 28px 100px #06113230; overscroll-behavior: contain }
+dialog::backdrop { background: #0b223a87; backdrop-filter: blur(7px) }
+.dismiss { width: 40px; height: 40px; position: absolute; top: 14px; right: 14px; z-index: 1; display: grid; place-items: center; border-radius: 50%; background: white; color: var(--ink); box-shadow: 0 2px 9px #0002 }
+#trailer { width: min(1150px, 148dvh); background: #091e39; color: white }
+video { width: 100%; display: block; aspect-ratio: 16/9 }
 #trailer p { padding: 12px 16px }
-#trailer a, .city-consent a, .city-again {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  color: var(--gold);
-}
-#city-waitlist { width: 865px }
-.city-card { display: grid; grid-template-columns: 42% 1fr; min-height: 495px }
-.city-postcard span { position: absolute; bottom: 6%; left: 7%; font-size: 14cqw }
-.city-panel { padding: 42px 40px 38px; align-self: center }
-.city-panel h2 { margin-bottom: 24px; font-size: 46px }
+#trailer a { color: var(--gold); text-decoration: underline }
+#city-waitlist { width: 866px }
+.city-card { display: grid; grid-template-columns: 42% 1fr; min-height: 464px }
+.city-postcard span { position: absolute; bottom: 6%; left: 7%; font-size: 13cqw }
+.city-panel { padding: 50px 42px 44px; align-self: center }
+.city-panel h2 { margin-bottom: 24px; font-size: 43px }
 fieldset { padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 8px }
-legend, .city-field { padding: 0; font-weight: 640; font-size: 15px }
-legend { margin-bottom: 9px }
+legend, .city-field { padding: 0; font-weight: 850; font-size: 16px }
+legend { margin-bottom: 8px }
 fieldset label {
   position: relative;
-  padding: 8px 14px;
-  background: #122437;
-  color: #e1ebf5;
-  border-radius: 8px;
+  padding: 9px 14px;
+  background: white;
+  border-radius: 20px;
   border: 1px solid var(--line);
   font-size: 14px;
   cursor: pointer;
-  font-weight: 530;
+  font-weight: 760;
 }
 fieldset input { position: absolute; appearance: none; inset: 0; margin: 0; cursor: pointer; border-radius: 8px }
-fieldset label:has(:checked) { background: #ffcc3920; border-color: var(--gold); color: var(--gold) }
-.city-field { display: block; margin-top: 20px }
-.city-field input {
-  margin-top: 8px;
-  display: block;
-  width: 100%;
-  padding: 13px 15px;
-  background: #030b15;
-  border: 1px solid #617283;
-  font-size: 16px;
-  font-weight: 440;
-  border-radius: 8px;
-}
-.city-field input[aria-invalid] { border-color: #ff9887 }
+fieldset label:has(:checked) { background: var(--ink); color: white }
+.city-field { display: block; margin-top: 16px }
+.city-field input { display: block; width: 100%; margin-top: 7px; padding: 11px 15px; background: white; border: 1.5px solid #193f6752; font-size: 16px; font-weight: 600; border-radius: 13px }
+.city-field input[aria-invalid] { border-color: #c92d35 }
 .city-consent, .city-consent label { display: flex; align-items: center; gap: 10px }
 .city-consent { justify-content: space-between; margin-top: 17px; font-size: 14px }
 .city-consent label { cursor: pointer }
-.city-consent input { width: 19px; height: 19px; margin: 0; accent-color: var(--gold); flex: none }
-.city-error:not(:empty) { margin-top: 15px; color: #ffac9d; font-size: 15px }
-.city-panel .btn { width: 100%; margin-top: 24px }
+.city-consent input { width: 19px; height: 19px; margin: 0; accent-color: var(--blue); flex: none }
+.city-consent a, .city-again { color: #1256bb; text-decoration: underline; text-underline-offset: 3px }
+.city-error:not(:empty) { margin-top: 15px; color: #bb2329; font-size: 15px }
+.city-panel .btn { width: 100%; margin-top: 22px; min-height: 53px; font-size: 17px }
 .city-panel .btn:disabled { opacity: .65; cursor: progress }
-.city-again { display: block; margin: 20px auto 0; font-size: 15px }
-.city-success p { color: var(--muted); overflow-wrap: anywhere }
-@media (hover: hover) {
-  nav a:hover, .dismiss:hover { color: var(--gold) }
-  .btn:hover { background: #ffdf79; transform: translateY(-2px) }
-  #watch:hover { background: #071426e0 }
-  .request:hover { color: var(--paper) }
-  .destinations a:hover .city-art { transform: scale(1.05) }
-  .destinations a:hover svg { background: var(--gold); color: var(--ink); border-color: transparent }
-  fieldset label:hover { border-color: var(--gold) }
+.city-again { display: block; margin: 20px auto 0 }
+.city-success p { color: var(--soft); overflow-wrap: anywhere }
+@media (hover:hover) {
+  nav a:hover, #watch:hover, #scroll:hover, .marker:hover { color: var(--blue) }
+  .night nav a:hover, .night #watch:hover, .night #scroll:hover { color: var(--gold) }
+  .btn:hover { transform: translateY(-3px); background: #ffdb66 }
+  .request:hover, #account:hover { background: var(--ink); color: white }
+  .pager > button:hover, #lighting:hover, .destinations a:hover svg { background: var(--gold); color: var(--ink) }
+  .destinations a:hover .city-art { transform: scale(1.07) }
 }
 
-@media (min-width: 1850px) {
-  .hero img { width: 1850px; right: calc(50% - 925px); mask-image: linear-gradient(90deg, transparent, black 9% 92%, transparent) }
-  .hero { background: #031932 }
+@media (min-width: 1750px) {
+  .world { right: 4%; left: 44% }
+  .pager { right: 30% }
 }
-@media (max-width: 1100px) {
-  :root { --edge: 4.5vw }
-  .destinations { gap: 10px }
-  .destinations span { font-size: 11.2cqw }
-  .intro p { max-width: 20em }
-  .actions { gap: 10px }
-  .actions > :is(a, button) { font-size: 16px; padding: 0 19px; min-height: 51px; gap: 9px }
-  .hero::after { background: linear-gradient(90deg, #021427ee, #0322437a 37%, transparent 65%), linear-gradient(0deg, #01101eb8, transparent 17%) }
+@media (max-width: 1170px) {
+  :root { --edge: 5vw }
+  .story p { font-size: 18px }
+  .actions { gap: 18px }
+  .btn { padding-inline: 1.18em }
+  .model { width: min(61vw, 96svh) }
+  .float-shadow { translate: -50% min(23.5vw, 37svh) }
+  .stage[data-city="San Francisco"] #action { font-size: 16px }
+  .city-panel { padding: 46px 32px 36px }
 }
-@media (min-width: 701px) and (max-width: 950px) {
-  .hero img { object-fit: cover; object-position: 57% center }
-  .scene { min-height: 450px }
-  h1 { font-size: 9.6vw }
-  .intro p { font-size: 16px; max-width: 36vw }
-  .actions > :is(a, button) { padding: 0 14px; font-size: 15px }
-  .destinations { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 17px }
-  .destinations a { grid-column: span 2 }
-  .destinations a:nth-child(n+4) { grid-column: span 3; aspect-ratio: 1.38 }
-  .destinations a:nth-child(n+4) span { font-size: 28px }
-  .city-card { grid-template-columns: 36% 1fr }
-  .city-panel { padding: 38px 26px 30px }
-}
-@media (max-width: 700px) {
-  :root { --edge: 5.3vw }
-  .brand { font-size: 26px }
-  header .bar { min-height: 58px }
-  nav { gap: 19px; font-size: 14px }
-  .github { padding-left: 17px }
+@media (max-width: 960px) {
+  .brand { font-size: 23px }
+  .intro { width: 45% }
+  .story p { font-size: 16px }
+  nav { gap: 19px; font-size: 15px }
+  #account { padding-inline: 15px }
   .github span, .github .out { display: none }
-  .scene { min-height: min(160vw, 755px); padding: 32px 0 0; align-items: flex-start }
-  .intro { width: 100% }
-  h1 { font-size: min(17.7vw, 94px) }
-  .hero .day { height: 100%; top: 14%; mask-image: linear-gradient(transparent, black 16%) }
-  .hero .night { height: 55%; top: auto; bottom: 0; object-fit: cover; object-position: 96% center; mask-image: linear-gradient(transparent, black 24%) }
-  .hero[data-view="night"] { background: #021732 }
-  .hero[data-view="night"] .day { opacity: 0 }
-  .hero::after { background: linear-gradient(175deg, #032042e0 2%, #05335b70 45%, transparent 65%), linear-gradient(0deg, #03101bee, transparent 13%) }
-  .intro p { font-size: 16px; max-width: 22em; margin: 17px 0 19px; line-height: 1.4 }
-  .actions > :is(a, button) { font-size: 15px; padding-inline: clamp(12px, 3.8vw, 23px); gap: 7px; min-height: 48px }
-  .lighting { width: 100%; justify-content: space-between; font-size: 13px; bottom: 14px }
-  .cities { padding-block: 34px 42px }
-  .row { flex-wrap: wrap; gap: 4px }
-  .row p { font-size: 15px }
-  .request { font-size: 15px }
-  .destinations { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 7px }
-  .destinations a { border-radius: 10px }
-  .destinations a:last-child { grid-column: span 2; aspect-ratio: 1.74 }
-  .destinations a:last-child .city-art { background-position: center; top: 54% }
-  .destinations a:last-child span { font-size: 27px; margin: 5% }
-  .destinations a:last-child svg { width: 34px; height: 34px; padding: 6px; right: 5% }
-  .destinations a:last-child::after { background: linear-gradient(0deg,#03101bfc,transparent 65%) }
-  .destinations small { margin-top: 4px; font-size: 12px }
-  .build { padding-block: 48px; background-position: 65% center; background-image: linear-gradient(90deg, #050e1be8, #06132885), url(/media/driver-river.webp) }
+  .actions { gap: 14px }
+  .btn { font-size: 16px }
+  #watch { font-size: 14px; gap: 6px }
+  #watch svg { width: 20px; height: 20px }
+  .stage[data-city="San Francisco"] #action { font-size: 14px }
+  .model { width: min(62.4vw, 80svh) }
+  .pager { gap: 8px }
+  .stops button { width: 20px }
+  .marker { font-size: 15px }
+  .destinations { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .row p { max-width: 26em }
+}
+@media (max-width: 760px), (max-aspect-ratio: 9/10) {
+  :root { --edge: 5.4vw }
+  .tour { --height: max(730px, 100svh); height: calc(var(--height) + 165svh) }
+  header.bar { min-height: clamp(64px, 8svh, 94px) }
+  .brand { font-size: clamp(20px, 4.6vw, 30px); gap: .25em }
+  nav { gap: 16px; font-size: 15px }
+  .github svg { width: 22px; height: 22px }
+  .scene { flex-direction: column; text-align: center; justify-content: center }
+  .intro { width: 100%; padding: 0; margin-top: 10px; flex: none }
+  h1, .stage[data-city="San Francisco"] h1 { font-size: min(13.7vw, 8svh, 92px); line-height: 1.04 }
+  h1 span { display: inline }
+  .story p { max-width: min(89vw, 24em); font-size: clamp(16px, 2.9vw, 21px); margin: 1.16em auto; line-height: 1.38 }
+  .actions { justify-content: center; gap: clamp(15px, 4vw, 28px) }
+  .btn { font-size: clamp(16px, 3.2vw, 21px); min-height: 3em }
+  #watch { font-size: clamp(15px, 3vw, 19px) }
+  .world { position: relative; inset: auto; flex: 1; width: 100%; height: auto; min-height: 0; container-type: size }
+  .model { width: min(108vw, 119cqh); top: 51% }
+  .float-shadow { translate: -50% min(41vw, 45cqh); width: min(73vw, 66cqh) }
+  .marker { font-size: clamp(13px, 3vw, 19px); padding: .48em .8em }
+  .controls { min-height: clamp(68px, 8.5svh, 100px); justify-content: center; padding-bottom: 10px }
+  .pager { position: static; translate: none; gap: 15px }
+  .pager > button { width: 40px; height: 40px }
+  #scroll { position: absolute; left: 0; justify-content: center; width: 34px; height: 44px }
+  #scroll span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+  .stage[data-city="San Francisco"] .marker { font-size: min(3.3vw, 16px) }
+  .row { flex-direction: column; gap: 18px; align-items: flex-start }
+  .row p { max-width: none }
+  .request { padding: 11px 16px; font-size: 15px }
+  .destinations { gap: 14px; margin-top: 26px }
+  .destinations a { aspect-ratio: .86 }
+  .destinations span { font-size: 11.6cqw }
+  .destinations svg { width: 16cqw; height: 16cqw; padding: 3.5cqw; align-self: flex-start; margin-top: 7% }
+  .destinations small { font-size: clamp(12px, 5.8cqw, 16px) }
   .build p { font-size: 16px }
-  .build a { font-size: 15px; padding: 0 18px; min-height: 48px }
-  footer.bar { flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; padding-block: 24px }
-  footer nav { gap: 22px }
+  footer.bar { flex-direction: column; justify-content: center; gap: 4px; padding-block: 22px }
+  footer nav { font-size: 14px; gap: 5vw }
   .city-card { grid-template-columns: 1fr; min-height: initial }
   .city-postcard { height: clamp(110px, 18dvh, 185px) }
-  .city-postcard span { font-size: 30px; bottom: 12%; left: 6% }
-  .city-panel { padding: 23px 6% 25px }
+  .city-postcard span { font-size: 31px; bottom: 12%; left: 6% }
+  .city-panel { padding: 23px 6% 29px }
   .city-panel h2 { font-size: 36px; margin-bottom: 18px }
   .city-consent { font-size: 13px; gap: 6px }
   .city-consent label { gap: 7px }
@@ -401,15 +403,63 @@ fieldset label:has(:checked) { background: #ffcc3920; border-color: var(--gold);
   .city-field input { padding: 11px 13px }
   .city-panel .btn { margin-top: 17px; min-height: 49px; font-size: 16px }
 }
-@media (max-width: 370px) {
-  .actions > :is(a, button) { font-size: 14px; padding-inline: 10px }
-  .intro p { font-size: 15px }
-  .scene { min-height: 565px }
-  .destinations { gap: 9px }
-  .destinations span { font-size: 11cqw }
-  .city-consent a { font-size: 12px }
-  footer nav { gap: 15px }
+@media (max-width: 600px) {
+  header nav { gap: 13px; font-size: 14px }
+  header .contribute, header .github { display: none }
+  #lighting { width: 35px; height: 35px }
+  #account { padding: 9px 14px; margin-left: 0; max-width: 20vw }
+  .tour { --height: max(646px, 100svh) }
+  .intro { margin-top: 15px }
+  .story p { max-width: 21.7em }
+  h1, .stage[data-city="San Francisco"] h1 { font-size: 13.15vw }
+}
+@media (max-width: 395px) {
+  .brand { font-size: 18px }
+  header nav { gap: 10px }
+  #account { max-width: 18vw; font-size: 13px; padding-inline: 9px }
+  .intro { margin-top: 10px }
+  .story p { font-size: 15px; max-width: 24em }
+  .actions { gap: 12px }
+  .actions .btn { font-size: 15px; padding-inline: .95em }
+  #watch { font-size: 14px }
+  #watch svg { width: 18px }
+  .pager { gap: 10px }
+  .stops button { width: 19px }
+  .city-consent { font-size: 12px }
+}
+@media (max-width: 358px) {
+  .brand img { width: 1.72em }
+  .brand { font-size: 17px }
+  #lighting { width: 30px; height: 30px }
+  header nav { gap: 8px; font-size: 13px }
+  .actions .btn, .stage[data-city="San Francisco"] #action { font-size: 13px; padding-inline: .82em }
+  #watch { font-size: 13px }
+  .story p { font-size: 14px }
+  .destinations { gap: 10px }
+}
+@media (orientation: landscape) and (max-height: 630px) and (min-width: 575px) {
+  .tour { --height: max(360px, 100svh) }
+  .scene { flex-direction: row; justify-content: flex-start; text-align: left }
+  .world { position: absolute; height: 100%; width: 53%; left: 47%; container-type: normal }
+  .model { width: min(55vw, 86svh) }
+  .float-shadow { display: none }
+  .intro { width: 48%; margin-top: 0; padding: 0 }
+  h1, .stage[data-city="San Francisco"] h1 { font-size: min(6.2vw, 10svh); line-height: 1.12 }
+  h1 span { display: inline }
+  .story p { margin: 1em 0; font-size: clamp(13px, 2.95svh, 16px) }
+  .actions { gap: 12px; justify-content: flex-start }
+  #watch, .actions .btn, .stage[data-city="San Francisco"] #action { font-size: clamp(12px, 2.7svh, 16px) }
+  .actions .btn { padding: 0 12px }
+  .marker, .stage[data-city="San Francisco"] .marker { font-size: 12px }
+  header.bar, .controls { min-height: 56px }
+  .controls { padding: 0; justify-content: start }
+  .pager { position: absolute; right: 26%; translate: 50% 0; gap: 7px }
+  .pager > button, #lighting { width: 33px; height: 33px }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important }
+  .tour { height: var(--height) }
 }
+.tour:has(.stage.still) { height: var(--height) }
+.model:not(.ready), .still .model { background: url(/media/planet.webp) center / contain no-repeat }
+.night .still .model { filter: brightness(.72) hue-rotate(20deg) }

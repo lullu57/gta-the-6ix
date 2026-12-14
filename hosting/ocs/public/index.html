@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Open City Streets | Drive, race and fly through real cities</title>
   <meta name="description" content="Play Toronto in your browser. Race friends, fly over the skyline, join the next city’s waitlist or help build your hometown in this open-source game.">
-  <meta name="theme-color" content="#07121f">
+  <meta name="theme-color" content="#b8e4ff">
   <link rel="canonical" href="https://opencitystreets.com/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://opencitystreets.com/">
@@ -15,12 +15,14 @@
   <meta property="og:image:alt" content="A red sports car racing past a Toronto streetcar beneath the CN Tower.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/favicon.svg">
-  <link rel="preload" href="/fonts/anton.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/fredoka.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="icons" aria-hidden="true">
+    <symbol id="film" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m10 8.5 5.5 3.5-5.5 3.5Z" stroke-width="1.6" fill="currentColor"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v17m-7-7 7 7 7-7"/></symbol>
     <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
     <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
     <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
@@ -34,40 +36,49 @@
     </symbol>
   </svg>
 
-  <header>
-    <div class="wrap bar">
-      <a class="brand" href="/" aria-label="Open City Streets home"><i></i>OCS</a>
-      <nav aria-label="Main">
-        <a href="#next">Cities</a>
-        <a href="#build">Contribute</a>
-        <a class="github" href="https://github.com/rami-maalouf/gta-the-6ix" aria-label="GitHub repository">
-          <svg aria-hidden="true"><use href="#github"/></svg><span>GitHub</span><svg class="out" aria-hidden="true"><use href="#external"/></svg>
-        </a>
-      </nav>
-    </div>
-  </header>
-
   <main>
-    <section class="hero" aria-labelledby="title">
-      <picture>
-        <source media="(max-width: 700px)" srcset="/media/toronto-phone.webp">
-        <img class="day" src="/media/toronto-day.webp" fetchpriority="high" alt="">
-      </picture>
-      <img class="night" src="/media/toronto-night.webp" fetchpriority="low" alt="">
-      <div class="wrap scene">
-        <div class="intro">
-          <h1 id="title">Open City <em>Streets</em></h1>
-          <p>Race through real streets. Fly over the skyline. An open-source game you can play in your browser.</p>
-          <div class="actions">
-            <a class="btn" href="/toronto">Play Toronto <svg aria-hidden="true"><use href="#arrow"/></svg></a>
-            <button type="button" id="watch" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#play"/></svg>Watch trailer</button>
+    <section class="tour" aria-label="Explore the world" id="tour">
+      <div class="stage">
+        <div class="sky" aria-hidden="true"></div>
+        <header class="wrap bar">
+          <a class="brand" href="/" aria-label="Open City Streets home"><img src="/favicon.svg" width="58" height="48" alt="">Open City Streets</a>
+          <nav aria-label="Main">
+            <a href="#next">Cities</a>
+            <a class="contribute" href="#build">Contribute</a>
+            <a class="github" href="https://github.com/rami-maalouf/gta-the-6ix" aria-label="GitHub repository">
+              <svg aria-hidden="true"><use href="#github"/></svg><span>GitHub</span><svg class="out" aria-hidden="true"><use href="#external"/></svg>
+            </a>
+            <button type="button" id="lighting" aria-label="Night view" aria-pressed="false" title="Switch to night">
+              <svg aria-hidden="true"><use href="#moon"/></svg><svg aria-hidden="true"><use href="#sun"/></svg>
+            </button>
+          </nav>
+        </header>
+        <div class="wrap scene">
+          <div class="intro">
+            <div class="story" aria-live="polite" aria-atomic="true">
+              <h1 id="title"><span>Go for</span> a <em>spin.</em></h1>
+              <p id="description">Drive, race and fly through real cities in a free, open-source game built by people around the world.</p>
+            </div>
+            <div class="actions">
+              <a class="btn" id="action" href="/toronto"><svg aria-hidden="true"><use href="#play"/></svg><span>Play Toronto</span></a>
+              <button type="button" id="watch" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#film"/></svg>Watch trailer</button>
+            </div>
+          </div>
+          <div class="world">
+            <div class="float-shadow"></div>
+            <div class="model">
+              <canvas id="globe" tabindex="0" role="group" aria-label="Globe. Drag horizontally to spin or use the left and right arrow keys to visit cities."></canvas>
+              <a class="marker" href="/toronto" hidden><i></i><span>Toronto</span><svg aria-hidden="true"><use href="#arrow"/></svg></a>
+            </div>
           </div>
         </div>
-        <div class="lighting">
-          <span><svg aria-hidden="true"><use href="#pin"/></svg>Toronto, Canada</span>
-          <button type="button" id="lighting" aria-label="Night view" aria-pressed="false" title="Switch to night">
-            <svg aria-hidden="true"><use href="#sun"/></svg><svg aria-hidden="true"><use href="#moon"/></svg>
-          </button>
+        <div class="wrap controls">
+          <a href="#next" id="scroll"><svg aria-hidden="true"><use href="#down"/></svg><span>Scroll to explore</span></a>
+          <div class="pager" aria-label="City tour">
+            <button id="prev" aria-label="Previous city"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+            <div class="stops"></div>
+            <button id="forward" aria-label="Next city"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          </div>
         </div>
       </div>
     </section>
@@ -75,14 +86,20 @@
     <section class="wrap cities" id="next" aria-labelledby="next-title">
       <div class="row">
         <div>
-          <h2 id="next-title">Coming soon</h2>
-          <p>Pick a city to get an email when it’s ready to play.</p>
+          <h2 id="next-title">Pick your city.</h2>
+          <p>Toronto is live. Join a waitlist to hear when the next city opens.</p>
         </div>
         <a class="request" href="#request" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#plus"/></svg>Request a city</a>
       </div>
       <div class="destinations">
+        <a href="/toronto" data-city="Toronto">
+          <div class="city-art"></div><span>Toronto<small>Canada</small></span><svg aria-hidden="true"><use href="#play"/></svg>
+        </a>
         <a href="#new-york" data-city="New York" aria-haspopup="dialog">
           <div class="city-art"></div><span>New York<small>United States</small></span><svg aria-hidden="true"><use href="#plus"/></svg>
+        </a>
+        <a href="#calgary" data-city="Calgary" aria-haspopup="dialog">
+          <div class="city-art"></div><span>Calgary<small>Canada</small></span><svg aria-hidden="true"><use href="#plus"/></svg>
         </a>
         <a href="#san-francisco" data-city="San Francisco" aria-haspopup="dialog">
           <div class="city-art"></div><span>San Francisco<small>United States</small></span><svg aria-hidden="true"><use href="#plus"/></svg>
@@ -93,16 +110,12 @@
         <a href="#beirut" data-city="Beirut" aria-haspopup="dialog">
           <div class="city-art"></div><span>Beirut<small>Lebanon</small></span><svg aria-hidden="true"><use href="#plus"/></svg>
         </a>
-        <a href="#calgary" data-city="Calgary" aria-haspopup="dialog">
-          <div class="city-art"></div><span>Calgary<small>Canada</small></span><svg aria-hidden="true"><use href="#plus"/></svg>
-        </a>
       </div>
     </section>
-
     <section class="build" id="build" aria-labelledby="build-title">
       <div class="wrap">
-        <h2 id="build-title">Build your <em>city</em></h2>
-        <p>Know a corner we missed? Fix a street sign, model a landmark or bring a whole new city to the game.</p>
+        <h2 id="build-title">Put your city <em>on the map.</em></h2>
+        <p>Know a corner we missed? Fix a street sign, model a landmark or help build your hometown from the first intersection.</p>
         <a class="btn" href="/contribute">How to contribute <svg aria-hidden="true"><use href="#external"/></svg></a>
       </div>
     </section>
