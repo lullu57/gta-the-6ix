@@ -51,3 +51,48 @@ test("pedestrians and slow exits use nearby street footprints, even behind the c
     assert.equal(streetFootprints({ ...pose, ...extra }, fleet), "");
   assert.equal(streetFootprints(pose, []), "");
 });
+
+test("holding the accelerator or reverse keeps bumpers apart without repeating the crash", () => {
+  for (const direction of [1, -1]) {
+    const p = { ...driver, speed: 14 * direction };
+    const car = { ...traffic, style: 3, speed: 0, dz: direction };
+    const impacts = [], holds = [];
+    for (let i = 0; i < 80; i++) {
+      // The lane simulator restores route coordinates before transfer.
+      car.z = -4 * direction;
+      transfer(p, [car], 0.05, (hit) => impacts.push(hit), (hold) => holds.push(hold));
+      assert.ok(-direction * (car.z - p.carZ) >= 2.18 + 1.99);
+      assert.equal(contact(p, car), undefined);
+      p.speed = 0.5 * direction;
+      p.carZ -= p.speed * 0.05;
+    }
+    assert.equal(impacts.length, 1);
+    assert.ok(holds.length > 0);
+    assert.equal(holds.at(-1)[3], -direction);
+    // Back off and allow the displaced car to return, then hit it again.
+    p.carZ = 4 * direction;
+    for (let i = 0; i < 150; i++) {
+      car.z = -4 * direction;
+      transfer(p, [car], 0.05, assert.fail);
+    }
+    assert.equal(car.recovery, undefined);
+    p.carZ = 0;
+    transfer(p, [car], 0.05, (hit) => impacts.push(hit));
+    assert.equal(impacts.length, 2);
+  }
+});
+
+test("a returning cross-street car cannot spring through a stopped player", () => {
+  const p = { ...driver, speed: 0 };
+  const car = { ...traffic, dx: 1, dz: 0, speed: 0, recovery: {
+    x: 0, z: -1.3, vx: 0, vz: 2, cooldown: 0.12,
+  } };
+  for (let i = 0; i < 120; i++) {
+    car.x = (i - 60) * 0.02;
+    car.z = -2.4;
+    transfer(p, [car], 1 / 30, assert.fail);
+    assert.ok(car.z <= -(2.18 + 0.94));
+    assert.equal(contact(p, car), undefined);
+    assert.equal(car.x, (i - 60) * 0.02);
+  }
+});

@@ -318,8 +318,10 @@ export function createTraffic(scene, district, cars, trafficData, services) {
     seconds += dt;
     const streets = closedRoad ? [] : flow.update(pose, dt, flight, hour, people, trams);
     if (dt > 0)
-      transfer(flight || pose.spectating || pose.replay ? null : pose, streets, dt, (hit) =>
-        trafficImpact([++contacts, ...hit.map((n) => n.toFixed(5))].join(",")),
+      transfer(
+        flight || pose.spectating || pose.replay ? null : pose, streets, dt,
+        (hit) => trafficImpact([++contacts, ...hit.map((n) => n.toFixed(5))].join(",")),
+        (hold) => trafficImpact([++contacts, ...hold.map((n) => n.toFixed(5)), "hold"].join(",")),
       );
     // Sample after recovery offsets, before camera culling. Walking must also
     // collide with cars behind the camera, including stopped traffic.
