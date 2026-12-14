@@ -3,6 +3,7 @@ import { attachTowerLighting } from "./cn-tower.js";
 import { attachNightWindows } from "./night-windows.js";
 import { playerLenses } from "./lenses.js";
 import { place } from "./location.js";
+import { offices } from "./skyline.js";
 import { mobile } from "./mobile.js";
 import * as T from "./three.js";
 import { canvasMap, randomStream } from "./surfaces.js";
@@ -135,21 +136,22 @@ function atmosphere(scene, sky, sunDirection, daylight, twilight) {
 function windows(name) {
   const lobby = ["stadiumglass", "entryglass", "rotunda", "door"].includes(name);
   const stone = name === "masonry";
+  const front = offices[name];
   const random = randomStream(92 + name.charCodeAt(0));
-  const cols = stone ? 32 : lobby ? 16 : 64;
-  const rows = stone ? 32 : lobby ? 8 : 36;
+  const cols = stone || front ? 32 : lobby ? 16 : 64;
+  const rows = stone || front ? 32 : lobby ? 8 : 36;
   const map = canvasMap(cols * 16, rows * 24, (ctx, w, h) => {
     ctx.fillStyle = "black";
     ctx.fillRect(0, 0, w, h);
-    const office = name === "slate" || name === "facade";
+    const office = front || name === "slate" || name === "facade";
     const tones = office
       ? ["#ffe7b6", "#fff3da", "#fffaf5", "#c6e1ff"]
       : ["#ffd691", "#fff0d0", "#ffe0b0", "#ffb568", "#e7f0ff"];
     // keep light inside the narrower sash windows of the stone towers.
-    const gap = stone ? 4.4 : lobby ? 1 : name === "sand" ? 3 : 1.5;
-    const top = stone ? 4 : lobby ? 2 : name === "balcony" ? 8 : 6;
-    const height = (stone ? 19.5 : name === "balcony" ? 16 : 23) - top;
-    const width = stone ? 16 - gap * 2 : 15.5 - gap;
+    const gap = front?.side ?? (stone ? 4.4 : lobby ? 1 : name === "sand" ? 3 : 1.5);
+    const top = front?.top ?? (stone ? 4 : lobby ? 2 : name === "balcony" ? 8 : 6);
+    const height = (front?.end ?? (stone ? 19.5 : name === "balcony" ? 16 : 23)) - top;
+    const width = stone || front ? 16 - gap * 2 : 15.5 - gap;
     const glow = new Map();
     for (const tone of tones) {
       const grad = ctx.createLinearGradient(0, 0, 0, height);
@@ -492,14 +494,14 @@ function cityLights(scene, district) {
     const name = m.name;
     if (["gulfglass", "bayglass", "pyramidglass"].includes(name)) {
       landmarkWindows.push(attachNightWindows(m, name));
-    } else if (windowNames.includes(name)) {
+    } else if (offices[name] || windowNames.includes(name)) {
       if (!panes.has(name)) panes.set(name, windows(name));
       m.emissiveMap = panes.get(name);
-      m.emissive.setHex(0xffffff);
-      if (["facade", "slate", "sand", "balcony", "masonry"].includes(name)) varyWindows(m);
+      m.emissive.setHex(offices[name]?.light ?? 0xffffff);
+      if (offices[name] || ["facade", "slate", "sand", "balcony", "masonry"].includes(name)) varyWindows(m);
       lit.set(m, name === "entryglass" || name === "door" || name === "rotunda" ? 1.24 : 2.35);
     } else if (m.emissiveMap && [
-      "shopfront", "bitondos", "mallwindow", "union", "cityPlaques", "learningCentre", "campusWindows", "palmGlass",
+      "shopfront", "bitondos", "mallwindow", "union", "cityPlaques", "learningCentre", "campusWindows", "palmGlass", "officeSigns",
     ].includes(name)) {
       stores.set(m, m.emissiveIntensity);
     } else if (m.map && (/^gate/.test(name) || ["rogers", "aquarium", "banner"].includes(name))) {

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { offices } from "../deck/skyline.js";
 
 // read only the glb directory. the position bounds and index counts are
 // enough to catch a missing landmark or a batch accidentally split per shop.
@@ -15,6 +16,20 @@ function batch(name) {
   const bounds = scene.accessors[part.attributes.POSITION];
   return { ...bounds, triangles: scene.accessors[part.indices].count / 3 };
 }
+
+test("financial district window batches follow the surveyed roofs and folds", () => {
+  for (const [name, height] of Object.entries({
+    firstCanadian: 281, scotiaPlaza: 274.1, tdCentre: 216.9,
+    commerceWest: 229, royalBank: 176, brookfield: 238.93,
+  })) {
+    expect(offices[name]).toBeDefined();
+    expect(batch(name).max[1]).toBeCloseTo(height, 1);
+  }
+  expect(batch("royalBank").triangles).toBeGreaterThan(350);
+  expect(batch("gilt").max[1]).toBeCloseTo(180);
+  expect(batch("blackSteel").max[1]).toBeCloseTo(222.9, 1);
+  expect(batch("officeSigns").min[1]).toBeGreaterThan(140);
+});
 
 test("campuses, the conservatory and the dog fountain keep their distinct geometry", () => {
   expect(batch("cityPlaques").triangles).toBeGreaterThanOrEqual(14);
