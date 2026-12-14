@@ -1327,6 +1327,7 @@ def export():
         # adjacent pavement triangles share positions. keep each loop's uv and
         # face normal so walls and the tops of curbs retain a hard edge.
         shared = {}
+        triangles = set()
         for vs, uv in faces:
             if len(vs) == 3:
                 indices = []
@@ -1335,8 +1336,12 @@ def export():
                     if index == len(verts):
                         verts.append(vertex)
                     indices.append(index)
-                if len(set(indices)) < 3:
+                # adjoining survey volumes sometimes repeat the same roof.
+                # discard duplicate faces before blender validates the mesh.
+                face = tuple(sorted(indices))
+                if len(set(indices)) < 3 or face in triangles:
                     continue
+                triangles.add(face)
                 polys.append(indices)
             else:
                 polys.append(tuple(range(len(verts), len(verts) + len(vs))))
@@ -1787,6 +1792,7 @@ else:
     import distillery
     import nathan_phillips
     import sankofa
+    import skyline
     import storefronts
     import union_station
     import waterfront as harbour
@@ -1805,16 +1811,20 @@ else:
             25822671,
             *harbour.CUSTOM,
             *distillery.CUSTOM,
+            *skyline.CUSTOM,
         }
     )
     distillery.build(builder, city)
     bitondos.build(builder, city)
     destinations.build(builder, city)
     union_station.build(builder, city)
+    skyline.build(builder, city)
     storefronts.build(
         builder,
         city,
-        exclude=set(landmark_bases) | {4321312, 14744491, bitondos.SHOP, *destinations.CUSTOM, *distillery.CUSTOM},
+        exclude=set(landmark_bases) | {
+            4321312, 14744491, bitondos.SHOP, *destinations.CUSTOM, *distillery.CUSTOM, *skyline.CUSTOM,
+        },
     )
     landmark_roofs()
     nathan_phillips.build(builder, city)

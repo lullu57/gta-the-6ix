@@ -12,10 +12,15 @@ const landmarks = place.landmarks ?? [
   [-92, -192, "Rogers Centre"],
   [-53.11, -1179.74, "Island ferry"],
   ...approaches.map(({ x, z, name }) => [x, z, name]),
-  ...place.sights.map(({ road, label, title }) => [road.x, road.z, label ?? title]),
+  ...place.sights.map((site) =>
+    site.skyline ? [...site.facade, site.label ?? site.title, site] : [site.road.x, site.road.z, site.label ?? site.title],
+  ),
   [-3020.84, 183.1, "ROM"],
   [-897.44, -1640.67, "St. Lawrence"],
 ];
+// the financial district fits into a few blocks. reserve its individual
+// labels for street zoom or a selected place, keeping the city overview clear.
+const overview = landmarks.filter(([, , , site]) => !site);
 
 // horizontal metres in the corner map and the driver's gps. keep low-speed
 // manoeuvres steady, then ease into a wider view between 10 and 150 km/h.
@@ -159,6 +164,11 @@ export function navigation(button, district, region) {
 
     const explorer = full ? draw.explorer : null;
     const camera = explorer?.camera;
+    // bring a newly selected tower into view even on an already panned map.
+    // subsequent drags and pinch gestures keep their own centre.
+    if (camera && nav.sight?.skyline && nav.sight !== last?.sight) {
+      camera.center(...nav.sight.facade, Math.max(0.8, camera.scale));
+    }
     const regionalRoute = explorer?.route;
     const revision = explorer?.revision;
     const target = full ? width : pose.walking ? 118 : drivingSpan(pose.speed);
@@ -290,6 +300,8 @@ export function navigation(button, district, region) {
       ctx.strokeText(text, x, y);
       ctx.fillText(text, x, y);
     }
+    const sight = full && nav.sight;
+    const markers = sight || scale >= 0.5 ? landmarks : overview;
     const avoid = [];
     if (full && detail && (scale > 0.5 || (w > 490 && h > 390))) {
       ctx.font = "500 12px system-ui";
@@ -335,7 +347,7 @@ export function navigation(button, district, region) {
             px > w - 76 ||
             py < 18 ||
             py > h - 22 ||
-            landmarks.some(([u, v]) => Math.abs(X(v) - px) < 95 && Math.abs(Y(u) - py) < 24) ||
+            markers.some(([u, v]) => Math.abs(X(v) - px) < 95 && Math.abs(Y(u) - py) < 24) ||
             avoid.some(([u, v]) => Math.abs(px - u) < 105 && Math.abs(py - v) < 32)
           )
             continue;
@@ -346,11 +358,10 @@ export function navigation(button, district, region) {
       }
     }
     targets.length = 0;
-    const sight = full && nav.sight;
-    for (const [x, z, title] of landmarks) {
+    for (const [x, z, title, site] of markers) {
       if (!detail || X(z) < 0 || X(z) > w || Y(x) < 0 || Y(x) > h) continue;
       if (sight) {
-        if (x !== sight.road.x || z !== sight.road.z) continue;
+        if (site ? site !== sight : x !== sight.road.x || z !== sight.road.z) continue;
         ctx.beginPath();
         ctx.arc(X(z), Y(x), 10, 0, Math.PI * 2);
         ctx.fillStyle = "#ffcf7955";
@@ -377,7 +388,7 @@ export function navigation(button, district, region) {
         });
         if (offset === undefined) continue;
         const py = Y(x) + offset;
-        targets.push({ px, py, half, x, z, title });
+        targets.push({ px, py, half, x, z, title, site });
         labelAt(title, px, py, "#ffdc97");
       }
     }
@@ -500,14 +511,14 @@ export function navigation(button, district, region) {
     const rect = canvas.getBoundingClientRect();
     for (const { px, py, radius, event } of pins)
       if (Math.hypot(cx - rect.left - px, cy - rect.top - py) <= radius + 2) return { event };
-    for (const { px, py, half, x, z, title } of targets) {
+    for (const { px, py, half, x, z, title, site } of targets) {
       const dx = cx - rect.left,
         dy = cy - rect.top;
       if (
         (Math.abs(dx - px) < half + 2 && Math.abs(dy - py + 4) < 8) ||
         Math.hypot(dx - left - (west - z) * scale, dy - top - (x - north) * scale) < 6
       )
-        return { point: [x, z], name: title };
+        return site ? { point: [site.road.x, site.road.z], name: site.title, site } : { point: [x, z], name: title };
     }
     const x = (cy - rect.top - top) / scale + north,
       z = west - (cx - rect.left - left) / scale;
