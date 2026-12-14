@@ -158,6 +158,17 @@ enum Phase {
     Crashed,
 }
 
+// Keep the impact simulation in the saved world so that pausing or restoring
+// midway through a skid also preserves the angular momentum and rebound.
+#[derive(Default, Data)]
+struct Impact {
+    floor: f32,
+    pitch_rate: f32,
+    roll_rate: f32,
+    resting_bank: f32,
+    settled: bool,
+}
+
 #[derive(Default, Resource)]
 pub(super) struct Flight {
     active: bool,
@@ -177,6 +188,7 @@ pub(super) struct Flight {
     return_turn: f32,
     manual_gear: Option<bool>,
     rate_index: u8,
+    impact: Impact,
 }
 
 #[derive(Default, Resource)]
@@ -340,10 +352,12 @@ pub(super) fn tick(w: &mut World, input: &Input, controls: &Controls) -> bool {
         *flight = Flight::spawn(flight.jet, departure);
     } else if input.pressed("approach") {
         *flight = Flight::final_approach(flight.jet, arrival);
-    } else {
-        if flight.phase == Phase::Crashed {
+    } else if flight.phase == Phase::Crashed {
+        if flight.impact.settled {
             return true;
         }
+        flight.skid(dt);
+    } else {
         let drive = controls.axes(input.stick("yoke"));
         if let Some(power) = controls.throttle {
             flight.throttle = power;
@@ -373,6 +387,9 @@ pub(super) fn tick(w: &mut World, input: &Input, controls: &Controls) -> bool {
                 break;
             }
             flight.step(drive, pitch, brake, dt);
+            if flight.phase == Phase::Crashed {
+                break;
+            }
             if flight.guided_until_height > 0. && flight.altitude <= flight.guided_until_height {
                 flight.guided_until_height = 0.;
                 flight.rate_index = 0;
@@ -394,11 +411,7 @@ pub(super) fn tick(w: &mut World, input: &Input, controls: &Controls) -> bool {
 
 impl Flight {
     fn profile(&self) -> &'static Profile {
-        if self.jet {
-            &A220
-        } else {
-            &DASH
-        }
+        if self.jet { &A220 } else { &DASH }
     }
 
     fn spawn(jet: bool, runway: u8) -> Self {
@@ -505,12 +518,84 @@ impl Flight {
         Vec2::new(math::sin(self.heading), -math::cos(self.heading))
     }
 
-    fn crash(&mut self) {
+    fn crash(&mut self, surface: f32) {
         self.phase = Phase::Crashed;
-        self.speed = 0.;
-        self.vertical = 0.;
         self.throttle = 0.;
         self.return_turn = 0.;
+        self.guided_until_height = 0.;
+        self.rate_index = 0;
+        let severity = (self.speed / self.profile().approach).min(1.);
+        let side = if self.bank < 0. { -1. } else { 1. };
+        self.impact = Impact {
+            pitch_rate: -self.pitch * 5. + severity * 0.35,
+            roll_rate: severity * side * 0.7,
+            resting_bank: side * severity * 0.09,
+            ..Impact::default()
+        };
+        if surface > 0. {
+            // Stop at a façade instead of sliding through the building. A
+            // rooftop strike can settle on the roof; a side strike falls.
+            self.speed = 0.;
+            let p = self.position;
+            let roof = airspace::roof(p.x, p.y).max(airports::roof(p.x, p.y));
+            if roof <= self.altitude + 1. {
+                self.impact.floor = roof;
+            }
+        } else {
+            let horizontal = (self.speed * self.speed - self.vertical * self.vertical)
+                .max(0.)
+                .sqrt();
+            self.speed = (horizontal * 0.45).min(42.);
+        }
+        self.vertical = self.vertical.min(0.);
+        self.rebound();
+    }
+
+    fn rebound(&mut self) {
+        if self.altitude <= self.impact.floor {
+            self.altitude = self.impact.floor;
+            self.vertical = if self.vertical < -3. {
+                (-self.vertical * 0.2).min(4.)
+            } else {
+                0.
+            };
+        }
+    }
+
+    fn skid(&mut self, dt: f32) {
+        // Constant deceleration in the impact direction. Integrate the last
+        // fractional step only until the aircraft comes to rest.
+        if self.speed > 0. {
+            let t = dt.min(self.speed / 15.);
+            let next = self.position + self.forward() * ((self.speed - 7.5 * t) * t);
+            if airspace::roof(next.x, next.y).max(airports::roof(next.x, next.y)) > self.altitude {
+                self.speed = 0.;
+            } else {
+                self.position = next;
+                self.speed = (self.speed - 15. * dt).max(0.);
+            }
+        }
+        self.vertical -= 9.81 * dt;
+        self.altitude += self.vertical * dt;
+        self.rebound();
+
+        // Damped suspension response after the initial pitch and roll impulses.
+        let hit = &mut self.impact;
+        hit.pitch_rate += (-58. * self.pitch - 9. * hit.pitch_rate) * dt;
+        hit.roll_rate += (40. * (hit.resting_bank - self.bank) - 7. * hit.roll_rate) * dt;
+        self.pitch += hit.pitch_rate * dt;
+        self.bank += hit.roll_rate * dt;
+        if self.speed == 0.
+            && self.altitude == hit.floor
+            && self.vertical == 0.
+            && self.pitch.abs() < 0.001
+            && (self.bank - hit.resting_bank).abs() < 0.001
+            && hit.pitch_rate.abs() + hit.roll_rate.abs() < 0.005
+        {
+            self.pitch = 0.;
+            self.bank = hit.resting_bank;
+            hit.settled = true;
+        }
     }
 
     fn step(&mut self, drive: Vec2, elevator: f32, brake: bool, dt: f32) {
@@ -553,7 +638,7 @@ impl Flight {
             && (0.0..=240.).contains(&delta.dot(runway.direction))
             && (0.0..=92.).contains(&runway.direction.perp_dot(delta));
         if !runway.contains(self.position) && !on_apron {
-            self.crash();
+            self.crash(0.);
         } else if self.speed >= model.rotate && self.throttle > 0.55 {
             self.phase = Phase::Airborne;
             self.departure = true;
@@ -658,8 +743,8 @@ impl Flight {
             .sqrt();
         self.position += self.forward() * (horizontal * dt);
         self.altitude = (self.altitude + self.vertical * dt).clamp(0., CEILING);
-        if self.hits_building() {
-            self.crash();
+        if let Some(surface) = self.impact_surface() {
+            self.crash(surface);
         } else if self.altitude <= 0. {
             self.touch_down(stalled);
         }
@@ -695,10 +780,10 @@ impl Flight {
                 }
             }
         }
-        self.crash();
+        self.crash(0.);
     }
 
-    fn hits_building(&self) -> bool {
+    fn impact_surface(&self) -> Option<f32> {
         let model = self.profile();
         let [half_span, wing_root, rise, half_length, center] = if self.jet && location::REGIONAL {
             let airport = RUNWAYS[self.runway as usize][5] as usize;
@@ -711,10 +796,10 @@ impl Flight {
         let drop = math::sin(self.bank);
         let hits = |p: Vec2, height: f32| {
             let floor = airspace::roof(p.x, p.y).max(airports::roof(p.x, p.y));
-            (floor > 0. && height <= floor) || height < 0.
+            ((floor > 0. && height <= floor) || height < 0.).then_some(floor)
         };
-        if hits(self.position, self.altitude) {
-            return true;
+        if let Some(floor) = hits(self.position, self.altitude) {
+            return Some(floor);
         }
         for i in 1..=7 {
             let fraction = i as f32 / 7.;
@@ -722,17 +807,19 @@ impl Flight {
                 let span = sign * half_span * fraction;
                 let wing = self.position + span * across;
                 let height = self.altitude + wing_root + rise * fraction - span * drop;
-                if hits(wing, height) {
-                    return true;
+                if let Some(floor) = hits(wing, height) {
+                    return Some(floor);
                 }
                 let along = sign * half_length * fraction;
                 let body = self.position + along * nose;
-                if hits(body, self.altitude + center + along * math::sin(self.pitch)) {
-                    return true;
+                if let Some(floor) =
+                    hits(body, self.altitude + center + along * math::sin(self.pitch))
+                {
+                    return Some(floor);
                 }
             }
         }
-        false
+        None
     }
 }
 
@@ -751,7 +838,7 @@ mod tests {
             let mut flight = Flight::final_approach(false, base(false));
             flight.position = Vec2::new(x, z);
             flight.altitude = 4.;
-            assert!(flight.hits_building());
+            assert!(flight.impact_surface().is_some());
             return;
         }
         for (x, z, height) in [(-209., -357., 300.), (1147., 610., 20.)] {
@@ -760,6 +847,19 @@ mod tests {
             flight.altitude = height;
             flight.step(Vec2::ZERO, 0., false, 1. / 60.);
             assert!(flight.phase == Phase::Crashed, "{}", flight.pose(false));
+            let point = flight.position;
+            assert_eq!(flight.speed, 0.);
+            assert!(flight.altitude <= height);
+            for _ in 0..720 {
+                flight.skid(1. / 60.);
+                assert_eq!(flight.position, point);
+                assert!(flight.altitude >= flight.impact.floor);
+                if flight.impact.settled {
+                    break;
+                }
+            }
+            assert!(flight.impact.settled);
+            assert_eq!(flight.altitude, flight.impact.floor);
         }
     }
 

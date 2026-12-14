@@ -3,6 +3,7 @@ import { mobile } from "./mobile.js";
 import { place } from "./location.js";
 import { tapKey } from "./drive-controls.js";
 import { createFlightSpeed, rates } from "./flight-speed.js";
+import { projectSkid } from "./crash-projection.js";
 // the flight resource owns all motion. these instruments only read its published state.
 
 const heading = (angle) => ((Math.round((angle * 180) / Math.PI + 90) % 360) + 360) % 360;
@@ -104,7 +105,12 @@ export function createInstruments(view, signal) {
     const pad = view.dataset.controls === "pad";
     const phone = view.dataset.controls === "phone";
     const powerHint = phone ? "Slide throttle up" : pad ? "Hold RT / R2" : null;
-    set(wheels, p.gear >= 0.5 ? "Gear down" : "Gear up");
+    // Keep the changing estimate outside the live status announcement.
+    if (p.state === 5 && p.speed > 0) {
+      set(wheels, "Est. slide remaining " + Math.ceil(projectSkid(p).distance) + " m");
+    } else {
+      set(wheels, p.gear >= 0.5 ? "Gear down" : "Gear up");
+    }
     const strip = strips[p.runway];
     const { along, cross, aligned } = positionOnStrip(p, strip);
     const inbound = aligned && Math.abs(cross) < 90;
@@ -141,7 +147,7 @@ export function createInstruments(view, signal) {
     box.dataset.state = p.state;
     if (p.state === 5)
       return notice(
-        "Flight ended",
+        "Crash",
         pad
           ? "D-pad down to reset"
           : phone || touch.matches
