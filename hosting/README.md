@@ -19,7 +19,7 @@ Follow the [website contribution guide](../CONTRIBUTING.md#improve-the-websites)
 
 [playthe6ix.com](https://playthe6ix.com/) and the [original beta address](https://the-6ix-beta.ramim66809.workers.dev/) serve the same Worker. Each hostname has its own access cookies.
 
-The separate `the-6ix-www` Worker redirects HTTP and HTTPS requests from `www.playthe6ix.com` to the HTTPS root domain with a 308, preserving the path and query string. It has no game assets or secrets. To update only the redirect, run `bun test www/redirect.test.mjs` and `bun run wrangler deploy --config www/wrangler.jsonc` from `hosting/`.
+The separate `the-6ix-www` Worker redirects HTTP and HTTPS requests from `www.playthe6ix.com` to the HTTPS root domain with a 308, preserving the path and query string. It has no game assets or secrets. To update only the redirect, run `bun test www/redirect.test.mjs` and `bun run deploy:www` from `hosting/`.
 
 ## Access
 
@@ -147,15 +147,16 @@ Run `bun check-worlds.mjs` with both local Workers. It checks each map's detail 
 
 For an authorized release, check the [trailer file](#gameplay-trailer) and target account first. Run from `hosting/`. The [hub deploys separately](ocs/README.md#deploy). The existing account has a private `open-city-streets-assets` bucket. On a fresh account create it once with `bun run wrangler r2 bucket create open-city-streets-assets`. Apply any outstanding D1 migrations before deploying.
 
-The following steps publish the game. Use R2 write and read access for the upload and readback, and the normal Worker deployment credentials for the last two commands. A failed verification blocks release. With one login that has both permissions, `bun run deploy` stages, uploads, verifies and deploys in sequence.
+The [release checks](security-ci.md) require GitHub CLI access and a clean checkout of the latest tested main commit. The following steps publish the game. Use R2 write and read access for the upload and readback, and the normal Worker deployment credentials for the last two commands. A failed verification blocks release. With one login that has both permissions, `bun run deploy` stages, uploads, verifies and deploys in sequence.
 
 ```sh
+bun run security:release
 bun run wrangler whoami
 bun stage.mjs --release
 bun upload-shared.mjs --remote open-city-streets-assets
 bun verify-shared.mjs --remote
 bun run wrangler deploy --dry-run --config .wrangler-r2-remote.jsonc
-bun run wrangler deploy --config .wrangler-r2-remote.jsonc --secrets-file ../.exact/hosting/session.json
+bun run publish:game
 ```
 
 Staging builds the public allowlist from `launch/public/` and the Calgary postcard. Keep private files out of those locations. The game and controller remain behind the Worker. [Regional staging](stage-worlds.mjs) checks all five app IDs and shared runtime files before packing. Large models, MP4 clips, M4A audio and MP3 radio tracks use the Worker's byte-range handler. Each regional game loads its own assets. The phone relay and signup list have separate Durable Object bindings and migrations.

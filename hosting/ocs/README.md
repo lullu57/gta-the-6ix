@@ -88,12 +88,12 @@ Run `bun check-worlds.mjs` from `hosting/` while the simulated mailbox is idle. 
 
 ## Deploy
 
-Maintainers run these commands from `hosting/` to publish the site. Apply all [game migrations](../migrations/), including 0005 and 0006, to the shared PLAYERS database and deploy the [game Worker](../README.md#build-and-deploy) first. Stage the hub with the default six-city links. The legacy `--waitlist` option is only for the older Toronto-only Worker. Deploy with `--env domains` to keep both hub hostnames attached. The www hostname redirects to the apex.
+Maintainers run these commands from `hosting/` to publish the site. The final step requires the [security gate](../security-ci.md) on the current main commit and restages the hub. Apply all [game migrations](../migrations/), including 0005 and 0006, to the shared PLAYERS database and deploy the [game Worker](../README.md#build-and-deploy) first. Stage the hub with the default six-city links. The legacy `--waitlist` option is only for the older Toronto-only Worker. Deploy with `--env domains` to keep both hub hostnames attached. The www hostname redirects to the apex.
 
 ```sh
 bun ocs/stage.mjs
 bun run wrangler deploy --config ocs/wrangler.jsonc --env domains --dry-run
-bun run wrangler deploy --config ocs/wrangler.jsonc --env domains
+bun run deploy:hub
 bun ocs/check.mjs https://opencitystreets.com
 bun check-worlds.mjs https://opencitystreets.com https://playthe6ix.com
 ```
