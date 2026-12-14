@@ -1,0 +1,460 @@
+/* keep the street controls in one row. exact owns the two vehicle buttons. */
+[data-testid="world"] {
+  --hud-top: max(18px, env(safe-area-inset-top));
+  --hud-left: max(20px, env(safe-area-inset-left));
+  --hud-right: max(20px, env(safe-area-inset-right));
+  --menu-width: 100px;
+  --race-width: 98px;
+  --flight-width: 78px;
+  --hud-gap: 8px;
+  --race-x: calc(var(--hud-left) + var(--menu-width) + var(--hud-gap));
+  --flight-x: calc(var(--race-x) + var(--race-width) + var(--hud-gap));
+  --car-x: calc(var(--flight-x) + var(--flight-width) + var(--hud-gap));
+}
+[data-testid="world"]:not([data-flight="true"], [data-transit], [data-room]) {
+  & :is(.quick-menu, .events, .transit, [data-testid="interact"], [data-testid="plane"], [data-testid="restart"]) {
+    position: absolute;
+    top: var(--hud-top) !important;
+    height: 44px;
+    border-radius: 14px;
+    padding: 0 10px !important;
+    transition: background-color 120ms;
+  }
+  & .quick-menu {
+    left: var(--hud-left);
+    width: var(--menu-width);
+    background: #86f5d8 !important;
+    color: #092534;
+    font-weight: 700;
+  }
+  & .events {
+    left: var(--race-x);
+    width: var(--race-width);
+  }
+  & [data-testid="plane"] {
+    left: var(--flight-x) !important;
+    width: var(--flight-width);
+  }
+  & [data-testid="interact"] {
+    left: var(--car-x) !important;
+    width: 100px;
+  }
+  & .transit {
+    left: calc(var(--car-x) + 108px);
+    width: 98px;
+  }
+  &[data-near="false"] .transit {
+    left: var(--car-x);
+  }
+  & [data-testid="restart"] {
+    right: var(--hud-right) !important;
+  }
+  & .tools {
+    top: var(--hud-top);
+    right: calc(var(--hud-right) + 96px);
+    gap: 0;
+    padding: 0 3px;
+    border-radius: 15px;
+    background: #0b1726eb;
+    box-shadow: var(--rim);
+  }
+  & .tools button {
+    position: relative;
+    inset: auto;
+    margin: 0;
+    height: 44px;
+    min-width: 44px;
+    width: auto;
+    background: transparent !important;
+    box-shadow: none;
+    border-radius: 12px;
+    padding: 0 11px !important;
+  }
+  & .tools :is(.look, .connect-pad span) {
+    display: none !important;
+  }
+  & .tools :is([aria-expanded="true"], .sound[aria-pressed="true"]) {
+    color: #87ffe0;
+    background: #73ffdc1a !important;
+  }
+  @media (hover: hover) {
+    & .quick-menu:hover {
+      background: #aeffe9 !important;
+    }
+    & .tools button:hover {
+      background: #ffffff1c !important;
+    }
+  }
+}
+:is([data-flight="true"], [data-room], [data-clean], [data-transit]) .road-view .quick-menu,
+.road-view:is([data-garage], [data-replay], [data-transit-open="true"]) .quick-menu,
+.road-view:has(.atlas[aria-expanded="true"], .event-picker:not([hidden]), .event-result:not([hidden]), .loading) .quick-menu {
+  display: none !important;
+}
+@media (max-width: 1110px), (pointer: coarse), (max-height: 540px) {
+  [data-testid="world"] {
+    --hud-top: max(10px, env(safe-area-inset-top));
+    --hud-left: max(10px, env(safe-area-inset-left));
+    --hud-right: max(10px, env(safe-area-inset-right));
+    --menu-width: 86px;
+    --race-width: 44px;
+    --flight-width: 68px;
+    --hud-gap: 6px;
+  }
+  [data-testid="world"]:not([data-flight="true"], [data-transit], [data-room]) {
+    & .events span, & [data-testid="interact"]::before, & [data-testid="restart"] {
+      display: none !important;
+    }
+    & [data-testid="interact"] {
+      width: 78px;
+    }
+    & .transit {
+      left: calc(var(--car-x) + 84px);
+    }
+    & .tools {
+      right: var(--hud-right);
+    }
+    & .tools button {
+      width: 44px;
+      padding: 0 !important;
+    }
+    & .tools :is(.camera, .daylight) span {
+      display: none;
+    }
+  }
+}
+@media (max-width: 760px) {
+  [data-testid="world"]:not([data-flight="true"], [data-transit], [data-room]) :is(.tools .connect-pad, .transit) {
+    display: none !important;
+  }
+}
+@media (max-width: 519px) {
+  [data-testid="world"] {
+    --menu-width: 74px;
+    --flight-width: 60px;
+    --hud-gap: 4px;
+  }
+  [data-testid="world"]:not([data-flight="true"], [data-transit], [data-room]) {
+    & [data-testid="interact"] {
+      display: none !important;
+    }
+    & .tools {
+      padding: 0;
+    }
+    & :is(.quick-menu, [data-testid="plane"]) {
+      gap: 5px;
+      padding: 0 6px !important;
+    }
+  }
+}
+@media (max-width: 369px) {
+  [data-testid="world"] {
+    --menu-width: 44px;
+  }
+  .quick-menu span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}
+@media (max-width: 385px) {
+  [data-testid="world"] {
+    --flight-width: 44px;
+  }
+  [data-testid="world"]:not([data-flight="true"], [data-transit], [data-room]) [data-testid="plane"] {
+    font-size: 0 !important;
+    gap: 0;
+  }
+}
+@media (max-width: 342px) {
+  [data-testid="world"]:not([data-flight="true"], [data-transit], [data-room]) .road-view .tools .camera {
+    display: none !important;
+  }
+}
+@media (max-width: 560px) and (min-height: 521px) {
+  [data-testid="world"]:not([data-flight="true"], [data-room]) .road-view:has(.at-grid:not([hidden])) {
+    & .city-series .at-grid, & .places {
+      top: calc(var(--hud-top) + 56px);
+    }
+    & .metro-service .metro-near {
+      top: calc(var(--hud-top) + 104px);
+    }
+  }
+}
+@media (max-width: 416px) {
+  [data-flight="true"] .road-view .tools .look {
+    display: none !important;
+  }
+}
+@media (max-width: 354px) {
+  [data-testid="world"][data-flight="true"] [data-testid="plane"] {
+    font-size: 0 !important;
+    gap: 0;
+    width: 44px;
+    padding: 0 !important;
+  }
+}
+
+/* the short landscape strip above the pedals is reserved for speed and gear. */
+@media (max-height: 520px) and (max-width: 740px) {
+  [data-testid="world"] .road-view .car-radio .fm-toggle {
+    display: none !important;
+  }
+  .road-view .car-radio .fm-panel {
+    bottom: 0;
+  }
+}
+@media (max-height: 540px), (max-width: 720px) {
+  [data-testid="world"]:not([data-flight="true"]) .road-view .journey-dock:has(.journey-guide[hidden]) {
+    display: none !important;
+  }
+}
+@media (max-height: 549px), (max-width: 800px) {
+  [data-testid="world"]:not([data-flight="true"], [data-room]) .road-view .metro-service .metro-near {
+    top: 152px;
+    bottom: auto;
+  }
+}
+@media (min-height: 521px) and (pointer: fine) {
+  [data-flight="true"] .road-view:not([data-camera="driver"]) .journey-dock:has(.journey-guide[hidden]) {
+    bottom: 240px;
+  }
+}
+@media (min-height: 521px) and (max-width: 800px) and (pointer: fine) {
+  [data-flight="true"] .road-view:not([data-camera="driver"]) .journey-dock:has(.journey-guide[hidden]) {
+    bottom: 186px;
+  }
+}
+.quick-menu svg,
+.city-menu svg {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-width: 1.8;
+  fill: none;
+  flex: none;
+}
+.city-menu {
+  box-sizing: border-box;
+  width: min(640px, 100vw - 24px);
+  max-width: none;
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #aacafa38;
+  border-radius: 22px;
+  color: #f5faff;
+  background: #0c192b;
+  box-shadow: 0 24px 80px #020c1c77;
+  font: 15px/1.25 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  color-scheme: dark;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.city-menu[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.city-menu::backdrop {
+  background: #030e20a8;
+}
+.city-menu header,
+.city-menu footer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 22px;
+  gap: 12px;
+}
+.city-menu header {
+  overflow: hidden;
+  background: linear-gradient(115deg, #1b3b4f, #132a3e);
+  isolation: isolate;
+}
+.city-menu canvas {
+  position: absolute;
+  right: 6%;
+  width: 245px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: -1;
+  opacity: 0.89;
+  mask-image: linear-gradient(90deg, transparent, black 42%, black 64%, transparent);
+}
+.city-menu h2,
+.city-menu p {
+  margin: 0;
+  text-shadow: 0 1px 6px #0c192b;
+}
+.city-menu h2 {
+  font-size: 27px;
+  letter-spacing: -0.6px;
+}
+.city-menu p {
+  margin-top: 3px;
+  color: #9ff4df;
+  font-weight: 550;
+}
+.city-menu button {
+  box-sizing: border-box;
+  font: inherit;
+  color: inherit;
+  background: #192a40;
+  border-radius: 14px;
+  border: 1px solid #c3e5ff17;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+}
+.city-menu button:focus-visible {
+  outline: 2px solid #8af5db;
+  outline-offset: 2px;
+}
+.city-menu .menu-close {
+  height: 44px;
+  width: 44px;
+  flex: none;
+  background: #09162acf;
+  border-radius: 50%;
+}
+.menu-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  overflow: auto;
+  overscroll-behavior: contain;
+  gap: 9px;
+  padding: 16px;
+  scroll-padding: 12px;
+}
+.menu-grid button {
+  position: relative;
+  flex-direction: column;
+  gap: 9px;
+  padding: 15px 5px 12px;
+  font-size: 14px;
+  font-weight: 550;
+  min-height: 90px;
+}
+.menu-grid button:disabled {
+  color: #adc0d5;
+  background: #101f33;
+  cursor: default;
+  gap: 3px;
+}
+.menu-grid svg {
+  width: 26px;
+  height: 26px;
+  color: #8df1db;
+}
+.menu-grid :is([data-item="races"], [data-item="garage"], [data-item="fly"]) svg {
+  color: #ffc788;
+}
+.menu-grid :is([data-item="camera"], [data-item="view"], [data-item="radio"], [data-item="weather"]) svg {
+  color: #a7caff;
+}
+.city-menu kbd {
+  font-weight: 600;
+  font-size: 11px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: #ffffff12;
+  color: #c3d2e4;
+}
+.menu-grid kbd {
+  position: absolute;
+  right: 7px;
+  top: 7px;
+}
+.city-menu footer {
+  padding: 0 19px 15px;
+  font-size: 13px;
+  color: #b6c8df;
+}
+.city-menu footer kbd {
+  margin: 0 3px 0 9px;
+}
+@media (hover: hover) {
+  .city-menu button:enabled:hover {
+    background: #25445b;
+    border-color: #92f4df8c;
+  }
+}
+.city-menu button:enabled:active {
+  background: #305469;
+}
+@media (pointer: coarse), (max-width: 565px) {
+  .city-menu :is(kbd, footer span + span) {
+    display: none;
+  }
+}
+@media (max-width: 565px) {
+  .menu-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding: 10px;
+  }
+  .menu-grid button {
+    font-size: 13px;
+    padding: 10px 3px;
+    min-height: 76px;
+  }
+  .city-menu header {
+    padding: 15px;
+  }
+  .city-menu canvas {
+    right: -7px;
+    width: 208px;
+  }
+}
+@media (max-height: 510px) {
+  .city-menu header {
+    padding: 5px 14px;
+  }
+  .city-menu h2 {
+    font-size: 19px;
+  }
+  .city-menu p {
+    font-size: 13px;
+  }
+  .menu-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 9px;
+    gap: 6px;
+  }
+  .menu-grid button {
+    min-height: 57px;
+    padding: 6px 4px;
+    font-size: 13px;
+    gap: 5px;
+  }
+  .menu-grid svg {
+    width: 21px;
+    height: 21px;
+  }
+  .city-menu footer {
+    padding: 0 12px 8px;
+  }
+}
+.menu-grid button:last-child:nth-child(4n+1) {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  min-height: 44px;
+  padding: 6px;
+}
+@media (max-width: 565px) and (min-height: 511px) {
+  .menu-grid button:last-child:nth-child(4n+1):not(:nth-child(3n+1)) {
+    grid-column: auto;
+    flex-direction: column;
+  }
+}
+@media (max-height: 345px) {
+  .menu-grid button {
+    min-height: 54px;
+    padding-block: 4px;
+  }
+}

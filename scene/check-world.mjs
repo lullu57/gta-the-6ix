@@ -3,6 +3,7 @@ import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.
 import { strict as assert } from "node:assert";
 import { join } from "node:path";
 import { torontoHour, timeText } from "../deck/clock.js";
+import { place } from "../deck/location.js";
 const url = process.argv[2] || "http://127.0.0.1:8765/";
 const browser = await chromium.launch({ headless: false });
 const errors = [];
@@ -96,11 +97,15 @@ try {
   await page.keyboard.press("m");
   const atlas = page.locator(".atlas canvas");
   await snapshot("map");
+  const { road, label } = place.sights.find(site => site.id === "drift");
+  const { bounds: [north, east, south, west] } = await (await fetch(new URL("deck/district.json", url))).json();
   const { width: w, height: h } = await atlas.boundingBox();
-  const scale = Math.min((w - 20) / 4800, (h - 20) / 4010);
-  await page
-    .locator(".atlas")
-    .click({ position: { x: w / 2 + (-600 + 2557.4) * scale, y: h / 2 + (1625 - 1118.77) * scale } });
+  const scale = Math.min((w - 20) / (west - east), (h - 20) / (south - north));
+  await atlas.click({ position: {
+    x: w / 2 + ((east + west) / 2 - road.z) * scale,
+    y: h / 2 + (road.x - (north + south) / 2) * scale,
+  } });
+  assert.equal(await page.locator(".map-selection strong").textContent(), label);
   await page.locator('[data-map="route"]').click();
   await page.waitForFunction(() => document.querySelector(".guide").innerText.includes("Distillery"), null, {
     timeout: 5000,

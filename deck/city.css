@@ -952,7 +952,6 @@ body:has(a[href^="/__dev/open"]) [data-testid="dashboard"] {
 }
 [data-testid="plane"] {
   left: 248px !important;
-  transition: left 0.18s;
 }
 [data-near="false"] [data-testid="plane"] {
   left: 132px !important;
@@ -1368,78 +1367,6 @@ body:has(a[href^="/__dev/open"]) [data-testid="dashboard"] {
 .daylight:not(.moon) svg:nth-child(2) {
   display: none;
 }
-.time-panel {
-  position: absolute;
-  z-index: 9;
-  top: 72px;
-  right: 116px;
-  width: min(316px, calc(100% - 20px));
-  box-sizing: border-box;
-  padding: 16px;
-  background: #091625f2;
-  box-shadow:
-    var(--rim),
-    0 12px 44px #00162940;
-  border-radius: 20px;
-  cursor: default;
-  pointer-events: auto;
-}
-.time-panel header,
-.time-presets,
-.clock-modes {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.time-panel header {
-  justify-content: space-between;
-  font-size: 16px;
-}
-.time-panel time {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: #ffda98;
-}
-.time-panel input {
-  appearance: none;
-  cursor: pointer;
-  display: block;
-  width: 100%;
-  margin: 8px 0;
-  height: 30px;
-  background: linear-gradient(to right, #435296, #ffb880 25%, #86cef5 52%, #ffb86e 83%, #5955a4) center / 100%
-    6px no-repeat;
-  accent-color: #fff;
-  touch-action: none;
-}
-[data-testid="world"] .time-panel button {
-  flex: 1;
-  height: 35px;
-  padding: 0 !important;
-  font-size: 13px !important;
-  border-radius: 10px;
-  box-shadow: none;
-  background: #ffffff0f !important;
-}
-[data-testid="world"] .time-panel button:hover {
-  background: #ffffff24 !important;
-}
-[data-testid="world"] .time-panel button[aria-pressed="true"] {
-  color: #0e2135;
-  background: #ffe0ac !important;
-  font-weight: 650;
-}
-.clock-modes {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid #ffffff1f;
-}
-.time-panel small {
-  display: block;
-  color: #c0d0df;
-  font-size: 12px;
-  margin-top: 10px;
-}
 @media (max-width: 1270px) {
   .road-view:has(.timing:not([hidden])) .timing,
   .flight-bearing {
@@ -1456,36 +1383,14 @@ body:has(a[href^="/__dev/open"]) [data-testid="dashboard"] {
     width: 38px;
     padding: 0 !important;
   }
-  .time-panel {
-    right: 10px;
-  }
-}
-@media (max-width: 800px) {
-  .time-panel {
-    top: 64px;
-  }
 }
 @media (max-width: 560px) {
-  .tools .daylight {
-    position: fixed;
-    right: 10px;
-    top: 59px;
-  }
   [data-flight="true"] .tools {
     right: 92px;
   }
   [data-flight="true"] .flight-bearing {
     top: 61px;
     right: 58px;
-  }
-  .time-panel {
-    top: 104px;
-  }
-}
-@media (max-height: 355px) {
-  .time-panel {
-    max-height: calc(100% - 110px);
-    overflow: auto;
   }
 }
 
@@ -1650,6 +1555,7 @@ body:has(a[href^="/__dev/open"]) [data-testid="dashboard"] {
   }
   [data-flight="true"] .road-view .atlas:not([aria-expanded="true"]) {
     top: 106px;
+    max-height: max(74px, calc(100dvh - 240px));
   }
 }
 @media (max-width: 355px) {

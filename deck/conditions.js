@@ -6,6 +6,13 @@ const forecast = (latitude, longitude) =>
 const settingsKey = place.key + "/v1/conditions";
 const presets = ["clear", "overcast", "rain", "snow", "live"];
 const title = (s) => s[0].toUpperCase() + s.slice(1);
+const icons = {
+  clear: "M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
+  overcast: "M7 19a5 5 0 1 1 .5-10 6 6 0 0 1 11.6 2A4 4 0 0 1 18 19Z",
+  rain: "M5 14a4 4 0 0 1 0-8 6 6 0 0 1 11-1 5 5 0 0 1 3 9M9 13l-3 7m8-7-4 10m9-10-3 7",
+  snow: "M12 1v22M9 3l3 3 3-3M9 21l3-3 3 3M2 6l20 12M2 18 22 6M3 10l3-2-1-4m14 16-1-4 3-2M3 14l3 2-1 4M19 4l-1 4 3 2",
+  live: "M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0M7.8 7.8a6 6 0 0 0 0 8.4m8.4-8.4a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14",
+};
 export function streetWind(current) {
   if (!Number.isFinite(current?.wind_speed_10m) || !Number.isFinite(current?.wind_direction_10m)) return null;
   // bearings are measured from north and point into the wind. x is south, z west.
@@ -33,11 +40,13 @@ export function cityConditions(view, { schedule, signal }) {
   const menu = document.createElement("section");
   menu.className = "conditions";
   menu.innerHTML = `
- <div><b>Weather</b><span class="reading"></span></div>
- <div class="sky-presets">${presets.map((p) => '<button type="button" data-sky="' + p + '">' + title(p) + "</button>").join("")}</div>
- <small class="forecast"></small>
- <div class="air-toggle"><button type="button" aria-pressed="false">Live aircraft</button><span>Simulated</span></div>
- <small class="credits">Data from <a target="_blank" rel="noopener" href="https://open-meteo.com/">Open-Meteo</a> and <a target="_blank" rel="noopener" href="https://www.adsb.lol/">adsb.lol</a> · <a target="_blank" rel="noopener" href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a></small>`;
+ <header><strong>Weather</strong><span class="reading"></span></header>
+ <div class="sky-presets" role="group" aria-label="Weather">${presets.map((p) =>
+   `<button type="button" data-sky="${p}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[p]}"/></svg>${title(p)}</button>`
+ ).join("")}</div>
+ <small class="forecast" role="status"></small>
+ <div class="air-toggle"><button type="button" aria-pressed="false" aria-describedby="air-status">Live aircraft</button><span id="air-status"></span></div>
+ <small class="credits">Data · <a target="_blank" rel="noopener" href="https://open-meteo.com/">Open-Meteo</a> · <a target="_blank" rel="noopener" href="https://www.adsb.lol/">adsb.lol</a> · <a target="_blank" rel="noopener" href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a></small>`;
   panel.append(menu);
   if (!place.flight) {
     menu.querySelector(".air-toggle").hidden = true;
@@ -82,8 +91,7 @@ export function cityConditions(view, { schedule, signal }) {
     note.textContent = message;
     note.hidden = !message;
     const badge = view.querySelector(".daylight");
-    badge.title = "Time and weather · " + title(kind) + " (N)";
-    badge.setAttribute("aria-label", "Time and weather");
+    badge.title = "Time and weather · " + title(kind) + " · N for next time preset";
     if (started) setRoadWeather(kind);
     schedule();
   }

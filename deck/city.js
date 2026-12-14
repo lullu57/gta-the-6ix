@@ -11,7 +11,8 @@ import { cityConditions } from "./conditions.js";
 import { mapExplorer } from "./map-explorer.js";
 import { districtArrivals } from "./road-arrival.js";
 import { carriageways } from "./carriageways.js";
-import { journey, startGrid } from "./drive-controls.js";
+import { quickMenu } from "./quick-menu.js";
+import { journey, startGrid, setPaused } from "./drive-controls.js";
 import { controllers } from "./controllers.js";
 import { pauseMenu } from "./pause.js";
 import * as T from "./three.js";
@@ -109,37 +110,50 @@ function mount(world) {
   let pausedAt = null, pausedMs = 0;
   const gameTime = (time = performance.now()) => (pausedAt ?? time) - pausedMs;
   const clock = cityClock(view, { schedule, focus, signal, gameTime });
+  function changePause(paused) {
+    const now = performance.now();
+    sound.setPaused(paused);
+    if (paused) {
+      world.setAttribute("data-paused", "");
+      pausedAt = now;
+      clearTimeout(timer);
+      cancelAnimationFrame(frame);
+      frame = 0;
+      if (drag && world.hasPointerCapture(drag.id)) world.releasePointerCapture(drag.id);
+      drag = null;
+      transit.mute?.();
+      online?.(null, now);
+      // release held keys and touch contacts before suspending exact.
+      window.dispatchEvent(new Event("blur"));
+      setPaused(true);
+    } else {
+      setPaused(false);
+      world.removeAttribute("data-paused");
+      pausedMs += now - pausedAt;
+      pausedAt = lastTime = null;
+      resize();
+    }
+  }
+  const dialogs = { signal, focus, ready: () => ready && !status.isConnected, change: changePause };
   const pause = pauseMenu(world, view, {
-    signal,
-    focus,
-    ready: () => ready && !status.isConnected,
+    ...dialogs,
     info: () => ({
       online: Boolean(online),
       flight: Boolean(flight),
       location: flight ? flight.airline.model : transit.active ? "Transit" : el(".street").textContent,
       canRestart: !transit.active && !races.replay.active && !races.open && !garage?.open && !pose.room,
     }),
-    change(paused) {
-      const now = performance.now();
-      sound.setPaused(paused);
-      if (paused) {
-        pausedAt = now;
-        clearTimeout(timer);
-        cancelAnimationFrame(frame);
-        frame = 0;
-        if (drag && world.hasPointerCapture(drag.id)) world.releasePointerCapture(drag.id);
-        drag = null;
-        transit.mute?.();
-        online?.(null, now);
-      } else {
-        pausedMs += now - pausedAt;
-        pausedAt = lastTime = null;
-        resize();
-      }
+  });
+  quickMenu(world, view, {
+    ...dialogs,
+    online: () => !!online,
+    dismissPanels() {
+      clock.close();
+      sound.radio.close();
     },
   });
   const conditions = cityConditions(view, { schedule, signal });
-  for (const file of ["conditions", "events", "controllers", "garage", "flight-speed", "map-explorer", "pause", "radio"]) {
+  for (const file of ["conditions", "events", "controllers", "garage", "flight-speed", "map-explorer", "pause", "radio", "hud"]) {
     const css = document.createElement("link");
     css.rel = "stylesheet";
     css.href = new URL(file + ".css", import.meta.url).href;
@@ -545,6 +559,7 @@ function mount(world) {
     "keydown",
     (e) => {
       if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || !ready) return;
+      if (["KeyM", "KeyR", "KeyV", "KeyB", "KeyO", "KeyK"].includes(e.code)) clock.close();
       if (sound.radio.key(e)) return;
       if (["KeyM", "KeyR", "KeyN", "KeyV", "KeyB", "KeyH"].includes(e.code)) sound.radio.close();
       if (map.ariaExpanded === "true" && drawMap.explorer.key(e)) return;
