@@ -10,7 +10,7 @@ Drive, walk and fly through the Greater Toronto Area in your browser. Explore on
 
 The repository includes the Toronto scene and local renderer. The solo game runs without a sign-in, a Cloudflare account or a map API key. Use a browser with WebGPU, WebGL 2 and hardware acceleration enabled.
 
-Install Git, [Bun](https://bun.sh/) and Rust via [rustup](https://rustup.rs/). Follow the [Exact prerequisites](https://github.com/expo/exact/tree/e1d19108811792027266e7184f8c1d5321cf5aea#quick-start) for your platform. This uses the public Exact revision tested with the web build. The generated launcher records an older revision, so it may print a version notice.
+Install Git, [Bun](https://bun.sh/) and Rust via [rustup](https://rustup.rs/). Follow the [Exact prerequisites](https://github.com/expo/exact/tree/e1d19108811792027266e7184f8c1d5321cf5aea#quick-start) for your platform. Use the revision below or a compatible newer checkout that includes the [fix for hiding a browser tab](https://github.com/expo/exact/commit/9379790956720025b4fce978691a28177a3ed494). Older builds can stop advancing the game when you switch tabs.
 
 ```sh
 git clone https://github.com/rami-maalouf/gta-the-6ix.git
