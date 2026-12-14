@@ -19,7 +19,7 @@ export async function geography(city, root, source, place) {
   const file = (name) => source("region/" + name);
   const write = (path, bytes) => writeFile(join(root, path), bytes);
   const { bounds: core } = await Bun.file(join(root, "deck/district.json")).json();
-  const { bounds, airports, buildings, hills } = JSON.parse(
+  const { bounds, airports, buildings, hills, eastBay } = JSON.parse(
     new TextDecoder().decode(Bun.gunzipSync(await Bun.file(file("world.json.gz")).bytes())),
   );
   const lebanon = city === "beirut";
@@ -106,7 +106,8 @@ pub const ACCESS: &[[f32;3]] = &[${access.map(floats)}];
   const cols = Math.ceil((bounds[3] - bounds[1]) / size),
     rows = Math.ceil((bounds[2] - bounds[0]) / size);
   const groups = new Map();
-  for (const lot of hills?.homes ?? []) buildings.push(lot.slice(0, 6));
+  for (const lots of [hills?.homes, eastBay?.lots])
+    for (const lot of lots ?? []) buildings.push(lot.slice(0, 6));
   for (const b of buildings) {
     const [x, z, w, d] = b;
     if (outside(x, z) < 5 || lines.some((line) => distance(x, z, line) < 122)) continue;

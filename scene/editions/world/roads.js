@@ -64,10 +64,11 @@ export function roadIndex(data, height) {
     }
     return false;
   }
-  for (const lot of data.hills?.homes ?? []) {
-    const chunk = add(cell(lot[0]), cell(lot[1]));
-    (chunk.homes ??= []).push(lot);
-  }
+  for (const lots of [data.hills?.homes, data.eastBay?.lots])
+    for (const lot of lots ?? []) {
+      const chunk = add(cell(lot[0]), cell(lot[1]));
+      (chunk.homes ??= []).push(lot);
+    }
   for (const b of data.buildings) {
     const [x, z] = b;
     if (gap(x, z) > 5 && !airside(x, z) && !place.customBuilding?.(b)) add(cell(x), cell(z)).blocks.push(b);
@@ -294,7 +295,9 @@ export function createRoads(scene, data, height, index) {
         name &&
         one &&
         layer >= 0 &&
-        /^(Trans-Canada Highway|Highway \d|Bow Valley Trail|Stoney Trail|Deerfoot Trail|Crowchild Trail)/.test(name);
+        /^(Trans-Canada Highway|Highway \d|Bow Valley Trail|Stoney Trail|Deerfoot Trail|Crowchild Trail)/.test(
+          name,
+        );
       const count = Math.ceil(length / (freeway ? 12 : 10));
       // leave the intersection open between the residential crosswalks.
       const inset = !trail && !layer && index.neighborhoods?.markingInset;
@@ -345,8 +348,7 @@ export function createRoads(scene, data, height, index) {
           }
           for (let i = 0; i < lanes; i++) {
             const center = -paved + (i + 0.5) * lane;
-            for (const side of [-1, 1])
-              strip(center + side * 0.58, center + side * 0.97, 0.127, seam);
+            for (const side of [-1, 1]) strip(center + side * 0.58, center + side * 0.97, 0.127, seam);
           }
           // folded steel median barrier on longer uninterrupted stretches.
           if (length > 220 && (name === "Trans-Canada Highway" || name === "Highway 1A")) {

@@ -102,7 +102,7 @@ export function streetMaterial() {
 }
 
 const white = 0xffffff;
-function tree(face, x, y, z, scale, angle) {
+export function tree(face, x, y, z, scale, angle) {
   for (let i = 0; i < 3; i++) {
     const a = angle + (i * Math.PI) / 3;
     const dx = Math.cos(a) * scale * 0.37,
@@ -159,6 +159,15 @@ export function streetDetails(solid, cutout, height, [a, b, c, d, half, left, ri
       const [x, y, z] = at(u, off, 0.2);
       if (Math.abs(x + 900) < 22 && z > 1843 && z < 2002) continue;
       const h = (park || hyde ? 4.15 : 4.85) + Math.abs(Math.sin(u * 0.38)) * 1.8;
+      // leave the views across the plaza and the lake open. the campus
+      // survey supplies its own trees on the approach to sather gate.
+      if (
+        z < -10000 &&
+        ((name === "Lakeside Drive" && dir > 0) ||
+          (name === "14th Street" && x < -1100 && x > -1300) ||
+          (name === "Telegraph Avenue" && (x < -8190 || (x > -1710 && x < -1450))))
+      )
+        continue;
       // soil and iron edging anchor each trunk in the sidewalk.
       const grate = (i, j) => at(u + i, off + j, 0.326);
       solid(grate(-0.74, -0.61), grate(0.74, -0.61), grate(0.74, 0.61), grate(-0.74, 0.61), 0x574d44);

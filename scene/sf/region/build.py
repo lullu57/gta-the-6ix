@@ -255,6 +255,7 @@ def services(cache):
 
 def pack(cache):
     from bridges import clear_approaches, export
+    from east_bay import add_east_bay
     from hills import add_hills
 
     records = json.loads((cache / "roads.json").read_text())
@@ -278,6 +279,7 @@ def pack(cache):
     crossings = export(records["roads"])
     records["buildings"] = list(clear_approaches(records["buildings"], crossings))
     add_hills(cache, records)
+    add_east_bay(cache, records, block)
     raw = json.dumps(
         records, separators=(",", ":"), ensure_ascii=False, allow_nan=False
     ).encode()
