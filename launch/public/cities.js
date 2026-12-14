@@ -5,18 +5,22 @@ export function setupCities(syncMedia, destinations = new Map()) {
   const { destination, city, email, consent, website } = form.elements;
   const error = form.querySelector('.city-error');
   const button = form.querySelector('.btn');
+  const label = button.querySelector('span');
+  const idleLabel = label.textContent;
   const success = dialog.querySelector('.city-success');
+  const isCustom = () => !destination || destination.value === 'other';
   let pending;
 
   function showCity() {
-    const custom = destination.value === 'other';
+    if (!destination) return;
+    const custom = isCustom();
     city.disabled = !custom;
     city.parentElement.hidden = !custom;
     postcard.dataset.city = destination.value;
     postcard.querySelector('span').textContent = custom ? 'Your city' : destination.value;
   }
 
-  form.querySelector('fieldset').addEventListener('change', () => {
+  form.querySelector('fieldset')?.addEventListener('change', () => {
     showCity();
     if (!city.disabled) city.focus();
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -48,8 +52,8 @@ export function setupCities(syncMedia, destinations = new Map()) {
   function busy(request) {
     pending = request;
     for (const control of form.elements) control.disabled = Boolean(request);
-    city.disabled = Boolean(request) || destination.value !== 'other';
-    button.querySelector('span').textContent = request ? 'Joining…' : 'Join the waitlist';
+    city.disabled = Boolean(request) || !isCustom();
+    label.textContent = request ? 'Sending…' : idleLabel;
   }
 
   form.addEventListener('input', clearError);
@@ -57,7 +61,7 @@ export function setupCities(syncMedia, destinations = new Map()) {
     event.preventDefault();
     if (pending) return;
     clearError();
-    const custom = destination.value === 'other';
+    const custom = isCustom();
     const name = custom ? city.value.trim() : destination.value;
     const invalidCity = () => fail('Enter a city name, like Lisbon, Portugal.', city);
     const invalidEmail = () => fail('Enter a valid email address, like you@example.com.', email);
@@ -68,7 +72,7 @@ export function setupCities(syncMedia, destinations = new Map()) {
 
     const request = new AbortController();
     const timer = setTimeout(() => request.abort(), 12000);
-    const retry = 'We couldn’t confirm your signup. Please try again.';
+    const retry = 'We couldn’t confirm your request. Please try again.';
     busy(request);
     try {
       const response = await fetch(form.action, {
@@ -120,23 +124,24 @@ export function setupCities(syncMedia, destinations = new Map()) {
     const address = email.value;
     reset();
     email.value = address;
-    form.querySelector(':checked').focus();
+    (form.querySelector(':checked') ?? city).focus();
   });
 
+  const isRequest = () => location.hash === '#cities' || location.hash === '#request' || destinations.has(location.hash);
   dialog.addEventListener('close', () => {
     reset();
-    if (location.hash === '#cities' || destinations.has(location.hash)) {
+    if (isRequest()) {
       history.replaceState(history.state, '', location.pathname + location.search);
     }
   });
   function followLink() {
-    const selected = destinations.get(location.hash);
-    if (location.hash !== '#cities' && !selected) {
+    if (!isRequest()) {
       if (dialog.open) dialog.close();
       return;
     }
     if (!dialog.open) {
-      if (selected) destination.value = selected;
+      const selected = destinations.get(location.hash);
+      if (selected && destination) destination.value = selected;
       showCity();
       dialog.showModal();
       dialog.scrollTop = 0;

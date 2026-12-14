@@ -14,7 +14,7 @@
 </head>
 <body>
   <main>
-    <div class="street-scene" aria-hidden="true">
+    <div class="street-scene" __WORLD__ aria-hidden="true">
       <div class="street-frame">
         <img src="/media/driver-__DRIVER__.webp" width="1672" height="941" alt="" fetchpriority="high">
       </div>
@@ -23,15 +23,16 @@
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
         <path d="M20 12H4m7-7-7 7 7 7"/>
       </svg>
-      Home
+      <span>Home</span>
     </a>
     <section class="entry" aria-label="The 6ix">
-      <h1><img src="/wordmark.svg" alt="The 6ix" width="766" height="345"></h1>
+      <h1><img src="/wordmark.svg" alt="The 6ix" width="766" height="345"><span id="city-brand" hidden>Open City <strong>Streets</strong></span></h1>
       <p id="claim" role="status"></p>
       <noscript>Turn on JavaScript to sign in and play.</noscript>
       <div id="login" hidden>
         <div id="providers">
           <h2 id="heading">Sign in to play</h2>
+          <p id="world-detail" class="detail" hidden>One account works in all six cities. Already play Toronto? Use the same sign-in here.</p>
           <p id="draft" class="detail" hidden>Sign in to claim <strong id="candidate"></strong>.</p>
           <p id="manual" class="detail" hidden>Sign in to enter a pairing code, or scan the QR code in the game to connect directly.</p>
           <button id="google" type="button" hidden>
@@ -113,6 +114,7 @@
         </nav>
         <div class="privacy">
           <button type="button" id="signout" class="link">Sign out</button>
+          <a href="https://opencitystreets.com/#next">All cities</a>
           <a class="source" href="https://github.com/rami-maalouf/gta-the-6ix" target="_blank" rel="noopener noreferrer">Source code</a>
           <a href="/privacy">Privacy</a>
         </div>

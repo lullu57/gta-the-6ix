@@ -6,6 +6,9 @@ import { session } from "./session.js";
 import { accountOrigin, authenticate, currentPlayer, joinDrive, publicPlayer, usernameRequest } from "./accounts.js";
 import { cityWaitlist } from "./city-waitlist.js";
 import { providers } from "./auth-config.js";
+import { hubOrigin, linkProfile } from "./hub-profile.js";
+import { regions, worldPages } from "./worlds.js";
+import { recordPlay } from "./world-activity.js";
 import { place } from "../deck/location.js";
 import { driverReward } from "../deck/driver-rewards.js";
 import { flightFeed } from "../scene/air-feed.mjs";
@@ -15,7 +18,9 @@ export { DriveRooms } from "./drive-rooms.js";
 export { DriveDistrict } from "./district.js";
 
 const flights = flightFeed();
-const pages = new Set(["/play/", "/controller/"]);
+const pages = new Set(["/play/", "/controller/", ...worldPages.keys()]);
+const flightRoutes = new Map([["/flights", "toronto"]]);
+for (const [path, slug] of worldPages) flightRoutes.set(path + "flights", regions[slug].id);
 const startPath = id => id ? "/play/?start=" + encodeURIComponent(id) : "/play/";
 const starts = new Map(place.starts.map(start => [startPath(start.id), start]));
 const publicAssets = new Set(landing);
@@ -30,13 +35,15 @@ const privateHeaders = {
 const deny = (status = 403) => new Response(null, { status, headers: privateHeaders });
 const rooms = env => env.ROOMS.get(env.ROOMS.idFromName("beta"));
 
-// only game starts and the manual phone controller can be sign-in destinations.
+// only known pages can be sign-in destinations.
 function destination(path) {
-  return path === "/controller/" || starts.has(path) ? path : "/play/";
+  return path === "/cities/" || pages.has(path) || starts.has(path) ? path : "/play/";
 }
 
 function entry(env, next, player) {
   const state = { ...providers(env), next, player: player && publicPlayer(player) };
+  const region = regions[worldPages.get(next)];
+  if (region) state.city = region.name;
   if (player) {
     state.spawns = place.spawns.map(spot => ({ ...spot, path: startPath(spot.id) }));
     // keep a shared walk, metro ride or flight selected until the driver changes it.
@@ -54,7 +61,9 @@ function entry(env, next, player) {
     }).format(player.joined * 1000);
   }
   const json = JSON.stringify(state).replaceAll("<", "\\u003c");
-  const page = gate.replace("__DRIVER__", player ? "river" : "ace").replace("__ACCOUNT_STATE__", () => json);
+  const page = gate.replace("__DRIVER__", player ? "river" : "ace")
+    .replace("__WORLD__", region ? `data-world="${worldPages.get(next)}"` : "")
+    .replace("__ACCOUNT_STATE__", () => json);
   return new Response(page, {
     headers: {
       ...privateHeaders,
@@ -88,7 +97,7 @@ async function assets(request, env, url, isPublic = false) {
   url.search = "";
   const headers = new Headers();
   for (const name of ["Range", "If-Range", "If-None-Match", "If-Modified-Since"]) {
-    if (url.pathname !== "/play/index.html" && request.headers.has(name)) headers.set(name, request.headers.get(name));
+    if (!url.pathname.endsWith("/index.html") && request.headers.has(name)) headers.set(name, request.headers.get(name));
   }
   const asset = await env.ASSETS.fetch(url, { method: request.method, headers });
   const response = new Response(asset.body, asset);
@@ -106,6 +115,7 @@ async function grantAssets(request, env, url, auth, number) {
     response = new HTMLRewriter().on("meta[charset]", {
       element(meta) {
         meta.after('<meta name="six-driver-number" content="' + number + '">', { html: true });
+        meta.after('<script src="/world-ready.js" defer></script>', { html: true });
       },
     }).transform(response);
   }
@@ -158,13 +168,30 @@ export default {
     const local = request.headers.get("Origin") === url.origin;
     const auth = await session(request, env);
     if (request.method === "POST") {
+      if (path === "/api/world-ready") {
+        if (!local || url.search || request.headers.get("Content-Type") !== "text/plain" ||
+            !/^[1-9]\d?$/.test(request.headers.get("Content-Length") || "")) return deny();
+        const page = await request.text();
+        const slug = page === "/play/" ? "toronto" : worldPages.get(page);
+        if (!slug) return deny(400);
+        if (await auth.read("play") !== "verified") return deny(401);
+        const driver = await currentPlayer(request, env).catch(() => null);
+        if (!driver) return deny(401);
+        try {
+          await recordPlay(env, driver, slug);
+          return new Response(null, { status: 204, headers: privateHeaders });
+        } catch {
+          return deny(503);
+        }
+      }
       return local && path === "/claim" ? claim(request, env, auth) : deny();
     }
     if (request.method !== "GET" && request.method !== "HEAD") return deny(405);
-    if (path === "/play" || path === "/controller") {
+    if (pages.has(path + "/")) {
       return Response.redirect(url.origin + path + "/" + url.search, 308);
     }
-    if (path === "/play/index.html" || path === "/controller/index.html") return deny(404);
+    if (path.endsWith("/index.html") && pages.has(path.slice(0, path.lastIndexOf("/") + 1))) return deny(404);
+    if (path.startsWith("/worlds/") && !Object.hasOwn(regions, path.split("/")[2])) return deny(404);
 
     const player = () => currentPlayer(request, env).catch(() => null);
     const phonePage = path === "/controller/" && url.searchParams.get("claimed") === "1";
@@ -181,6 +208,22 @@ export default {
       const driver = await player();
       if (!driver) return entry(env, next, null);
       if (account && next === "/controller/") return Response.redirect(url.origin + next, 302);
+      if (account && url.searchParams.get("next") === next) {
+        const hub = hubOrigin(url, env);
+        if (hub && request.method === "GET") {
+          try {
+            return await linkProfile(env.PLAYERS, hub, driver.sessionId, next);
+          } catch {
+            // game access does not depend on the optional hub profile.
+            console.warn("hub profile link unavailable");
+          }
+        }
+        return Response.redirect(url.origin + (next === "/cities/" ? "/account/" : next), 302);
+      }
+      if (worldPages.has(path)) {
+        if (url.searchParams.has("online")) return Response.redirect(url.origin + path, 302);
+        return grantAssets(request, env, url, auth, driver.number);
+      }
       const mode = url.searchParams.get("online");
       if (account || (path === "/play/" && mode !== "0" && mode !== "1")) return entry(env, next, driver);
       return grantAssets(request, env, url, auth, path === "/play/" ? driver.number : undefined);
@@ -202,7 +245,7 @@ export default {
     // avoid a database query per model or texture. recheck the login on a late load.
     const cached = await auth.read("play") === "verified";
     if (!cached && !(await player())) return deny();
-    if (path === "/flights") return request.method === "GET" && !url.search ? flights("toronto") : deny(404);
+    if (flightRoutes.has(path)) return request.method === "GET" && !url.search ? flights(flightRoutes.get(path)) : deny(404);
     return cached ? assets(request, env, url) : grantAssets(request, env, url, auth);
   },
 };

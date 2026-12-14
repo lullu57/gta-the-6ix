@@ -58,7 +58,11 @@ export async function signInLocally(page, { next = "/play/", checkWrongCode = fa
   }
   await page.fill("#otp", code);
   await verify.click();
-  await expectChoices(page, next);
+  if (next.startsWith("/worlds/")) {
+    await page.waitForURL(url => url.pathname === next, { waitUntil: "commit" });
+  } else {
+    await expectChoices(page, next);
+  }
   assert(!new URL(page.url()).searchParams.has("online"));
   assert((await page.context().cookies()).some(c => c.name.includes("six-player.session_token") && c.httpOnly));
 }

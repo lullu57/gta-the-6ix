@@ -1,10 +1,9 @@
 import { cityWaitlist } from "../city-waitlist.js";
+import { acceptProfile, gameLink, gameOrigin, hubPlayer } from "../hub-profile.js";
 
 const links = new Map([
-  ["/toronto", "https://playthe6ix.com/play/"],
   ["/contribute", "https://github.com/rami-maalouf/gta-the-6ix/blob/main/CONTRIBUTING.md"],
 ]);
-const cities = new Set(["/new-york", "/beirut", "/dubai", "/san-francisco", "/calgary"]);
 const files = new Set(["/index.html", "/styles.css", "/app.js", "/globe.js", "/media/three-license.txt", "/cities.js", "/favicon.svg", "/robots.txt"]);
 const media = /^\/media\/(?:[\w-]+\/)*[\w-]+\.(?:avif|jpe?g|png|svg|webp|mp4|webm|vtt)$/;
 const fonts = /^\/fonts\/(?:[\w-]+\/)*(?:[\w-]+\.woff2|(?:[\w-]+-license|OFL)\.txt)$/;
@@ -52,11 +51,14 @@ export default {
       return Response.redirect(url, 308);
     }
     try {
+      if (url.pathname === "/api/player") return await hubPlayer(request, env);
+      if (url.pathname === "/account/link") return await acceptProfile(request, env);
       if (url.pathname === "/api/cities") return await cityWaitlist(request, env, privateHeaders);
       if (!read) return deny(404);
       const path = url.pathname.replace(/\/$/, "");
       if (links.has(path)) return Response.redirect(links.get(path), 302);
-      if (cities.has(path)) return Response.redirect(url.origin + "/#" + path.slice(1), 302);
+      const next = gameLink(path);
+      if (next) return Response.redirect(gameOrigin(url, env) + "/account/?next=" + encodeURIComponent(next), 302);
       return await serveAsset(request, env, url);
     } catch {
       return deny(503);

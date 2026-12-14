@@ -295,7 +295,16 @@ function account(state) {
     return;
   }
 
-  if (next === "/controller/") {
+  if (state.city || next === "/cities/") {
+    document.title = (state.city || "Sign in") + " | Open City Streets";
+    document.querySelector(".back").href = "https://opencitystreets.com/";
+    document.querySelector(".back span").textContent = "All cities";
+    document.querySelector(".entry").setAttribute("aria-label", "Open City Streets");
+    document.querySelector("h1 img").hidden = true;
+    el("city-brand").hidden = false;
+    el("heading").textContent = state.city ? "Play " + state.city + " solo" : "Sign in to your account";
+    el("world-detail").hidden = false;
+  } else if (next === "/controller/") {
     document.title = "Phone controller | The 6ix";
     el("heading").textContent = "Connect your phone";
     el("manual").hidden = false;
@@ -348,7 +357,7 @@ function account(state) {
   el("resend").onclick = send;
   el("verify").onsubmit = async event => {
     event.preventDefault();
-    const response = await request("sign-in/email-otp", { email: address.value.trim(), otp: otp.value },
+    const response = await request("sign-in/email-otp", { email: address.value.trim(), otp: otp.value, next },
       "That code is incorrect or expired. Try again or request another code.");
     if (response) location.replace(callbackURL);
     else {

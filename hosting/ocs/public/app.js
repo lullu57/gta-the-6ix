@@ -170,6 +170,13 @@ const destinations = new Map([["#request", "other"]]);
 for (const link of document.querySelectorAll(".destinations a")) {
   if (link.hash) destinations.set(link.hash, link.dataset.city);
 }
+// old city waitlist bookmarks now open the matching game.
+function followBookmark() {
+  const city = stops.find(link => !link.hash && location.hash === "#" + link.pathname.slice(1));
+  if (city) location.replace(city.href);
+}
+window.addEventListener("hashchange", followBookmark);
+followBookmark();
 setupCities(() => {
   if (trailer.open) trailer.close();
 }, destinations);

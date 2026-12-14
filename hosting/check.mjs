@@ -106,7 +106,9 @@ async function check() {
   await shot(game.locator("#multiplayer"), "multiplayer");
   if ((await game.request.head(origin + "/app.wasm")).status() !== 403) throw Error();
   const privacy = await game.request.get(origin + "/privacy");
-  if (!privacy.ok() || !(await privacy.text()).includes("sign in with Google or an email code")) throw Error();
+  const notice = await privacy.text();
+  if (!privacy.ok() || !notice.includes("Google or an email code") ||
+      !notice.includes("city you chose at signup") || !notice.includes("game starts")) throw Error();
   if (local) {
     const legacy = await game.request.post(origin + "/signup", {
       form: { email: "six-smoke-test@example.invalid", next: "/play/" },

@@ -34,11 +34,13 @@ test("www and insecure navigation preserve path and query, but never redirect fo
   }
 });
 
-test("only Toronto opens a game, with fixed external destinations and local city links", async () => {
+test("all worlds use the shared account with a fixed, allowlisted return destination", async () => {
+  const account = next => "https://playthe6ix.com/account/?next=" + encodeURIComponent(next);
   const routes = [
-    ["/toronto", "https://playthe6ix.com/play/"],
+    ["/toronto", account("/play/")],
+    ["/account", account("/cities/")],
     ["/contribute", "https://github.com/rami-maalouf/gta-the-6ix/blob/main/CONTRIBUTING.md"],
-    ...["new-york", "dubai", "beirut", "san-francisco", "calgary"].map(city => ["/" + city, origin + "/#" + city]),
+    ...["new-york", "dubai", "beirut", "san-francisco", "calgary"].map(city => ["/" + city, account("/worlds/" + city + "/")]),
   ];
   for (const [path, target] of routes) {
     for (const suffix of ["", "/?next=https://example.invalid"]) {
@@ -72,7 +74,7 @@ test("the hub serves its own files, keeps conditional requests and drops private
 
 test("unlisted files, encoded paths, account and game routes never reach storage", async () => {
   for (const path of [
-    "/play/", "/account/", "/signup", "/api/users", "/app.wasm", "/worker.js", "/wrangler.jsonc",
+    "/play/", "/signup", "/api/users", "/app.wasm", "/worker.js", "/wrangler.jsonc",
     "/.dev.vars", "/media/.private.webp", "/media/worker.js", "/media/%2Ftest.png", "/fonts/secret.sql",
     "/media/%252e%252e%252fw.png", "/fonts/secret.txt", "//example.invalid", "/toronto//", "/toString",
   ]) {

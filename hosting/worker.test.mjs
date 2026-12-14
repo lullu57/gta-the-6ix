@@ -47,7 +47,7 @@ test("sign-in remembers each map start without preselecting a mode", async () =>
   }
 });
 
-test("only game starts and the phone controller are allowed return destinations", async () => {
+test("unknown redirects cannot become sign-in return destinations", async () => {
   for (const next of ["/play/", "/controller/", "/play/?start=drift"]) {
     expect((await entry(await visit("/account/?next=" + encodeURIComponent(next)))).next).toBe(next);
   }
@@ -58,6 +58,34 @@ test("only game starts and the phone controller are allowed return destinations"
     expect((await entry(await visit("/account/?next=" + encodeURIComponent(next)))).next).toBe("/play/");
   }
   expect((await entry(await visit("/play/?start=invalid"))).next).toBe("/play/");
+});
+
+test("regional games require sign-in and never expose their source or another city as a redirect", async () => {
+  for (const city of ["new-york", "san-francisco", "beirut", "dubai", "calgary"]) {
+    const next = "/worlds/" + city + "/";
+    expect((await visit(next.slice(0, -1))).headers.get("Location")).toBe(origin + next);
+    for (const path of [next, next + "?online=1", "/account/?next=" + encodeURIComponent(next)]) {
+      expect(await entry(await visit(path))).toMatchObject({ player: null, next });
+    }
+    expect((await visit(next + "index.html")).status).toBe(404);
+    for (const file of ["app.wasm", "deck/bremner.glb", "flights"]) {
+      expect((await visit(next + file)).status).toBe(403);
+    }
+  }
+  expect((await visit("/worlds/london/")).status).toBe(404);
+  for (const next of ["/worlds/london/", "/worlds/dubai/?online=1", "/worlds/new-york/app.wasm"]) {
+    expect((await entry(await visit("/account/?next=" + encodeURIComponent(next)))).next).toBe("/play/");
+  }
+});
+
+test("only a signed-in game launch can record a city start", async () => {
+  const post = (body, source = origin) => worker.fetch(new Request(origin + "/api/world-ready", {
+    method: "POST", body, headers: { Origin: source, "Content-Type": "text/plain", "Content-Length": String(body.length) },
+  }), env);
+  expect((await post("/worlds/new-york/", "https://other.example")).status).toBe(403);
+  expect((await post("/unknown/")).status).toBe(400);
+  expect((await post("/worlds/dubai/")).status).toBe(401);
+  expect((await post("/play/")).status).toBe(401);
 });
 
 test("the old signup and guest cookie cannot launch a game or grant asset access", async () => {
