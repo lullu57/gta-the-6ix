@@ -104,6 +104,24 @@ try {
   await page.locator(".tram-tab").tap();
   await wait(/^Doors open ·/);
   await photo("phone-tram");
+  const panel = view.locator(".time-panel");
+  for (const [width, height] of [[320, 568], [568, 320]]) {
+    await page.setViewportSize({ width, height });
+    await view.locator(".daylight").tap();
+    await panel.getByRole("button", { name: "Snow", exact: true }).tap();
+    await panel.getByRole("button", { name: "Dawn", exact: true }).press("Space");
+    await panel.getByRole("slider").press("ArrowRight");
+    assert.equal(await panel.locator("time").textContent(), "05:46");
+    assert.equal(await view.getAttribute("data-weather"), "snow");
+    assert.ok(await panel.evaluate((el) => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth));
+    await photo("tram-weather-" + width);
+    await panel.getByRole("button", { name: "Clear", exact: true }).tap();
+    await page.keyboard.press("Escape");
+    assert.ok(await panel.isHidden());
+    assert.equal(await world.getAttribute("data-transit"), "tram");
+    assert.ok(await page.locator(".metro-tab").isVisible());
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.mouse.move(180, 400);
   await page.mouse.down();
   await page.mouse.move(220, 370, { steps: 4 });
@@ -111,10 +129,14 @@ try {
   await page.mouse.wheel(0, -120);
   await photo("phone-orbit");
   await page.locator(".back-street").tap();
-  await page.locator(".transit").waitFor();
+  await page.locator(".quick-menu").waitFor();
   assert.equal(await world.getAttribute("data-transit"), null);
   assert.deepEqual(await position(), parked);
   await photo("phone-driver");
+  await page.locator(".quick-menu").tap();
+  await page.locator('.city-menu [data-item="transit"]').tap();
+  await wait(/^Doors open ·/);
+  await page.locator(".back-street").tap();
   await world.focus();
   await page.keyboard.press("b");
   await wait(/^Doors open ·/);
