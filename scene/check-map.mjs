@@ -1,10 +1,14 @@
-// bun scene/check-map.mjs [8765 8775 8785 8795 8805] against running web builds.
+// bun scene/check-map.mjs [8765 8775 8785 8795 8805 8815] against running web builds.
 // each point lies midway down a measured road segment, away from event and town pins.
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
 
 const targets = {
+  "calgary-drive": [
+    ["4 Avenue SW", -313.7, 1102.55],
+    ["Bow Trail SW", 610.5, 4625.9],
+  ],
   "sf-drive": [
     ["Mission Street", 590.8, 173.65],
     ["University Avenue", -8416.7, -9766.3],
@@ -270,7 +274,7 @@ const browser = await chromium.launch({
   args: ["--use-angle=metal", "--disable-background-timer-throttling", "--disable-renderer-backgrounding"],
 });
 try {
-  for (const port of ports.length ? ports : [8765, 8775, 8785, 8795, 8805]) {
+  for (const port of ports.length ? ports : [8765, 8775, 8785, 8795, 8805, 8815]) {
     const city = await check(browser, port);
     if (city === "beirut-drive") await check(browser, port, true);
   }

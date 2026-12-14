@@ -55,15 +55,19 @@ bun exact.mjs web --port 8765
 
 Run `bun exact.mjs web-build` from the same environment after making changes to refresh the packaged game used by the Finder launcher. The game source, Rust targets and local web builds live on the SSD. The original Mac project path is a link to this folder.
 
-### New York, Beirut and Dubai
+### New York, Beirut, Dubai, San Francisco and Calgary
 
 Run `./play-new-york` for [Midtown Drive](http://127.0.0.1:8775/). The first launch builds a separate Exact web app on the SSD. Subsequent launches use that build. Toronto can stay open on port 8765. See the [Midtown map and build notes](scene/nyc/README.md).
 
 You start on Seventh Avenue facing Times Square. Hold **W** to drive through the plaza district or follow the teal route to the Empire State Building. Press **M** to choose a race, a job or a landmark and **E** to get out and walk. Click the clock for time and weather. Press **O** for the regional atlas. Try routing to Brooklyn, starting a time trial or flying over the Hudson. **B** opens nearby train departures. For a flight from JFK, LaGuardia or Newark, select the airport in the atlas.
 
-Run `./play-city beirut` for [Beirut Drive](http://127.0.0.1:8785/), `./play-city dubai` for [Dubai Drive](http://127.0.0.1:8795/) or `./play-city sf` for [San Francisco Drive](http://127.0.0.1:8805/). These four [regional editions](scene/editions/README.md) share the atlas, transit and airport controls. The controls below describe Toronto.
+Run `./play-city beirut` for [Beirut Drive](http://127.0.0.1:8785/), `./play-city dubai` for [Dubai Drive](http://127.0.0.1:8795/) or `./play-city sf` for [San Francisco Drive](http://127.0.0.1:8805/).
 
-All four games use the same map controls. Use the crosshair to find your position and the four corners to fit the map. The pin marks the proposed arrival on a road, which can be a few metres from your click. You can dismiss it without moving. Zoom in before picking a lane, especially where the Gardiner crosses local streets. Toronto supports driving within the playable downtown district and on the elevated expressway. For a wider view in the other games, select **All Lebanon**, **All New York** or **All Dubai** and tap a place name to zoom in.
+Run `./play-city calgary` for [Calgary Drive](http://127.0.0.1:8815/). Start on Centre Street facing Calgary Tower. To see the mountains, press **O**, select **Rockies · Trans-Canada Highway** and choose **Drive here** or **Fly over**. Both face west. Press **F** for a WestJet departure on runway 29 at Calgary International.
+
+The five [regional editions](scene/editions/README.md) share the atlas, transit and airport controls. The controls below describe Toronto.
+
+All six games use the same map controls. Use the crosshair to find your position and the four corners to fit the map. The pin marks the proposed arrival on a road, which can be a few metres from your click. You can dismiss it without moving. Zoom in before picking a lane, especially where the Gardiner crosses local streets. Toronto supports driving within the playable downtown district and on the elevated expressway. For a wider view in the other games, fit the region to the map and tap a place name to zoom in.
 
 ## Controls
 

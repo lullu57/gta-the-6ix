@@ -24,7 +24,7 @@ export async function geography(city, root, source, place) {
   );
   const lebanon = city === "beirut";
   const imageBounds = lebanon ? [-184320, -230400, 184320, 138240] : bounds;
-  const cells = lebanon ? 2048 : city === "sf" ? 1024 : 512;
+  const cells = lebanon ? 2048 : city === "sf" || city === "calgary" ? 1024 : 512;
   const [north, east, south, west] = imageBounds;
   const dx = (south - north) / cells,
     dz = (west - east) / cells;
@@ -80,7 +80,9 @@ export async function geography(city, root, source, place) {
           : fade((outside(x, z) - 260) / (lebanon ? 2500 : 640));
       if (Math.abs(x) < 50000 && Math.abs(z) < 50000)
         for (const line of lines) scale = Math.min(scale, fade((distance(x, z, line) - 390) / 700));
-      heights[k] = Math.round(Math.max(0, heights[k]) * scale);
+      // calgary uses the downtown elevation as zero. the lower bow valley lies below it.
+      const h = city === "calgary" ? heights[k] : Math.max(0, heights[k]);
+      heights[k] = Math.round(h * scale);
     }
   await write("deck/world.bin", heights);
   await write("logic/src/terrain.bin", heights);

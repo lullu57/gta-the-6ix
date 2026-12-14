@@ -272,5 +272,5 @@ export async function createTerrain(scene, profile) {
   }
   updateTiles(0, 0);
   scene.add(group);
-  return { group, bounds, uv, image: texture.image, border, update, setStreetMode, dispose };
+  return { group, material, bounds, uv, image: texture.image, border, update, setStreetMode, dispose };
 }

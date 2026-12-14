@@ -8,6 +8,7 @@ const [port, code, destination] = {
   dubai: [8795, "DXB", "Marina"],
   beirut: [8785, "BEY", "Cedars"],
   sf: [8805, "SFO", "Berkeley"],
+  calgary: [8815, "YYC", "Rockies"],
   nyc: [8775, "JFK", "Brooklyn"],
 }[city];
 const browser = await chromium.launch({
