@@ -54,7 +54,8 @@ async function copyMedia(origin, assets, media, start, end, writable) {
   await writable.close();
 }
 
-export async function serveMedia(request, assets, media) {
+// decide validators and ranges before touching either storage backend.
+export function prepareMedia(request, media) {
   if (request.method !== "GET" && request.method !== "HEAD") {
     return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
   }
@@ -84,12 +85,18 @@ export async function serveMedia(request, assets, media) {
   headers["Content-Length"] = String(length);
   if (partial) headers["Content-Range"] = "bytes " + start + "-" + end + "/" + size;
   if (request.method === "HEAD") return new Response(null, { headers });
+  return { start, end, length, status: partial ? 206 : 200, headers };
+}
 
+export async function serveMedia(request, assets, media) {
+  const plan = prepareMedia(request, media);
+  if (plan instanceof Response) return plan;
+  const { start, end, length, status, headers } = plan;
   // workers infer content-length from fixed streams, ignoring manually set lengths.
   const stream = typeof FixedLengthStream === "undefined"
     ? new TransformStream()
     : new FixedLengthStream(length);
   copyMedia(request.url, assets, media, start, end, stream.writable)
     .catch(error => stream.writable.abort(error));
-  return new Response(stream.readable, { status: partial ? 206 : 200, headers });
+  return new Response(stream.readable, { status, headers });
 }

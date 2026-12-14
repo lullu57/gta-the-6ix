@@ -3,13 +3,22 @@ import { mkdir, readdir, unlink } from "node:fs/promises";
 import { extname, join } from "node:path";
 
 const maxPartSize = 20 * 1024 * 1024;
-const contentTypes = {
+export const sharedTypes = {
   ".glb": "model/gltf-binary",
+  ".hdr": "image/vnd.radiance",
+  ".jpg": "image/jpeg",
+  ".png": "image/png",
+  ".webp": "image/webp",
+  ".ogg": "audio/ogg",
+  ".mp3": "audio/mpeg",
+};
+const contentTypes = {
+  ...sharedTypes,
   ".mp4": "video/mp4",
   ".m4a": "audio/mp4",
-  ".mp3": "audio/mpeg",
   ".wasm": "application/wasm",
   ".bin": "application/octet-stream",
+  ".gz": "application/gzip",
 };
 
 // only run on the disposable copy that will be uploaded as static assets.
