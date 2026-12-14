@@ -1,4 +1,4 @@
-export function setupCities(syncMedia) {
+export function setupCities(syncMedia, destinations = new Map()) {
   const dialog = document.querySelector('#city-waitlist');
   const postcard = dialog.querySelector('.city-postcard');
   const form = dialog.querySelector('form');
@@ -125,14 +125,18 @@ export function setupCities(syncMedia) {
 
   dialog.addEventListener('close', () => {
     reset();
-    if (location.hash === '#cities') history.replaceState(history.state, '', location.pathname + location.search);
+    if (location.hash === '#cities' || destinations.has(location.hash)) {
+      history.replaceState(history.state, '', location.pathname + location.search);
+    }
   });
   function followLink() {
-    if (location.hash !== '#cities') {
+    const selected = destinations.get(location.hash);
+    if (location.hash !== '#cities' && !selected) {
       if (dialog.open) dialog.close();
       return;
     }
     if (!dialog.open) {
+      if (selected) destination.value = selected;
       showCity();
       dialog.showModal();
       dialog.scrollTop = 0;

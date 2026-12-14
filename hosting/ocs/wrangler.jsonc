@@ -1,0 +1,43 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "open-city-streets",
+  "main": "worker.js",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "assets": {
+    "directory": "./.build/assets",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none",
+    "not_found_handling": "none"
+  },
+  "ratelimits": [
+    { "name": "CITY_REQUESTS", "namespace_id": "60103", "simple": { "limit": 8, "period": 60 } }
+  ],
+  "d1_databases": [{
+    "binding": "PLAYERS",
+    "database_name": "the-6ix-players",
+    "database_id": "d66464e8-7b6f-456f-a27f-1ae904eaae1e",
+    "migrations_dir": "../migrations"
+  }],
+  "env": {
+    "domains": {
+      "name": "open-city-streets",
+      "routes": [
+        { "pattern": "opencitystreets.com", "custom_domain": true },
+        { "pattern": "www.opencitystreets.com", "custom_domain": true }
+      ],
+      "ratelimits": [
+        { "name": "CITY_REQUESTS", "namespace_id": "60103", "simple": { "limit": 8, "period": 60 } }
+      ],
+      "d1_databases": [{
+        "binding": "PLAYERS",
+        "database_name": "the-6ix-players",
+        "database_id": "d66464e8-7b6f-456f-a27f-1ae904eaae1e",
+        "migrations_dir": "../migrations"
+      }]
+    }
+  }
+}

@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open City Streets | Drive, race and fly through real cities</title>
+  <meta name="description" content="Play Toronto in your browser. Race friends, fly over the skyline, join the next city’s waitlist or help build your hometown in this open-source game.">
+  <meta name="theme-color" content="#07121f">
+  <meta property="og:title" content="Open City Streets">
+  <meta property="og:description" content="Real cities, open roads. Play Toronto in your browser and help build the next city.">
+  <meta property="og:image" content="https://playthe6ix.com/media/toronto-day.webp">
+  <link rel="icon" href="/favicon.svg">
+  <link rel="preload" href="/fonts/anton.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="icons" aria-hidden="true">
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4 20 12 6 20z"/></symbol>
+    <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2.3 2.3M18 18l2 2M4 20l2-2M18 6l2-2"/></symbol>
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M20.8 14.4A9 9 0 0 1 9.6 3.2a9 9 0 1 0 11.2 11.2Z"/></symbol>
+    <symbol id="github" viewBox="0 0 24 24">
+      <path fill="currentColor" stroke="none" d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.82-.26.82-.58v-2.23c-3.34.72-4.04-1.42-4.04-1.42-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.74.08-.74 1.21.09 1.85 1.25 1.85 1.25 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.13-.31-.54-1.53.12-3.18 0 0 1.01-.32 3.3 1.23a11.45 11.45 0 0 1 6 0c2.29-1.55 3.29-1.23 3.29-1.23.66 1.65.25 2.87.12 3.18a4.64 4.64 0 0 1 1.24 3.22c0 4.61-2.81 5.62-5.49 5.92.43.37.82 1.11.82 2.24v3.28c0 .32.22.69.83.58A12 12 0 0 0 12 .3Z"/>
+    </symbol>
+  </svg>
+
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="/" aria-label="Open City Streets home"><i></i>OCS</a>
+      <nav aria-label="Main">
+        <a href="#next">Cities</a>
+        <a href="#build">Contribute</a>
+        <a class="github" href="https://github.com/rami-maalouf/gta-the-6ix" aria-label="GitHub repository">
+          <svg aria-hidden="true"><use href="#github"/></svg><span>GitHub</span><svg class="out" aria-hidden="true"><use href="#external"/></svg>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="title">
+      <picture>
+        <source media="(max-width: 700px)" srcset="/media/toronto-phone.webp">
+        <img class="day" src="/media/toronto-day.webp" fetchpriority="high" alt="">
+      </picture>
+      <img class="night" src="/media/toronto-night.webp" fetchpriority="low" alt="">
+      <div class="wrap scene">
+        <div class="intro">
+          <h1 id="title">Open City <em>Streets</em></h1>
+          <p>Race through real streets. Fly over the skyline. An open-source game you can play in your browser.</p>
+          <div class="actions">
+            <a class="btn" href="/toronto">Play Toronto <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+            <button type="button" id="watch" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#play"/></svg>Watch trailer</button>
+          </div>
+        </div>
+        <div class="lighting">
+          <span><svg aria-hidden="true"><use href="#pin"/></svg>Toronto, Canada</span>
+          <button type="button" id="lighting" aria-label="Night view" aria-pressed="false" title="Switch to night">
+            <svg aria-hidden="true"><use href="#sun"/></svg><svg aria-hidden="true"><use href="#moon"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap cities" id="next" aria-labelledby="next-title">
+      <div class="row">
+        <div>
+          <h2 id="next-title">Coming soon</h2>
+          <p>Pick a city to get an email when it’s ready to play.</p>
+        </div>
+        <a class="request" href="#request" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#plus"/></svg>Request a city</a>
+      </div>
+      <div class="destinations">
+        <a href="#new-york" data-city="New York" aria-haspopup="dialog">
+          <div class="city-art"></div><span>New York<small>United States</small></span><svg aria-hidden="true"><use href="#plus"/></svg>
+        </a>
+        <a href="#san-francisco" data-city="San Francisco" aria-haspopup="dialog">
+          <div class="city-art"></div><span>San Francisco<small>United States</small></span><svg aria-hidden="true"><use href="#plus"/></svg>
+        </a>
+        <a href="#dubai" data-city="Dubai" aria-haspopup="dialog">
+          <div class="city-art"></div><span>Dubai<small>United Arab Emirates</small></span><svg aria-hidden="true"><use href="#plus"/></svg>
+        </a>
+        <a href="#beirut" data-city="Beirut" aria-haspopup="dialog">
+          <div class="city-art"></div><span>Beirut<small>Lebanon</small></span><svg aria-hidden="true"><use href="#plus"/></svg>
+        </a>
+        <a href="#calgary" data-city="Calgary" aria-haspopup="dialog">
+          <div class="city-art"></div><span>Calgary<small>Canada</small></span><svg aria-hidden="true"><use href="#plus"/></svg>
+        </a>
+      </div>
+    </section>
+
+    <section class="build" id="build" aria-labelledby="build-title">
+      <div class="wrap">
+        <h2 id="build-title">Build your <em>city</em></h2>
+        <p>Know a corner we missed? Fix a street sign, model a landmark or bring a whole new city to the game.</p>
+        <a class="btn" href="/contribute">How to contribute <svg aria-hidden="true"><use href="#external"/></svg></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap bar">
+    <span>Open City Streets</span>
+    <nav aria-label="Resources">
+      <a href="https://playthe6ix.com/">Toronto</a>
+      <a href="https://github.com/rami-maalouf/gta-the-6ix">GitHub</a>
+      <a href="https://github.com/rami-maalouf/gta-the-6ix/blob/main/NOTICES.md">Credits</a>
+      <a href="https://playthe6ix.com/privacy.html#cities">Privacy</a>
+    </nav>
+  </footer>
+
+  <dialog id="trailer" aria-label="Toronto game trailer">
+    <button class="dismiss" aria-label="Close trailer"><svg aria-hidden="true"><use href="#close"/></svg></button>
+    <video controls playsinline preload="none" aria-label="Toronto gameplay">
+      <track kind="captions" srclang="en" label="English" src="/media/trailer.vtt" default>
+    </video>
+    <p hidden>Couldn’t load the trailer. <a href="https://playthe6ix.com/media/trailer.mp4">Open the video directly</a></p>
+  </dialog>
+
+  <dialog id="city-waitlist" aria-label="City waitlist">
+    <button class="dismiss" aria-label="Close city waitlist"><svg aria-hidden="true"><use href="#close"/></svg></button>
+    <div class="city-card">
+      <div class="city-postcard" aria-hidden="true" data-city="New York">
+        <div class="city-art"></div>
+        <span>New York</span>
+      </div>
+      <div class="city-panel">
+        <form action="/api/cities" method="post" novalidate>
+          <h2>City <em>waitlist</em></h2>
+          <fieldset>
+            <legend>Choose a city</legend>
+            <label><input type="radio" name="destination" value="New York" checked>New York</label>
+            <label><input type="radio" name="destination" value="San Francisco">San Francisco</label>
+            <label><input type="radio" name="destination" value="Dubai">Dubai</label>
+            <label><input type="radio" name="destination" value="Beirut">Beirut</label>
+            <label><input type="radio" name="destination" value="Calgary">Calgary</label>
+            <label><input type="radio" name="destination" value="other">Another city</label>
+          </fieldset>
+          <label class="city-field" hidden>City and country
+            <input name="city" type="text" placeholder="Lisbon, Portugal" maxlength="80" autocomplete="off" disabled required>
+          </label>
+          <label class="city-field">Email address
+            <input name="email" type="email" placeholder="you@example.com" maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false" required>
+          </label>
+          <input hidden tabindex="-1" name="website" autocomplete="off">
+          <div class="city-consent">
+            <label><input name="consent" type="checkbox" required>Email me if this city launches.</label>
+            <a href="https://playthe6ix.com/privacy.html#cities" target="_blank" rel="noopener noreferrer">Privacy</a>
+          </div>
+          <p class="city-error" role="alert" id="city-error"></p>
+          <button class="btn" type="submit"><span>Join the waitlist</span><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+        </form>
+        <div class="city-success" hidden>
+          <h2 tabindex="-1">You’re on <em>the list!</em></h2>
+          <p></p>
+          <button class="btn" type="button">Back to cities <svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          <button class="city-again" type="button">Choose another city</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>
