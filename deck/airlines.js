@@ -17,6 +17,7 @@ const jets = {
   JFK: delta,
   LGA: delta,
   EWR: united,
+  YYC: { ...jet("westjet", "WestJet", "737-800", 0xf1f3f5, "C-FUJR"), tip: 0x007c89 },
   SFO: united,
   OAK: jet("southwest", "Southwest", "737-800", 0x294bb1, "N8575Z"),
 };
