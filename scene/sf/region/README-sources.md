@@ -10,6 +10,8 @@ The game covers a 40.96 km square. Its local origin is 37.794° N, 122.397° W. 
 
 In Russian Hill, Pacific Heights, Potrero Hill and Alamo Square, the map builder aligns simplified residential façades with nearby streets using the same OpenStreetMap building outlines. The survey controls position and scale. Bay windows, trim, paint, gardens and the lights behind the windows are artistic approximations. The seven homes on Steiner Street use [San Francisco Travel's Painted Ladies reference](https://www.sftravel.com/things-to-do/attractions/iconic-sf/painted-ladies) and [this view from Alamo Square](https://commons.wikimedia.org/wiki/File:Painted_ladies.San_Francisco._%2814781201051%29.jpg) as visual guides. The brick road and gardens follow the [Lombard Street switchbacks](https://www.komoot.com/highlight/88488). The downhill starts include [Filbert Street](https://www.lonelyplanet.com/points-of-interest/filbert-street-hill/1566334). No reference photos are bundled with the game.
 
+In downtown Oakland and Berkeley, OpenStreetMap supplies the building outlines, streets, footpaths, parks, trees and Lake Merritt shoreline. The game fits simplified buildings to the street grid, with illustrative shop names and signs. The campus models follow the [UC Berkeley campus map](https://www.berkeley.edu/map-pdf/campusmap.pdf), [Sather Gate photographs](https://newsarchive.berkeley.edu/news/media/releases/2008/10/06_sathergate.shtml) and [Campanile visitor guide](https://visit.berkeley.edu/campus-attractions/campanile). Oakland references include [City Hall and its plaza](https://www.spur.org/news/2022-10-25/oaklands-measure-x-puts-forth-spur-ideas-government-reform), [Fox Theater](https://www.anotherplanetevents.com/fox-theater-oakland) and [Lake Merritt’s Necklace of Lights](https://www.lakemerritt.org/necklace-of-lights.html). The game spaces the lamp standards around the simplified shore.
+
 From the repository root, use an external cache for source data. The pinned extract has MD5 639cd6a826443f46411e768a179a8a1c. Recheck the courses and rail relation IDs when changing snapshots.
 
 ```sh
@@ -20,6 +22,7 @@ curl -fLsS -o "$cache/n38w123.tif" https://prd-tnm.s3.amazonaws.com/StagedProduc
 curl -fLsS -o "$cache/N37W123.tif" https://esa-worldcover-s2.s3.eu-central-1.amazonaws.com/rgbnir/2021/N37/ESA_WorldCover_10m_2021_v200_N37W123_S2RGBNIR.tif
 curl -fLsS -o "$cache/runways.csv" https://davidmegginson.github.io/ourairports-data/runways.csv
 uv run scene/sf/region/extract.py "$cache/bay.osm.pbf" "$cache"
+uv run scene/sf/region/east_bay_paths.py "$cache"
 uv run scene/sf/region/raster.py "$cache"
 uv run scene/sf/region/build.py "$cache"
 ./play-city sf --refresh --build-only

@@ -1,11 +1,13 @@
 import * as T from "./three.js";
 import { sunlight } from "./time.js";
 import { houseMaterial, surfaces } from "./house-materials.js";
-import { streetDetails, streetMaterial } from "./hill-streets.js";
+import { streetDetails, streetMaterial, tree } from "./hill-streets.js";
 import { house } from "./houses.js";
 import { lombard } from "./lombard.js";
+import { parks } from "./east-bay-parks.js";
+import { eastBayBuilding, eastBayLandmarks, shopSigns } from "./east-bay.js";
 
-const size = 125;
+const size = 120;
 const setback = 6.8;
 const cell = (x) => Math.floor(x / size);
 const key = (i, j) => i * 4096 + j;
@@ -61,9 +63,11 @@ function paving({ face }, height, [a, b, c, d, r, left, right, name]) {
 }
 
 export function neighborhoods({ scene, data, height, schedule }) {
-  const { homes, links } = data.hills;
+  const links = data.hills.links.concat(data.eastBay.links);
   const material = houseMaterial(),
     vegetation = streetMaterial(),
+    shops = shopSigns(),
+    landmarks = eastBayLandmarks(scene, height, material, vegetation),
     residential = new Set(),
     tiles = new Map(),
     custom = new Set();
@@ -82,13 +86,21 @@ export function neighborhoods({ scene, data, height, schedule }) {
         x: (i + 0.5) * size,
         z: (j + 0.5) * size,
         houses: [],
+        lots: [],
         pavement: [],
+        trees: [],
         near: null,
         far: null,
       });
     return tiles.get(id);
   }
-  for (const h of homes) tile(h[0], h[1]).houses.push(h);
+  for (const h of data.hills.homes) tile(h[0], h[1]).houses.push(h);
+  for (const lot of data.eastBay.lots) {
+    // six-value envelopes belong to the hand-built landmarks.
+    if (lot[6]) tile(lot[0], lot[1]).lots.push(lot);
+  }
+  for (const [x, z] of data.eastBay.trees) tile(x, z).trees.push([x, z]);
+  const landscape = parks(data.eastBay, tile, size, height);
   const degree = new Map();
   for (const [r, k] of links) {
     residential.add(r * 65536 + k);
@@ -114,7 +126,12 @@ export function neighborhoods({ scene, data, height, schedule }) {
   }
   function create(block, high) {
     const mesh = surfaces(),
-      plants = surfaces();
+      plants = surfaces(),
+      signs = surfaces();
+    for (const lot of block.lots) eastBayBuilding(mesh, signs, height, lot, high);
+    if (high)
+      for (const [x, z] of block.trees)
+        tree(plants.face, x, height(x, z), z, 8 + Math.abs(Math.sin(x * z)) * 6, z);
     for (const h of block.houses) house(mesh, height, h, high);
     if (high)
       for (const segment of block.pavement) {
@@ -122,6 +139,12 @@ export function neighborhoods({ scene, data, height, schedule }) {
         streetDetails(mesh.face, plants.face, height, segment);
       }
     const model = new T.Group();
+    if (high && block.park) {
+      model.userData.ground = landscape.patch(block);
+      model.add(model.userData.ground);
+    }
+    const shopfronts = signs.finish(shops);
+    if (shopfronts) model.add(shopfronts);
     const buildings = mesh.finish(material),
       leaves = plants.finish(vegetation);
     if (buildings) model.add(buildings);
@@ -132,6 +155,11 @@ export function neighborhoods({ scene, data, height, schedule }) {
   function remove(mesh) {
     if (!mesh) return;
     mesh.removeFromParent();
+    const ground = mesh.userData.ground;
+    if (ground) {
+      ground.material.map.dispose();
+      ground.material.dispose();
+    }
     for (const part of mesh.children) part.geometry.dispose();
   }
   function stream(p, flight) {
@@ -142,8 +170,12 @@ export function neighborhoods({ scene, data, height, schedule }) {
       const visible = distance < (flight ? 4400 : 1410);
       if (!visible) {
         if (block.far) block.far.visible = false;
-      } else if (high ? !block.near : !block.far && block.houses.length) {
+      } else if (high ? !block.near : !block.far && (block.houses.length || block.lots.length)) {
         pending.push([block, high, distance]);
+      }
+      if (distance > (flight ? 4900 : 2000) && block.far) {
+        remove(block.far);
+        block.far = null;
       }
       if (!high && distance > 410 && block.near) {
         remove(block.near);
@@ -167,6 +199,7 @@ export function neighborhoods({ scene, data, height, schedule }) {
     }
   }
   return {
+    drawMap: landscape.drawMap,
     markingInset: (x, z) => (corner(x, z) ? setback : 0),
     trafficSpeed: (r) => (r === winding ? 2.55 : undefined),
     replaces: (r, k) => custom.has(r * 65536 + k),
@@ -176,6 +209,8 @@ export function neighborhoods({ scene, data, height, schedule }) {
       material.emissiveIntensity = lights * 0.94;
       vegetation.color.setScalar(0.13 + 0.9 * day);
       switchbacks.visible = Math.hypot(p.x + 900, p.z - 1920) < (flight ? 3900 : 650);
+      landscape.update(scene, p, flight);
+      landmarks.update(p, flight, day);
       stream(p, flight);
     },
     dispose() {
@@ -183,6 +218,10 @@ export function neighborhoods({ scene, data, height, schedule }) {
         remove(block.near);
         remove(block.far);
       }
+      landscape.dispose();
+      landmarks.dispose();
+      shops.map.dispose();
+      shops.dispose();
       vegetation.map.dispose();
       vegetation.dispose();
       material.map.dispose();

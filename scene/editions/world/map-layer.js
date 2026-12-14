@@ -84,6 +84,7 @@ export function createMapLayer(data, roads, image) {
     const pen = canvas.getContext("2d");
     const paths = new Map(),
       labels = [];
+    if (!whole) roads.neighborhoods?.drawMap?.(pen, x, z, width, height, scale, labels);
     const minWidth = whole ? arterial : scale < 0.11 ? (country ? 6.4 : 7) : 0;
     const ids = whole ? null : visibleRoads(roads, x, z - width, x + height, z);
     const count = ids ? ids.length : data.roads.length;

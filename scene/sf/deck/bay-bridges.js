@@ -1,6 +1,7 @@
 // one sampled surface drives road users, traffic and every beam of the crossing.
 import * as T from "./three.js";
 import { sunlight } from "./time.js";
+import { necklace } from "./east-bay-parks.js";
 import { bayLandmarks } from "./bay-landmarks.js";
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -316,6 +317,7 @@ export async function bridges({ scene, data, height, signal, roads }) {
       chainage = roadway(batch, s, chainage);
     }
   }
+  let lake;
   const sites = construction(scene, "Landmarks of the bay");
   bayLandmarks(sites, height);
   sites.finish();
@@ -391,6 +393,16 @@ export async function bridges({ scene, data, height, signal, roads }) {
       gold.update(night);
       bay.update(night);
       sites.update(night);
+      const nearLake = Math.hypot(p.x + 1116, p.z + 12314) < (flight ? 4400 : 1850);
+      if (!lake && nearLake) {
+        lake = construction(scene, "Lake Merritt");
+        necklace(lake, data.eastBay.lake, height);
+        lake.finish();
+      }
+      if (lake) {
+        lake.group.visible = nearLake;
+        lake.update(night);
+      }
       if (!flight && p.carriageway >= 3 && p.z < -2580 && p.z > -2950) p.tunnel = true;
     },
     dispose() {
@@ -398,6 +410,7 @@ export async function bridges({ scene, data, height, signal, roads }) {
       gold.dispose();
       bay.dispose();
       sites.dispose();
+      lake?.dispose();
     },
   };
 }

@@ -27,10 +27,7 @@ export const place = {
   surveys: false,
   ghosts: false,
   citySigns,
-  customBuilding: ([x, z]) =>
-    Math.hypot(x + 8664.7, z + 12257.9) < 1 ||
-    Math.hypot(x + 929.4, z - 778.1) < 1 ||
-    Math.hypot(x + 3621.9, z - 2284) < 1,
+  customBuilding: ([x, z]) => Math.hypot(x + 929.4, z - 778.1) < 1 || Math.hypot(x + 3621.9, z - 2284) < 1,
   neighborhoods: async (context) => (await import("./hills.js")).neighborhoods(context),
   highways: async (context) => (await import("./bay-bridges.js")).bridges(context),
 };
