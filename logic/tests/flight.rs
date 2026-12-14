@@ -22,7 +22,8 @@ fn flight(game: &Game) -> [f32; 16] {
         .map(|v| v.parse().unwrap())
         .collect();
     assert!(fields.iter().all(|v| v.is_finite()));
-    fields.try_into().unwrap()
+    assert_eq!(fields.len(), if fields[9] == 5. { 20 } else { 16 });
+    fields[..16].try_into().unwrap()
 }
 
 fn tap(game: &mut Game, key: &str) {
@@ -352,6 +353,14 @@ fn crash_skids_rebounds_and_restores_mid_impact() {
         g.key_up("ArrowDown");
         let start = flight(&g);
         assert_eq!(start[9], 5., "{start:?}");
+        let expected: Vec<f32> = published(&g, "flight")
+            .split(',')
+            .skip(16)
+            .map(|v| v.parse().unwrap())
+            .collect();
+        assert_eq!(expected[2], if airport == "KeyY" { 1. } else { 0. });
+        assert!(expected[3] > 15.);
+        assert_eq!(start[13], 0.); // The gear folded under load.
         assert!(start[6] > 10. && start[7] == 0.);
         assert_eq!(&start[14..], &[1., 1.]);
         let mut restored = game();
@@ -362,12 +371,13 @@ fn crash_skids_rebounds_and_restores_mid_impact() {
             assert_eq!(skid[9], 5.);
             assert!(skid[6] < start[6] && skid[7] == 0.);
             assert!(skid[4] > start[4]);
-            assert!(skid[1] >= 0. && skid[8] > 0., "{skid:?}");
-            sim.run(3000.);
+            assert!(skid[1] < start[1]);
+            sim.run(35000.);
             let end = flight(sim);
-            let distance = (end[0] - start[0]).hypot(end[2] - start[2]);
-            assert!((distance - start[6] * start[6] / 30.).abs() < 0.1);
-            assert_eq!([end[1], end[4], end[6], end[8]], [0.; 4]);
+            assert!((end[1] + if airport == "KeyY" { 0.69 } else { 1.42 }).abs() < 0.01);
+            assert!((end[0] - start[0] - expected[0]).abs() < 0.01);
+            assert!((end[2] - start[2] - expected[1]).abs() < 0.01);
+            assert_eq!([end[6], end[8]], [0.; 2]);
             sim.run(500.);
             assert_eq!(flight(sim), end);
         }
@@ -383,7 +393,7 @@ fn diving_into_the_lake_crashes_and_x_resets_the_plane() {
     tap(&mut g, "KeyF");
     let spawn = flight(&g);
     tap(&mut g, "KeyL");
-    g.hold("ArrowDown", 12000.);
+    g.hold("ArrowDown", 30000.);
     let hit = flight(&g);
     assert_eq!(hit[9], 5., "{hit:?}");
     assert_eq!(hit[6], 0.);

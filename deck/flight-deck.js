@@ -12,7 +12,7 @@ const bearing = (angle) => String(heading(angle) || 360).padStart(3, "0") + "°"
 export function flightPose(raw, runways, previous) {
   if (!raw) return null;
   const fields = raw.split(",").map(Number);
-  if (fields.length !== 16 || !fields.every(Number.isFinite)) return null;
+  if (fields.length !== (fields[9] === 5 ? 20 : 16) || !fields.every(Number.isFinite)) return null;
   const [
     x,
     y,
@@ -30,6 +30,10 @@ export function flightPose(raw, runways, previous) {
     gear,
     rate,
     maxRate,
+    skidX,
+    skidZ,
+    water,
+    impactSpeed,
   ] = fields;
   const pose = {
     x,
@@ -51,6 +55,7 @@ export function flightPose(raw, runways, previous) {
     canFastForward: rate < maxRate,
     airport: runways?.[runway]?.code ?? (type === 1 ? "YYZ" : "YTZ"),
   };
+  if (state === 5) Object.assign(pose, { skidX, skidZ, water: water === 1, impactSpeed });
   pose.airline = flightAirline(pose.airport, pose, previous);
   return pose;
 }
@@ -139,7 +144,7 @@ export function createInstruments(view, signal) {
     set(service.querySelector("small"), place.regional ? model + " · " + strip.name : name + " · " + model);
     const direction = heading(p.heading);
     set(airspeed, String(Math.round(p.speed * 3.6)));
-    set(altitude, String(Math.round(p.y)));
+    set(altitude, String(Math.max(0, Math.round(p.y))));
     set(throttle, String(Math.round(p.throttle * 100)));
     power.style.transform = "scaleX(" + p.throttle + ")";
     set(compass, bearing(p.heading));

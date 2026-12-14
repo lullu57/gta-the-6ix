@@ -156,8 +156,12 @@ export function createAircraft(scene, camera) {
       const rise = Math.max(1.08 - center, reach * Math.sin(tilt));
       camera.position.set(x - Math.sin(pan) * arm, center + rise, z + Math.cos(pan) * arm);
       if (impact) {
-        camera.position.x += impact.leadX;
-        camera.position.z += impact.leadZ;
+        // A long skid at high speed must not push the tail out of frame.
+        const lead = Math.hypot(impact.leadX, impact.leadZ);
+        const margin = Math.max(0, reach * halfHeight - spec.length / 2);
+        const scale = lead > margin ? margin / lead : 1;
+        camera.position.x += impact.leadX * scale;
+        camera.position.z += impact.leadZ * scale;
       }
       // preserve nearby pavement on the runway, then use the available depth
       // precision for distant roads as the external camera climbs.

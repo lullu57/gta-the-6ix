@@ -1,5 +1,6 @@
 import * as T from "./three.js";
 import { randomStream } from "./surfaces.js";
+import { projectSkid } from "./crash-projection.js";
 
 // World-space particles stay where the fuselage scraped the runway, even
 // when the camera swings around or the aircraft slides away from the impact.
@@ -19,15 +20,15 @@ function plume() {
         life = t / instanceMatrix[1].y;
         spark = instanceMatrix[1].z;
         vec3 origin = instanceMatrix[3].xyz;
-        vec3 pos = origin + v * (spark > .5 ? t : 1. - exp(-t));
+        vec3 pos = origin + v * (abs(spark) > .5 ? t : 1. - exp(-t));
         p = position.xy * 2.;
         vec2 offset;
-        if (spark > .5) {
+        if (abs(spark) > .5) {
           pos.y -= 4.905 * t * t;
           v.y -= 9.81 * t;
           vec2 streak = (mat3(viewMatrix) * v).xy;
           vec2 side = normalize(vec2(streak.y, -streak.x) + .0001);
-          offset = side * p.x * .095 + streak * p.y * .028;
+          offset = side * p.x * (spark < 0. ? .23 : .095) + streak * p.y * .028;
           if (pos.y < .12) life = 1.;
         } else {
           pos.y += t * (1. + life);
@@ -43,7 +44,9 @@ function plume() {
       varying float spark;
       void main() {
         float edge = dot(p,p);
-        if (spark < .5) {
+        if (spark < -.5) {
+          gl_FragColor = vec4(.81,.92,.98,(1.-life) * (1.-smoothstep(.05,1.,edge)));
+        } else if (spark < .5) {
           // Uneven edges keep overlapping dust puffs from forming circles.
           edge += .11*sin(p.x*8.+life*6.) * sin(p.y*9.-life*4.);
           float alpha = (1.-smoothstep(.02,1.,edge)) * (1.-life);
@@ -72,11 +75,11 @@ export function crashEffects(scene) {
   shards.frustumCulled = false;
   scene.add(cloud, shards);
   const matrix = new T.Matrix4(), bit = new T.Object3D();
-  let random, grounded, interval, elapsed;
+  let random, grounded, interval, elapsed, started;
   const particles = [], pieces = [];
   function reset() {
     random = randomStream(812);
-    grounded = false;
+    grounded = started = false;
     elapsed = interval = 0;
     particles.length = pieces.length = 0;
     cloud.visible = shards.visible = false;
@@ -85,27 +88,35 @@ export function crashEffects(scene) {
   reset();
 
   function emit(pose, burst) {
-    const { x, y, z, heading, speed } = pose;
-    const dx = Math.sin(heading), dz = -Math.cos(heading);
-    const intensity = Math.min(1, .25 + speed / 32);
-    for (let i = 0; i < (burst ? 60 : 5); i++) {
-      const spark = i % 3 !== 0;
+    const { x, y, z, heading, speed, impactSpeed, water } = pose;
+    const skid = projectSkid(pose);
+    const dx = skid.distance ? skid.dx / skid.distance : Math.sin(heading);
+    const dz = skid.distance ? skid.dz / skid.distance : -Math.cos(heading);
+    // Use the normal component of impact energy for the initial spray.
+    // After that, feed the trail from slip speed and distance travelled.
+    const launch = burst ? Math.hypot(impactSpeed, speed * .15) : speed * .25;
+    const intensity = Math.min(1, launch / 12);
+    const count = burst ? Math.ceil(60 * intensity ** 2) : 5;
+    for (let i = 0; i < count; i++) {
+      const spark = water || i % 3 !== 0;
       const side = (random() - .5) * (burst ? 8 : 4);
       const across = (random() - .5) * (spark ? 33 : 14) * intensity;
-      const along = spark ? speed * .34 - random() * 19 : random() * 4;
+      const along = spark ? speed * .34 - random() * 19 * intensity : random() * 4;
       particles.push({
-        x: x - dz * side, y: y + .35, z: z + dx * side,
-        vx: dx * along - dz * across, vy: 1 + random() * (spark ? 8 : 3) * intensity,
+        x: x - dz * side, y: Math.max(0, y) + .35, z: z + dx * side,
+        vx: dx * along - dz * across, vy: Math.min(launch, 18) * random() * (spark ? .7 : .3),
         vz: dz * along + dx * across,
-        age: 0, life: spark ? .25 + random() * .53 : 2.1 + random() * 1.6, spark,
+        age: 0, life: water ? 1.6 : spark ? .25 + random() * .53 : 2.1 + random() * 1.6,
+        spark: water ? -1 : +spark,
       });
     }
-    if (!burst || pieces.length) return;
-    for (let i = 0; i < shards.instanceMatrix.count; i++) {
+    if (!burst || pieces.length || water) return;
+    const fragments = Math.floor(shards.instanceMatrix.count * intensity ** 2);
+    for (let i = 0; i < fragments; i++) {
       pieces.push({
-        x, y: y + 1, z,
-        vx: speed * dx * .64 + (random() - .5) * 21,
-        vy: 1 + random() * 7, vz: speed * dz * .64 + (random() - .5) * 21,
+        x, y: Math.max(0, y) + 1, z,
+        vx: speed * dx * .64 + (random() - .5) * 21 * intensity,
+        vy: random() * 8 * intensity, vz: speed * dz * .64 + (random() - .5) * 21 * intensity,
         spin: random() * 12 - 6, angle: random() * 6, size: .45 + random() * 1.3,
       });
     }
@@ -113,13 +124,14 @@ export function crashEffects(scene) {
 
   function update(pose, dt) {
     const ground = pose.y <= .15;
-    if (!pieces.length || (ground && !grounded)) {
+    if (!started || (ground && !grounded)) {
       emit(pose, true);
-    } else if (ground && pose.speed > 2 && elapsed < 3) {
-      interval += dt;
-      if (interval >= .05) {
+      started = true;
+    } else if (ground && pose.speed > 2) {
+      interval += dt * pose.speed;
+      if (interval >= 1.5) {
         emit(pose, false);
-        interval -= .05;
+        interval %= 1.5;
       }
     }
     elapsed += dt;
@@ -166,9 +178,9 @@ export function crashEffects(scene) {
       bit.updateMatrix();
       if (shards.count < shards.instanceMatrix.count) shards.setMatrixAt(shards.count++, bit.matrix);
     }
-    shards.visible = true;
+    shards.visible = shards.count > 0;
     shards.instanceMatrix.needsUpdate = true;
-    return moving || cloud.visible;
+    return moving || cloud.visible || elapsed < 3;
   }
   return { update, reset, get elapsed() { return elapsed; } };
 }

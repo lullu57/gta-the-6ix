@@ -7,7 +7,7 @@ test("runway sparks remain at impact, trail the skid, fade and reset", () => {
   const effect = crashEffects(scene);
   const cloud = scene.getObjectByName("aircraft scrape");
   const shards = scene.getObjectByName("aircraft fragments");
-  const pose = { x: 10, y: 0, z: -100, heading: 0, speed: 42 };
+  const pose = { x: 10, y: 0, z: -100, heading: 0, speed: 42, impactSpeed: 12, skidX: 0, skidZ: -50 };
   expect(cloud.visible).toBe(false);
   expect(effect.update(pose, 1 / 60)).toBe(true);
   const start = shards.instanceMatrix.array.slice();
@@ -40,9 +40,36 @@ test("an elevated impact can kick up a second plume on reaching the ground", () 
   const scene = new Scene();
   const effect = crashEffects(scene);
   const cloud = scene.getObjectByName("aircraft scrape");
-  const pose = { x: 11, y: 120, z: -12, heading: .2, speed: 0 };
+  const pose = { x: 11, y: 120, z: -12, heading: .2, speed: 0, impactSpeed: 30, skidX: 0, skidZ: 0 };
   for (let i = 0; i < 85; i++) effect.update(pose, .05);
   expect(cloud.visible).toBe(false);
   effect.update({ ...pose, y: 0 }, .05);
   expect(cloud.visible).toBe(true);
+});
+
+test("incident velocity drives debris and a water strike throws spray instead of fragments", () => {
+  const scene = new Scene();
+  const effect = crashEffects(scene);
+  const cloud = scene.getObjectByName("aircraft scrape");
+  const shards = scene.getObjectByName("aircraft fragments");
+  const pose = { x: 0, y: -1.42, z: 0, heading: 0, speed: 12, skidX: 10, skidZ: 0 };
+  effect.update({ ...pose, impactSpeed: 3 }, .01);
+  const soft = cloud.count;
+  effect.reset();
+  effect.update({ ...pose, impactSpeed: 15 }, .01);
+  expect(cloud.count).toBeGreaterThan(soft);
+  expect(shards.count).toBeGreaterThan(0);
+  effect.reset();
+  const splash = { ...pose, impactSpeed: 15, water: true };
+  effect.update(splash, .01);
+  expect(shards.visible).toBe(false);
+  const count = cloud.count;
+  const m = new Matrix4();
+  for (let i = 0; i < count; i++) {
+    cloud.getMatrixAt(i, m);
+    expect(m.elements[6]).toBe(-1);
+    expect(m.elements[13]).toBeGreaterThan(0);
+  }
+  effect.update(splash, .01);
+  expect(cloud.count).toBe(count);
 });
