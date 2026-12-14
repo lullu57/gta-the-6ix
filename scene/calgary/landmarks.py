@@ -1,19 +1,31 @@
 """downtown calgary, in metres south and east of the local origin."""
 
 from itertools import pairwise
-from math import atan2, cos, pi, radians, sin, tau
+from math import acos, atan2, cos, exp, pi, radians, sin, tau
 
 import storefronts
-from shapely import LineString, Polygon, get_parts
+from shapely import LineString, Point, Polygon, get_parts
 
 TOWER, CENTRE, BOW, BROOKFIELD = 25719793, 259692476, 127741499, 252560101
 TELUS, ARENA, LIBRARY = 500294061, 4397328, 496824026
 SUNCOR = (505391964, 127741493)
 EIGHTH = (448360657, 448360660)
+CUPOLA = 563968140
 
 
 def custom_ids(data):
-    return {TOWER, CENTRE, BOW, BROOKFIELD, TELUS, ARENA, LIBRARY, *SUNCOR, *EIGHTH}
+    return {
+        TOWER,
+        CENTRE,
+        BOW,
+        BROOKFIELD,
+        TELUS,
+        ARENA,
+        LIBRARY,
+        CUPOLA,
+        *SUNCOR,
+        *EIGHTH,
+    }
 
 
 def build(b, city):
@@ -29,6 +41,8 @@ def build(b, city):
     tower(b, centre(TOWER))
     podium(b, outlines[CENTRE])
     bow(b)
+    centre_street(b, city)
+    cupola(b, centre(CUPOLA))
     brookfield(b, centre(BROOKFIELD))
     telus(b, centre(TELUS))
     for key, height in zip(SUNCOR, (215, 130)):
@@ -166,7 +180,7 @@ def bow(b):
                     k = i + j
                     z = h + (j if rising else 4 - j) * 5.9
                     b.tube(
-                        "steel",
+                        "bowframe",
                         frame[k] + b.up * z,
                         frame[k + 1] + b.up * (z + (5.9 if rising else -5.9)),
                         0.64,
@@ -175,7 +189,7 @@ def bow(b):
             for a, d in pairwise(frame):
                 b.wall("rim", a, d, h, h + 0.48)
     for a, d in pairwise(perimeter + perimeter[:1]):
-        b.wall("entryglass", a, d, 0, 10.4, 10.4)
+        b.wall("lobby", a, d, 0, 10.4, 10.4)
         b.wall("pyramidglass", a, d, 10.4, 236)
         b.tube("lift", a, a + b.up * 236, 0.13, 4)
         # offset thin spandrels enough to avoid coplanar flicker in flight.
@@ -310,7 +324,7 @@ def telus(b, centre):
 def suncor(b, shape, height):
     # the two red granite towers share a floor module, with inset glass and
     # deeper piers at the chamfered ends. leave the adjacent glazed mall intact.
-    b.edges("entryglass", shape, 0, 8, 9)
+    b.edges("lobby", shape, 0, 8, 9)
     b.edges("bayglass", shape, 8, height - 10)
     band = shape.buffer(0.19, join_style="mitre")
     for z in range(8, height - 10, 5):
@@ -545,3 +559,256 @@ def bridges(b, city):
                 ring((k + 1) / 12, v),
                 ring((k + 1) / 12, u),
             )
+
+
+def centre_street(b, city):
+    # the fifth avenue entrances and projecting marquees wrap both sides
+    # of the intersection. keep each door flush with the collision footprint.
+    for x, y, angle, name, width in [
+        (-120.6, 109.2, -0.94, "bowname", 12.6),
+        (-78.2, 155.7, 0.66, "bowname", 11.2),
+        (-130.8, 51.6, -2.38, "suncor", 21),
+    ]:
+        u = b.radial(angle)
+        v = u.cross(b.up)
+        o = b.point((x, y))
+        for h, depth, tall, mat in [
+            (4.8, 3.8, 0.28, "steel"),
+            (5.8, 3.7, 1.82, "lift"),
+            (6.74, 3.86, 0.14, "rim"),
+            (4.63, 3.9, 0.11, "cloudlight"),
+        ]:
+            b.box(mat, o + v * 0.98 + b.up * h, width, depth, tall, angle)
+        centre = o + v * 2.89
+        b.wall(
+            name,
+            centre - u * width * 0.46,
+            centre + u * width * 0.46,
+            5.1,
+            6.5,
+            fit=True,
+        )
+        for j in range(-2, 3):
+            p = o + u * j * 2.25 + v * 0.66
+            b.box("lobby", p + b.up * 2.32, 2.22, 0.48, 4.64, angle, 8.8)
+            b.box("rim", p + u * 1.12 + v * 0.26 + b.up * 2.32, 0.12, 0.17, 4.64, angle)
+            b.box("steel", p + v * 0.27 + b.up * 3.1, 2.2, 0.08, 0.095, angle)
+            for side in (-1, 1):
+                b.box(
+                    "rim",
+                    p + v * 0.39 + u * side * 0.22 + b.up * 1.26,
+                    0.06,
+                    0.08,
+                    0.9,
+                    angle,
+                )
+
+    # mapped waiting shelters on both sides of centre street.
+    for x, y, side in [(-234.0, 97.6, -1), (-215.5, 68.6, 1)]:
+        origin = b.point((x, y), 0.16)
+        u = b.radial(-0.04)
+        v = b.up.cross(u) * side
+
+        def at(s, d, z=0, origin=origin, u=u, v=v):
+            return origin + u * s + v * d + b.up * z
+
+        for k in (-1, 1):
+            for depth in (-0.84, 0.8):
+                b.box("lift", at(3.02 * k, depth, 1.34), 0.1, 0.1, 2.68, -0.04)
+                city.add_obstacle(at(3.02 * k, depth), 0.13)
+            b.wall("skylight", at(3 * k, -0.83), at(3 * k, 0.67), 0.33, 2.54)
+        b.wall("skylight", at(-3, -0.86), at(3, -0.86), 0.32, 2.54)
+        for h, mat, thick in [
+            (2.52, "cloudlight", 0.06),
+            (2.67, "busred", 0.24),
+            (2.84, "lift", 0.1),
+        ]:
+            b.box(mat, at(0, 0, h), 6.63, 2.13, thick, -0.04)
+        b.box("busred", at(-3.19, 0, 2.55), 0.34, 2.14, 0.62, -0.04)
+        b.wall(
+            "busstop",
+            at(-3.37, side * 1.03),
+            at(-3.37, -side * 1.03),
+            2.54,
+            2.87,
+            fit=True,
+        )
+        b.box("wood", at(0, -0.42, 0.52), 4.82, 0.58, 0.16, -0.04)
+        for k in (-2, -1, 0, 1, 2):
+            city.add_obstacle(at(k, -0.49), 0.54)
+            b.box("steel", at(k, -0.42, 0.23), 0.14, 0.52, 0.5, -0.04)
+
+    # a row of marked bays in the open block beside the car rental office.
+    # use the existing moving parked vehicles and their collision registration.
+    b.box("asphalt", b.point((-202, 114), -0.044), 54, 27, 0.08, -0.04, 5)
+    for k in range(16):
+        x = -226 + 3.2 * k
+        y = 105 - 0.04 * (x + 226)
+        b.box("white", b.point((x, y), 0.008), 0.1, 5.8, 0.016, -0.04)
+        if k in (0, 1, 3, 4, 7, 8, 10, 11, 13, 14):
+            city.cars.append(((x + 1.6, y - 0.06), -0.04 + (k % 3 == 0) * pi))
+    for x, y, mat, w, h in [
+        (-215, 98.7, "carpark", 1.54, 1.54),
+        (-225, 65, "parkname", 3.74, 0.63),
+    ]:
+        o = b.point((x, y))
+        b.box("lift", o + b.up * 1.4, 0.18, 0.18, 2.8)
+        b.box("rim", o + b.up * 2.9, 0.22, w + 0.16, h + 0.16)
+        b.wall(
+            mat,
+            o + b.point((-0.12, w / 2)),
+            o + b.point((-0.12, -w / 2)),
+            2.9 - h / 2,
+            2.9 + h / 2,
+            fit=True,
+        )
+        city.add_obstacle(o, 0.2)
+
+    # small planted beds, slatted benches and steel posts outside the
+    # walking lanes. each bed includes a stone seat on the sidewalk side.
+    for x in (-222, -209, -198, -184, -172):
+        for side in (-1, 1):
+            y = 83.3 - 0.04 * (x + 222) + side * 14.4
+            o = b.point((x, y))
+            if not city.clear(o, 2.5) or city.paths.dwithin(Point(x, y), 2.3):
+                continue
+            u = b.radial(-0.04)
+            v = b.up.cross(u) * side
+            b.box("stone", o + b.up * 0.36, 4.25, 1.64, 0.76, -0.04, 3)
+            b.box("rim", o + b.up * 0.78, 4.34, 1.73, 0.15, -0.04)
+            b.box("hedge", o + b.up * 0.95, 4.02, 1.38, 0.45, -0.04, 2)
+            for j in range(13):
+                p = o + u * (j - 6) * 0.292 + v * (0.32 * sin(j * 4))
+                b.box(
+                    "flower",
+                    p + b.up * (1.16 + 0.045 * sin(j * 2)),
+                    0.22,
+                    0.31,
+                    0.15,
+                    j,
+                )
+            for j in range(4):
+                b.box(
+                    "wood",
+                    o - v * (0.91 + 0.142 * j) + b.up * 0.48,
+                    3.4,
+                    0.128,
+                    0.1,
+                    -0.04,
+                )
+            for i in (-1, 1):
+                b.box(
+                    "lift",
+                    o + u * 1.48 * i - v * 1.11 + b.up * 0.24,
+                    0.14,
+                    0.51,
+                    0.48,
+                    -0.04,
+                )
+            for i in range(-2, 3):
+                city.add_obstacle(o + u * i * 0.84 - v * 0.22, 0.94)
+    for i in range(9):
+        x = -138 + 5 * i
+        o = b.point((x, 92.9 - 0.04 * (x + 138)))
+        if city.clear(o, 1.7) and not city.paths.dwithin(Point(o[:2]), 0.9):
+            b.tube("steel", o, o + b.up * 0.94, 0.17)
+            b.tube("cloudlight", o + b.up * 0.79, o + b.up * 0.89, 0.174)
+            b.tube("lift", o + b.up * 0.94, o + b.up * 1.02, 0.18, 8, 0.023)
+            city.add_obstacle(o, 0.17)
+    wonderland(b, city)
+
+
+def wonderland(b, city):
+    # oval wire portrait in the south plaza. use a tapered jaw, a rounded
+    # forehead, eye sockets, nose and lips to shape both families of wires.
+    centre = b.point((-72.2, 133.6))
+    forward = b.radial(-1.28)
+    across = b.up.cross(forward)
+
+    def width(h):
+        r = max(0, 1 - ((h - 6.18) / 5.86) ** 2) ** 0.5
+        return 3.86 * r * (0.62 + 0.38 * min(h / 5, 1))
+
+    def node(theta, h):
+        t = (h - 6.18) / 5.86
+        r = max(0, 1 - t * t) ** 0.5
+        x = width(h) * cos(theta)
+        depth = 4.36 * r * sin(theta)
+        if sin(theta) > 0:
+
+            def lobe(x0, z0, sx, sz):
+                return exp(-(((abs(x) - x0) / sx) ** 2) - ((h - z0) / sz) ** 2)
+
+            depth += sin(theta) * (
+                1.44 * lobe(0, 4.51, 0.61, 0.55)
+                + 0.83 * lobe(0, 5.35, 0.38, 1.03)
+                - 0.84 * lobe(1.48, 5.68, 0.76, 0.4)
+                + 0.48 * lobe(1.52, 6.21, 1.1, 0.39)
+                + 0.28 * lobe(1.65, 4.7, 0.79, 0.8)
+                + 0.47 * lobe(0, 3.19, 1.06, 0.37)
+                + 1.12 * lobe(0, 1.91, 1.52, 0.81)
+            )
+        return centre + across * x + forward * (depth - 0.12 * (h - 5)) + b.up * h
+
+    rows = [[node(k * tau / 32, h * 0.36 + 0.36) for k in range(32)] for h in range(33)]
+    for i, row in enumerate(rows):
+        for j, p in enumerate(row):
+            b.tube("wirework", p, row[j - 1], 0.04, 4)
+            if i:
+                b.tube("wirework", rows[i - 1][j], p, 0.04, 4)
+    b.tube("concrete", centre, centre + b.up * 0.4, 1.12, 24)
+
+    # trace the eyelids, brows, lips and outer ears in additional nested hoops.
+    def face_wire(points):
+        pts = [node(acos(x / width(z)), z) + forward * 0.06 for x, z in points]
+        for a, d in pairwise(pts):
+            b.tube("wirework", a, d, 0.073, 4)
+
+    loop = [i * tau / 20 for i in range(21)]
+    for side in (-1, 1):
+        face_wire([(side * (1.43 + 0.91 * cos(t)), 5.59 + 0.21 * sin(t)) for t in loop])
+        face_wire(
+            [(side * (1.48 + 1.1 * cos(t)), 6.35 + 0.22 * sin(t)) for t in loop[:11]]
+        )
+        for r in (1, 0.67):
+            ear = [
+                centre
+                + across * side * (3.72 + 0.51 * r * cos(t))
+                + forward * (0.44 * cos(t) - 0.4)
+                + b.up * (5.06 + 1.13 * r * sin(t))
+                for t in loop
+            ]
+            for a, d in pairwise(ear):
+                b.tube("wirework", a, d, 0.072, 4)
+    face_wire([(1.28 * cos(t), 3.18 + 0.23 * sin(t)) for t in loop])
+    city.add_obstacle(centre, 3.7)
+
+
+def cupola(b, centre):
+    # the former school's small clock tower rests on a pedestal in harmony park.
+    for z, w, depth, mat in [
+        (0.4, 5.8, 0.8, "stone"),
+        (2.1, 3.4, 2.6, "brick"),
+        (3.75, 5.6, 0.7, "concrete"),
+        (5.5, 4.58, 3, "foothillstone"),
+        (7.12, 5.51, 0.39, "ivory"),
+    ]:
+        b.box(mat, centre + b.up * z, w, w, depth, -0.04, 4)
+    for i in range(4):
+        u = b.radial(i * pi / 2 - 0.04)
+        v = u.cross(b.up)
+        for side in (-1, 1):
+            b.box(
+                "stone",
+                centre + u * side * 2.02 + v * 2.34 + b.up * 5.6,
+                0.33,
+                0.39,
+                2.9,
+                i * pi / 2 - 0.04,
+            )
+        q = centre + v * 2.35
+        b.wall("parkclock", q - u * 1.16, q + u * 1.16, 4.36, 6.68, fit=True)
+        p = centre + v * 2.86 + b.up * 7.31
+        q = centre + v * 0.35 + b.up * 9.84
+        b.quad("patina", p - u * 2.86, p + u * 2.86, q + u * 0.35, q - u * 0.35)
+    b.tube("bronze", centre + b.up * 9.82, centre + b.up * 10.64, 0.5, 8, 0.08)

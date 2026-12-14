@@ -39,6 +39,21 @@ if (process.env.CALGARY_OUTPUT) {
     expect(positions("towername").every(([a, y]) => a < x - 15 && y < 9)).toBe(true);
   });
 
+  test("the bow plaza wire portrait and transit shelters leave centre street clear", () => {
+    const portrait = positions("wirework");
+    const heights = portrait.map(([, y]) => y);
+    expect(Math.max(...heights) - Math.min(...heights)).toBeCloseTo(11.6, 0);
+    expect(portrait.every(([x, , z]) => Math.hypot(x + 72.2, z + 133.6) < 6.8)).toBe(true);
+    const shelters = positions("busstop");
+    expect(shelters.some(([, , z]) => z < -95)).toBe(true);
+    expect(shelters.some(([, , z]) => z > -71)).toBe(true);
+    for (const batch of [shelters, positions("flower"), positions("parkname"), positions("carpark")]) {
+      // centre street's four lanes occupy 14.8 m and the walks are 2.2 m beyond each curb.
+      const gap = batch.map(([x, , z]) => Math.abs(z + 84.2 - (x + 246.1) * 0.04));
+      expect(Math.min(...gap)).toBeGreaterThan(11);
+    }
+  });
+
   test("the saddledome roof rises and falls from the centre on perpendicular axes", () => {
     const roof = positions("roof").filter(([x]) => x > 980);
     function sample(x, z) {
