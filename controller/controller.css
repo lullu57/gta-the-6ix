@@ -230,6 +230,31 @@ footer {
 header button {
   min-width: 44px;
 }
+#steering {
+  display: flex;
+  margin-right: var(--gap);
+}
+#steering button {
+  flex: 1;
+  min-width: 90px;
+  padding: 0 8px;
+}
+#touch {
+  border-radius: 14px 0 0 14px;
+}
+#tilt {
+  border-radius: 0 14px 14px 0;
+}
+#steering [aria-pressed="true"] {
+  position: relative;
+  z-index: 1;
+}
+#steering button + button {
+  margin-left: -1px;
+}
+#panel:has(#tilt[aria-pressed="true"]) #steering-hint {
+  color: var(--accent);
+}
 header button:is(#options, [data-close]) {
   padding: 0;
 }
@@ -728,12 +753,15 @@ dialog p {
   header button span {
     display: none;
   }
-  #tilt-off {
-    padding: 0 6px;
-    gap: 2px;
+  #steering {
+    margin-right: 0;
+  }
+  #steering button {
+    min-width: 48px;
+    padding: 0 4px;
     font-size: 12px;
   }
-  #tilt-off svg {
+  #steering svg {
     display: none;
   }
   footer button {
@@ -751,8 +779,7 @@ dialog p {
   main {
     padding-block: 5px max(6px, env(safe-area-inset-bottom));
   }
-  .look-label,
-  #tilt-off svg {
+  .look-label {
     display: none;
   }
   .attitude {
@@ -796,9 +823,38 @@ img:not([hidden]) + .waiting-map {
 .waiting-map {
   color: var(--muted);
 }
-@media (max-width: 350px) {
+@media (max-width: 450px) and (orientation: portrait) {
+  #panel header {
+    flex-wrap: wrap;
+  }
+  [data-mode="drive"] .status,
+  [data-mode="fly"] .status {
+    order: -1;
+    width: 100%;
+    display: flex;
+    gap: 9px;
+    align-items: baseline;
+  }
   .status strong {
-    font-size: 14px;
+    flex-shrink: 0;
+    max-width: 65%;
+    font-size: 13px;
+  }
+  #steering {
+    margin-right: auto;
+  }
+  #steering button {
+    min-width: clamp(62px, 22vw, 90px);
+    font-size: 13px;
+  }
+  #steering svg {
+    display: block;
+    width: 17px;
+  }
+}
+@media (max-width: 350px) {
+  #steering svg {
+    display: none;
   }
   footer button {
     font-size: 11px;

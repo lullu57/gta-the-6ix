@@ -117,11 +117,24 @@ try {
   await eventually(() => frames.at(-1).y === 0);
   await touch("touchEnd");
 
-  await page.tap("#options");
+  const checkMode = async (id, hint) => {
+    assert.equal(await page.locator('#steering [aria-pressed="true"]').getAttribute("id"), id);
+    assert.equal(await page.textContent("#steering-hint"), hint);
+  };
+  await checkMode("touch", "Drag to steer");
+  await page.evaluate(() => {
+    DeviceOrientationEvent.requestPermission = async () => "denied";
+  });
+  await page.tap("#tilt");
+  await page.getByText(/Allow motion access/).waitFor();
+  await checkMode("touch", "Drag to steer");
+  await shot("denied");
   await page.evaluate(() => {
     DeviceOrientationEvent.requestPermission = async () => "granted";
   });
   await page.tap("#tilt");
+  await checkMode("tilt", "Hold steady…");
+  await shot("calibrating");
   const tilt = (gamma) =>
     page.evaluate(
       (gamma) =>
@@ -134,12 +147,30 @@ try {
       gamma,
     );
   await tilt(0);
+  await checkMode("tilt", "Tilt to steer");
   await tilt(20);
   await eventually(() => frames.at(-1).x > 0.7 && frames.at(-1).x < 0.74);
+  await shot("tilt");
   await tilt(-30);
   await eventually(() => frames.at(-1).x === -1);
-  await page.tap("#tilt-off");
+  await page.tap("#touch");
+  await checkMode("touch", "Drag to steer");
   await eventually(() => frames.at(-1).x === 0);
+
+  await touch("touchStart", gas);
+  await touch("touchStart", gas, await center("#tilt", 2));
+  await tilt(0);
+  await tilt(10);
+  await eventually(() => frames.at(-1).x > 0.3 && frames.at(-1).y === 1);
+  await touch("touchEnd");
+  await touch("touchStart", gas, wheel);
+  await checkMode("touch", "Drag to steer");
+  await eventually(() => frames.at(-1).x === 0 && frames.at(-1).y === 1);
+  await touch("touchEnd");
+  await page.tap("#tilt");
+  await page.getByText(/No motion detected/).waitFor();
+  await checkMode("touch", "Drag to steer");
+  await shot("timeout");
 
   await action("#interact", "interact");
   const map = await page.evaluate(() => {
@@ -153,6 +184,7 @@ try {
   });
   send("walk", { map });
   await mode("walk");
+  assert(await page.isHidden("#steering"));
   await page.locator("#chart img").waitFor();
   await shot("walk");
   const move = await center("#stick");
@@ -177,6 +209,13 @@ try {
   const normal = '[data-action="normal"]';
   send("fly", { altitude: 0 });
   await mode("fly");
+  await checkMode("touch", "Pull to climb");
+  await page.tap("#tilt");
+  await tilt(0);
+  await tilt(20);
+  await checkMode("tilt", "Tilt to fly");
+  await eventually(() => frames.at(-1).x > 0.8 && frames.at(-1).x < 0.83);
+  await page.tap("#touch");
   assert(await page.isEnabled(faster));
   assert(await page.isDisabled(slower));
   assert(await page.isDisabled(normal));
@@ -227,6 +266,9 @@ try {
     [667, 292],
   ]) {
     await page.setViewportSize({ width, height });
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+    );
     for (const name of ["drive", "fly", "walk"]) {
       send(name, { flightRate: 20 });
       await mode(name);
