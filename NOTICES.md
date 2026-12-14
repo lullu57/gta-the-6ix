@@ -1,4 +1,4 @@
-# The 6ix licensing and credits
+# Open City Streets licensing and credits
 
 The [MIT license](LICENSE) covers the original source code and documentation by Rami Maalouf. The project includes software, data and media with separate terms. Keep the relevant notices when redistributing them.
 

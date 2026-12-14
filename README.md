@@ -1,26 +1,54 @@
-# GTA: The 6ix
+<a name="gta-the-6ix"></a>
+<p align="center">
+  <a href="https://opencitystreets.com/"><img src="hosting/ocs/public/media/planet.webp" width="120" alt="Open City Streets globe"></a>
+</p>
+<h1 align="center">Open City Streets</h1>
+<p align="center">An open-source browser game where you can drive, race and fly through real cities.</p>
+<p align="center">
+  <strong><a href="https://opencitystreets.com/">Play now</a></strong> ·
+  <a href="https://playthe6ix.com/media/trailer.mp4">Watch the 28-second trailer</a> ·
+  <a href="CONTRIBUTING.md">Build your own city</a> ·
+  <a href="#run-a-local-game">Run locally</a>
+</p>
 
-Drive, walk and fly through the Greater Toronto Area in your browser. Explore on your own or meet other drivers downtown.
+## Pick a city
 
-[Open City Streets](https://opencitystreets.com/) lets you play six cities with one driver account. Play solo or online in [Toronto](https://opencitystreets.com/toronto), or take a solo drive or flight in [New York](https://opencitystreets.com/new-york), [San Francisco](https://opencitystreets.com/san-francisco), [Calgary](https://opencitystreets.com/calgary), [Dubai](https://opencitystreets.com/dubai) or [Beirut](https://opencitystreets.com/beirut). You can [request your hometown](https://opencitystreets.com/#request) or [help build a city](CONTRIBUTING.md).
+One driver account takes you to all six cities. Play solo in any of them, or meet friends online in [The 6ix](https://playthe6ix.com/), the Toronto edition. Select a screenshot to open that city.
 
-**[Play The 6ix](https://playthe6ix.com/play/)** · [Trailer and map](https://playthe6ix.com/) · [Support the project](https://github.com/sponsors/rami-maalouf?frequency=one-time) · [MIT license](LICENSE) · [Data and asset credits](NOTICES.md)
+<table>
+  <tr>
+    <td width="50%"><a href="https://opencitystreets.com/toronto"><img src="launch/public/media/flight.webp" alt="A jet banking past the CN Tower at dusk in the Toronto trailer"><br><strong>Toronto</strong></a> · Fly past the CN Tower</td>
+    <td width="50%"><a href="https://opencitystreets.com/calgary"><img src="docs/screenshots/calgary.webp" alt="A red coupe on the Trans-Canada Highway with the Rockies in the distance"><br><strong>Calgary</strong></a> · Head west toward the Rockies</td>
+  </tr>
+  <tr>
+    <td><a href="https://opencitystreets.com/new-york"><img src="docs/screenshots/new-york.jpg" alt="The neon billboards of Times Square from the driver's seat"><br><strong>New York</strong></a> · Cruise Times Square at night</td>
+    <td><a href="https://opencitystreets.com/beirut"><img src="docs/screenshots/beirut.jpg" alt="A passenger jet over the Mediterranean on approach to Beirut"><br><strong>Beirut</strong></a> · Fly along the Corniche</td>
+  </tr>
+  <tr>
+    <td><a href="https://opencitystreets.com/san-francisco"><img src="docs/screenshots/san-francisco.jpg" alt="The Golden Gate Bridge seen through the windshield"><br><strong>San Francisco</strong></a> · Cross the Golden Gate Bridge</td>
+    <td><a href="https://opencitystreets.com/dubai"><img src="docs/screenshots/dubai.jpg" alt="Street view of the Burj Khalifa between downtown towers"><br><strong>Dubai</strong></a> · Drive toward the Burj Khalifa</td>
+  </tr>
+</table>
 
-![Illustration of two cars on the Gardiner Expressway at sunset with the CN Tower in the background](launch/public/media/driver-ace.webp)
+## Build your own city
+
+What’s the first drive you’d take a friend on in your hometown? Start with one intersection, a route to a landmark and a detail only a local would notice. The [contribution guide](CONTRIBUTING.md) shows how to propose a city, find the right map files and make your first change to the Calgary skyline.
+
+[Request a city](https://opencitystreets.com/#request) · [Support the project](https://github.com/sponsors/rami-maalouf?frequency=one-time) · [MIT license](LICENSE) · [Data and asset credits](NOTICES.md)
 
 ## Run a local game
 
-The repository includes the Toronto scene and local renderer. The solo game runs without a sign-in, a Cloudflare account or a map API key. Use a browser with WebGPU, WebGL 2 and hardware acceleration enabled.
+Start with Toronto, then try the [other five cities](#new-york-beirut-dubai-san-francisco-and-calgary). Local solo play runs without a sign-in, a Cloudflare account or a map API key. Use a browser with WebGPU, WebGL 2 and hardware acceleration enabled.
 
 Install Git, [Bun](https://bun.sh/) and Rust via [rustup](https://rustup.rs/). Follow the [Exact prerequisites](https://github.com/expo/exact/tree/e1d19108811792027266e7184f8c1d5321cf5aea#quick-start) for your platform. Use the revision below or a compatible newer checkout that includes the [fix for hiding a browser tab](https://github.com/expo/exact/commit/9379790956720025b4fce978691a28177a3ed494). Older builds can stop advancing the game when you switch tabs.
 
 ```sh
-git clone https://github.com/rami-maalouf/gta-the-6ix.git
+git clone https://github.com/rami-maalouf/open-city-streets.git
 git clone https://github.com/expo/exact.git expo-exact
 cd expo-exact
 git checkout --detach e1d19108811792027266e7184f8c1d5321cf5aea
 bun scripts/exact.mjs setup
-cd ../gta-the-6ix
+cd ../open-city-streets
 export EXACT="$PWD/../expo-exact"
 bun install --cwd scene --frozen-lockfile
 bun exact.mjs web --port 8765
