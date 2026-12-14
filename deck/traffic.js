@@ -1,6 +1,6 @@
 import { splitWheels } from "./wheels.js";
-import { transfer } from "./traffic-contact.js";
-import { trafficImpact } from "./drive-controls.js";
+import { streetFootprints, transfer } from "./traffic-contact.js";
+import { nearbyTraffic, trafficImpact } from "./drive-controls.js";
 import * as T from "./three.js";
 import { place } from "./location.js";
 import { canvasMap } from "./surfaces.js";
@@ -310,7 +310,7 @@ export function createTraffic(scene, district, cars, trafficData, services) {
     if (tint) mesh.setColorAt(mesh.count, tint);
     mesh.count++;
   }
-  let contacts = 0;
+  let contacts = 0, lastNearby = "";
   let seconds = 0,
     count = 0,
     lastSignal = -1;
@@ -321,6 +321,13 @@ export function createTraffic(scene, district, cars, trafficData, services) {
       transfer(flight || pose.spectating || pose.replay ? null : pose, streets, dt, (hit) =>
         trafficImpact([++contacts, ...hit.map((n) => n.toFixed(5))].join(",")),
       );
+    // Sample after recovery offsets, before camera culling. Walking must also
+    // collide with cars behind the camera, including stopped traffic.
+    const nearby = flight ? "" : streetFootprints(pose, streets);
+    if (nearby !== lastNearby) {
+      nearbyTraffic(nearby);
+      lastNearby = nearby;
+    }
     fleet = expressway && !closedRoad ? streets.concat(expressway(pose, dt, flight)) : streets;
     const { lights } = sunlight(hour);
     frontColor.setRGB(0.35 + 0.85 * lights, 0.4 + 0.82 * lights, 0.46 + 0.72 * lights);

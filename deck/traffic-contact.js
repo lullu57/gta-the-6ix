@@ -1,3 +1,20 @@
+const halfLength = (car) => car.style % 4 === 3 ? 1.99 : 2.18;
+
+// Send only the small neighbourhood needed by a pedestrian or someone
+// slowing to get out. The exit test reaches up to 3 m from the car centre.
+export function streetFootprints(pose, streets) {
+  if (pose.spectating || pose.replay || pose.room || pose.roadY != null ||
+      (!pose.walking && Math.abs(pose.speed) > 4)) return "";
+  let packet = "";
+  for (const car of streets) {
+    if ((car.x - pose.x) ** 2 + (car.z - pose.z) ** 2 > 8 ** 2) continue;
+    const heading = Math.atan2(car.dx, -car.dz);
+    if (packet) packet += ";";
+    packet += [car.x.toFixed(3), car.z.toFixed(3), heading.toFixed(5), halfLength(car)].join(",");
+  }
+  return packet;
+}
+
 // project both car footprints onto their longitudinal and lateral axes.
 // the smallest overlap gives a stable normal even in a glancing collision.
 export function contact(p, car) {
@@ -9,7 +26,7 @@ export function contact(p, car) {
   const a = car.dx,
     b = car.dz;
   const playerLength = p.vehicle === "trail" ? 1.99 : 2.18;
-  const length = car.style % 4 === 3 ? 1.99 : 2.18;
+  const length = halfLength(car);
   let depth = Infinity,
     nx,
     nz;
