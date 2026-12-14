@@ -1757,6 +1757,7 @@ def tree_positions():
         city.layout.trees(city, plant)
         return trees
     distillery.trees(plant)
+    destinations.trees(plant)
     for s in range(156, 567, 9):
         plant(at(s, 9.1), 5)
     return trees
@@ -1771,7 +1772,9 @@ if city.midtown:
     landmarks.build(builder, city)
     streets()
 else:
+    import bitondos
     import cn_tower
+    import destinations
     import distillery
     import nathan_phillips
     import sankofa
@@ -1784,6 +1787,8 @@ else:
     stadium()
     district(
         {
+            bitondos.SHOP,
+            *destinations.CUSTOM,
             union_station.STATION,
             1105572885,
             1105572886,
@@ -1794,11 +1799,13 @@ else:
         }
     )
     distillery.build(builder, city)
+    bitondos.build(builder, city)
+    destinations.build(builder, city)
     union_station.build(builder, city)
     storefronts.build(
         builder,
         city,
-        exclude=set(landmark_bases) | {4321312, 14744491, *distillery.CUSTOM},
+        exclude=set(landmark_bases) | {4321312, 14744491, bitondos.SHOP, *destinations.CUSTOM, *distillery.CUSTOM},
     )
     landmark_roofs()
     nathan_phillips.build(builder, city)

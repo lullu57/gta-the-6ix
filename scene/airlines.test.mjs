@@ -21,6 +21,7 @@ test("airport selection drives the same aircraft profile for flights and static 
     ["JFK", "Delta", "A220-300"],
     ["LGA", "Delta", "A220-300"],
     ["EWR", "United", "737-800"],
+    ["YYC", "WestJet", "737-800"],
     ["SFO", "United", "737-800"],
     ["OAK", "Southwest", "737-800"],
   ]) {

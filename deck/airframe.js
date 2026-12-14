@@ -18,7 +18,7 @@ function palette(profile, spec) {
   const materials = {
     body: paint(0xffffff, { map: fuselagePaint(profile, spec) }),
     fin: paint(0xffffff, { map: finPaint(profile) }),
-    tip: ["mea", "southwest"].includes(profile.id)
+    tip: ["mea", "southwest", "westjet"].includes(profile.id)
       ? paint(0xffffff, { map: wingletPaint(profile.id) })
       : paint(profile.tip),
     wing: (wings[+jet] ??= paint(0xffffff, { map: wingPaint(jet) })),

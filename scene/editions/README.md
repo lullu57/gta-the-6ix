@@ -9,8 +9,9 @@ Run a launcher from the repository root. Each game has its own app identity, map
 | Beirut and Lebanon | `./play-city beirut` | 8785 | `beirut-drive` |
 | Dubai | `./play-city dubai` | 8795 | `dubai-drive` |
 | San Francisco Bay Area | `./play-city sf` | 8805 | `sf-drive` |
+| Calgary | `./play-city calgary` | 8815 | `calgary-drive` |
 
-The guide below covers New York, Beirut, Dubai and San Francisco. [Toronto](../../README.md) has its own map, transit tours and flight controls.
+The guide below covers New York, Beirut, Dubai, San Francisco and Calgary. [Toronto](../../README.md) has its own map, transit tours and flight controls.
 
 ## Play
 
@@ -30,6 +31,9 @@ In the regional atlas, select a destination or drop a pin. **Route** gives turn 
 | Beirut | Tripoli or Cedars of God | Buses | BEY |
 | Downtown Dubai | Dubai Marina or Palm Jumeirah | Metro, tram and monorail | DXB, DWC |
 | San Francisco Embarcadero | Golden Gate Bridge, Oakland or Berkeley | BART, F line and cable car routes | SFO, OAK |
+| Downtown Calgary | Calgary Tower or Trans-Canada Highway | CTrain Red and Blue lines | YYC |
+
+In Calgary, drive south on Centre Street toward Calgary Tower. Stop at the starting garage and take the lift to The Bow’s terrace for a view of the skyline. In clear weather, press **O** and choose **Rockies · Trans-Canada Highway** or **Foothills · Highway 1A**. **Drive here** and **Fly over** both start facing the mountains. The [downtown survey](../calgary/README-sources.md) and [landmark meshes](../calgary/landmark-sources.md) cover the centre of a [49 km square region](../calgary/region/README-sources.md). The [mountain mesh](../calgary/region/terrain-sources.md) extends 180 km west of downtown as scenery. Distant peaks have extra vertical relief for the wide camera angle.
 
 Press **O** in San Francisco and choose **Golden Gate Bridge** for the drive north to Marin, or **Bay Bridge** for the lower deck toward Oakland. **Golden Gate south** and **Bay Bridge west** start on the return carriageways. Treasure Island and Yerba Buena Island have road access. The island menu offers flyovers of Alcatraz and Angel Island. See the [city survey](../sf/README-sources.md) and [regional sources](../sf/region/README-sources.md).
 
@@ -64,6 +68,7 @@ The atlas shows the airline above the aircraft selector. **Fly**, **Approach** a
 | Newark (EWR) | United Boeing 737-800 | [Port Authority passenger shares, table 2.4.1](https://www.panynj.gov/content/dam/airports/statistics/statistics-general-info/annual-atr/ATR_2025.pdf#page=53) |
 | San Francisco (SFO) | United Boeing 737-800 | [Airport passenger shares](https://www.flysfo.com/sites/default/files/2025-12/2025DE%20FOS.pdf#page=35) |
 | Oakland (OAK) | Southwest Boeing 737-800 | [Port of Oakland passenger shares](https://www.portofoakland.com/wp-content/uploads/2025/07/FY-2026-Port-of-Oakland-Budget-Summary-Secured.pdf#page=81) |
+| Calgary (YYC) | WestJet Boeing 737-800 | [C-FUJR at Calgary International](https://commons.wikimedia.org/wiki/File:WestJetBoeing737-800C-FUJR_YYCNovember2018.jpg) |
 
 These are representative aircraft from each operator’s fleet. The game uses fixed airport defaults and draws the liveries locally. All jets share handling and cockpit controls. The exterior, camera placement and collision dimensions vary by aircraft. Unidentified live traffic and regional free-flight turboprops have neutral paint. Toronto retains Porter at Billy Bishop and Air Canada at Pearson.
 
@@ -73,36 +78,39 @@ The detailed district and the wider road network share one world. You can drive 
 
 [Staging](game.mjs) packages the current shared source and the selected city’s assets. [Regional geography](region.mjs) prepares the elevation grid, runway coordinates and building collision index for the renderer and Exact simulation. The game loads one compressed road and building dataset per region and draws nearby streets and buildings in chunks. Outlying buildings use simplified boxes. Terrain is leveled under the detailed district and airfields. The imagery, roads, bridges, tunnels, storefronts and terminals are approximate. These maps are for gameplay only.
 
-New York’s daily traffic and pedestrian patterns use 2024 NYC DOT samples. Beirut, San Francisco and Dubai use modeled patterns. See the [activity notes](activity/README.md), [New York](../nyc/region/README.md), [Lebanon roads](../beirut/region/README-sources.md), [terrain](../lebanon/README-sources.md) and [Dubai](../dubai/region/README-sources.md) for data sources. Each regional build also includes its own credits in `deck/map-sources.txt`.
+New York’s daily traffic and pedestrian patterns use 2024 NYC DOT samples. Beirut, Calgary, San Francisco and Dubai use modeled patterns. See the [activity notes](activity/README.md), [New York](../nyc/region/README.md), [Lebanon roads](../beirut/region/README-sources.md), [terrain](../lebanon/README-sources.md) and [Dubai](../dubai/region/README-sources.md) for data sources. Each regional build also includes its own credits in `deck/map-sources.txt`.
 
 ## Build and test
 
-Use Bun, uv and the Exact checkout with its Rust toolchain. On the SSD, regional builds live in `/Volumes/Exact/cache/build`. Elsewhere set `EXACT` to the engine checkout. The launchers default to `target/cache/build` under the project when `EXACT_ROOT` is unset. Override `DRIVE_BUILDS` for Beirut, Dubai and San Francisco or `MIDTOWN_OUTPUT` for New York, including the final `/midtown-drive` directory. Map assets are checked in. Uncached dependencies need internet access.
+Use Bun, uv and the Exact checkout with its Rust toolchain. On the SSD, regional builds live in `/Volumes/Exact/cache/build`. Elsewhere set `EXACT` to the engine checkout. The launchers default to `target/cache/build` under the project when `EXACT_ROOT` is unset. Override `DRIVE_BUILDS` for Beirut, Calgary, Dubai and San Francisco or `MIDTOWN_OUTPUT` for New York, including the final `/midtown-drive` directory. Map assets are checked in. Uncached dependencies need internet access.
 
 Use `--refresh` to repackage code and regional data with existing district geometry, or `--rebuild` to regenerate that geometry too. Add `--build-only` to skip serving or `--no-open` to serve without opening a browser. Each city produces its own `target/web-dist`. Avoid concurrent builds of the same city.
 
-Run the source checks from the repository root. Set `MIDTOWN_OUTPUT`, `BEIRUT_OUTPUT` `DUBAI_OUTPUT` or `SF_OUTPUT` to the respective build directory to check routes against its final collision map.
+Run the source checks from the repository root. Set `MIDTOWN_OUTPUT`, `BEIRUT_OUTPUT`, `DUBAI_OUTPUT`, `SF_OUTPUT` or `CALGARY_OUTPUT` to the respective build directory to check routes against its final collision map.
 
 ```sh
-bun test scene/nyc/courses.test.mjs scene/beirut/courses.test.mjs scene/dubai/courses.test.mjs scene/sf/
+bun test scene/nyc/courses.test.mjs scene/beirut/courses.test.mjs scene/dubai/courses.test.mjs scene/sf/ scene/calgary/
 bun test scene/editions/activity/profile.test.mjs scene/editions/trial.test.mjs
 ```
 
-Run `bun exact.mjs test-rust` from a staged regional build directory for the [airport and journey tests](tests.rs). For browser checks, start the relevant launcher and use Playwright Chromium. Run these from the repository root. Substitute `beirut`, `sf` or `dubai` for `nyc` in the visit and journey checks. Set `SHOTS` to a directory for screenshots.
+Run `bun exact.mjs test-rust` from a staged regional build directory for the [airport and journey tests](tests.rs). For browser checks, start the relevant launcher and use Playwright Chromium. Run these from the repository root. Substitute `beirut`, `sf`, `calgary` or `dubai` for `nyc` in the visit and journey checks. Set `SHOTS` to a directory for screenshots.
 
 ```sh
 bun scene/nyc/check.mjs
 bun scene/editions/check.mjs beirut
 bun scene/editions/check.mjs dubai
 bun scene/editions/check.mjs sf
+bun scene/editions/check.mjs calgary
+bun scene/calgary/check-rockies.mjs
+bun scene/calgary/check-rockies.mjs --phone
 bun scene/dubai/check-highways.mjs
 bun scene/sf/check-bridges.mjs
 bun scene/sf/check-hills.mjs
 bun scene/sf/check-hills.mjs --descent  # steer through all eight Lombard Street bends
-bun scene/check-map.mjs                 # road picks across all five local games
+bun scene/check-map.mjs                 # road picks across all six local games
 bun scene/editions/visit.mjs nyc         # garage, roof, transit and a complete time trial
 bun scene/editions/journey.mjs nyc full  # boarding, takeoff, landing and regional travel
 bun scene/editions/journey.mjs nyc phone # touch controls and regional travel
-bun scene/editions/isolated.mjs          # requires all five games running
+bun scene/editions/isolated.mjs          # requires all six games running
 bun scene/editions/pins.mjs /Volumes/Exact/cache/build/beirut-drive/target/web-dist
 ```

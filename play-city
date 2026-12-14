@@ -5,7 +5,8 @@ case "${1:-}" in
   beirut) port=8785 ;;
   dubai) port=8795 ;;
   sf) port=8805 ;;
-  *) echo "usage: ./play-city beirut|dubai|sf [--rebuild|--refresh] [--no-open|--build-only]" >&2; exit 1 ;;
+  calgary) port=8815 ;;
+  *) echo "usage: ./play-city beirut|dubai|sf|calgary [--rebuild|--refresh] [--no-open|--build-only]" >&2; exit 1 ;;
 esac
 city=$1
 shift

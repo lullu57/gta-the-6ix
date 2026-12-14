@@ -29,6 +29,15 @@ const ink = "#14181c",
   white = "#f8fafc",
   red = "#ee142a";
 const tau = Math.PI * 2;
+const pacific = "#007e89", indigo = "#122758";
+
+// the classic westjet fin and winglets share the same angled teal and navy panels.
+function westJetFin(c, w, h) {
+  c.fillStyle = pacific;
+  c.fillRect(0, 0, w, h);
+  shape(c, white, [[0, h * 0.62], [w, h * 0.38], [w * 0.56, h], [0, h]]);
+  shape(c, indigo, [[0, h * 0.66], [w * 0.8, h * 0.51], [w * 0.54, h], [0, h]]);
+}
 export function shape(c, color, points) {
   c.fillStyle = color;
   c.beginPath();
@@ -44,6 +53,10 @@ function maple(c, x, y, r, ground) {
   c.arc(0, 0, 1, 0, tau);
   c.fillStyle = red;
   c.fill();
+  mapleLeaf(c, ground);
+  c.restore();
+}
+function mapleLeaf(c, color) {
   const half = [
     [0, -0.94],
     [0.17, -0.61],
@@ -59,8 +72,7 @@ function maple(c, x, y, r, ground) {
     [0.035, 0.44],
     [0.045, 0.86],
   ];
-  shape(c, ground, half.concat(half.map(([x, y]) => [-x, y]).reverse()));
-  c.restore();
+  shape(c, color, half.concat(half.map(([x, y]) => [-x, y]).reverse()));
 }
 function stencil(c, x, y, side, label, height, width, colour, bold = false, font = "Arial") {
   c.save();
@@ -105,6 +117,9 @@ export function fuselagePaint(profile, spec) {
       if (a380) a380Body(c, side, low, registration, stencil);
       else if (us) usBody(c, id, side, length, low);
       else if (id === "mea") meaBody(c, side);
+      else if (id === "westjet") {
+        shape(c, indigo, [[27.9, -low], [34.3, -low], [35.7, -low + 0.19], [31.1, -low + 0.3]]);
+      }
       else if (emirates) emiratesBody(c, side, low, cargo, stencil);
       else if (id === "canada") {
         shape(c, ink, [
@@ -193,6 +208,20 @@ export function fuselagePaint(profile, spec) {
         for (let i = 0; i < 7; i++) c.fillRect(28.25, -1.11 + 0.049 * i, 0.57, 0.025);
         c.fillStyle = navy;
         c.fillRect(side < 0 ? 28.25 : 28.57, -1.11, 0.25, 0.177);
+      } else if (id === "westjet") {
+        c.save();
+        c.translate(12.8, -0.98);
+        c.transform(1, 0, side * 0.6, 1, 0, 0);
+        stencil(c, side * 2.41, 0, side, "WEST", 0.75, 7.15, indigo, true);
+        stencil(c, -side * 3.28, 0, side, "JET", 0.75, 4.16, pacific, true);
+        c.restore();
+        stencil(c, 34.5, -0.84, side, registration, 0.31, 1.84, indigo, true);
+        for (const x of [29.95, 30.61]) rounded(c, x, -1.36, 0.22, 0.47, 0, red);
+        c.save();
+        c.translate(30.39, -1.125);
+        c.scale(0.21, 0.21);
+        mapleLeaf(c, red);
+        c.restore();
       } else if (id === "mea") {
         meaTitles(c, side, stencil);
         stencil(c, 31.52, -0.01, side, registration, 0.32, 1.57, ink, true);
@@ -284,6 +313,7 @@ export function finPaint({ id, jet, type }) {
     c.fillRect(0, 0, w, h);
     if (type === "A380-800") a380Fin(c);
     else if (id === "canada") maple(c, 499, 342, 151, ink);
+    else if (id === "westjet") westJetFin(c, w, h);
     else if (id === "mea") meaFin(c);
     else if (id === "emirates" || id === "skycargo") emiratesFin(c);
     else if (["delta", "united", "southwest"].includes(id)) usFin(c, id, w, h);
@@ -340,6 +370,7 @@ export function finPaint({ id, jet, type }) {
 
 export function wingletPaint(id) {
   return paintMap(128, 256, (c, w, h) => {
+    if (id === "westjet") return westJetFin(c, w, h);
     if (id === "mea") {
       c.fillStyle = white;
       c.fillRect(0, 0, w, h);

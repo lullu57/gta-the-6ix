@@ -32,6 +32,17 @@ const regions = {
     west: 92350,
     limits: [33.0, 34.78, 35.0, 36.72],
   },
+  calgary: {
+    port: 8815,
+    path: "/flights/calgary",
+    area: "51.04/lon/-114.06/dist/19",
+    latitude: 51.047,
+    longitude: -114.064,
+    south: 111200,
+    west: 70000,
+    datum: 1040,
+    limits: [50.803, 51.245, -114.423, -113.722],
+  },
   sf: {
     port: 8805,
     path: "/flights/sf",
@@ -98,7 +109,7 @@ export function commercialFlights(data, now = Date.now(), region = "toronto") {
       z = Math.round((profile.longitude - row.lon) * profile.west);
     // approximate the game's shared airport datum. readsb geometric heights are
     // in feet above the ellipsoid. the terrain rises westward toward pearson.
-    const base = region === "toronto" ? 45 + 93 * Math.min(1, Math.max(0, (z - 1000) / 14000)) : 0;
+    const base = region === "toronto" ? 45 + 93 * Math.min(1, Math.max(0, (z - 1000) / 14000)) : profile.datum ?? 0;
     const y = Math.round((row.alt_geom ?? row.alt_baro) * 0.3048 - base);
     const vertical = row.geom_rate ?? row.baro_rate ?? 0;
     if (!between(y, 25, 4800) || !between(vertical, -6000, 6000)) continue;

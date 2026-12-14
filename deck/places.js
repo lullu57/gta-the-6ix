@@ -4,6 +4,17 @@ import { buildPlace, garageCamera } from "./places-models.js";
 // terrace centres and elevations follow the roofs in each district mesh.
 // the entrance stays at the start of the drive, matching the simulation.
 const sites = {
+  Calgary: {
+    name: "The Bow",
+    road: "CENTRE STREET S",
+    roof: [-99, 237.4, -142],
+    lookAt: [241, 47],
+    pitch: -0.21,
+    roofLift: 0.85,
+    roofRange: 36000,
+    roofHaze: 0.08,
+    accent: "#185369",
+  },
   "New York": {
     name: "Times Square",
     road: "7TH AVENUE",
@@ -231,7 +242,10 @@ export function createPlaces(view, scene, camera, cars, controls) {
       camera.position.x -= origin;
       camera.position.applyMatrix4(group.matrix);
       camera.quaternion.premultiply(group.quaternion);
-      if (room === "roof" && rig.mode !== "free") camera.rotateX(site ? site.pitch : 0.26);
+      if (room === "roof") {
+        camera.position.y += site?.roofLift ?? 0;
+        if (rig.mode !== "free") camera.rotateX(site ? site.pitch : 0.26);
+      }
       if (room === "island") {
         if (crossing > 0 && (driver.speed || rig.mode === "free")) crossing = 0;
         ferry(camera, crossing);
@@ -239,14 +253,14 @@ export function createPlaces(view, scene, camera, cars, controls) {
         airfield(camera.position, dt, hour);
       }
       trees?.({ x: x - origin, z });
-      camera.far = 8500;
+      camera.far = site?.roofRange ?? 8500;
       camera.updateProjectionMatrix();
     }
     const eye = { ...driver, x: camera.position.x, y: camera.position.y, z: camera.position.z };
     lighting.update(eye, hour, null, broken.textContent);
     weather.update(camera, dt, outdoor ? conditions.kind : "clear", hour, null, eye);
     const fog = scene.fog.density;
-    if (outdoor) scene.fog.density *= room === "roof" ? 0.38 : 0.2;
+    if (outdoor) scene.fog.density *= room === "roof" ? (site?.roofHaze ?? 0.38) : 0.2;
     rig.cabin?.(driver, hour, "clear", dt);
     renderer.render(scene, camera);
     scene.fog.density = fog;

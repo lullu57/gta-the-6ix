@@ -446,11 +446,14 @@ export function createRaces(view, scene, car, district, controls) {
       const near = next && next.m - along < 160;
       const turn = near ? (Math.sign(next.bend) * Math.PI) / 2 : 0;
       const arrive = !active && distance(route.points.at(-1), p) < 15;
-      el(".arrow svg").style.transform = "rotate(" + (missed || back ? heading : turn) + "rad)";
+      const stopping = race?.stop && (!missed || distance(p, gate) <= 11);
+      const dropoff = stopping && race.course.dropoff && race.passed === route.gates.length - 1;
+      const arrowAngle = stopping ? 0 : missed || back ? heading : turn;
+      el(".arrow svg").style.transform = "rotate(" + arrowAngle + "rad)";
       text(
         el(".guide strong"),
-        race?.stop
-          ? "Stop for pickup"
+        stopping
+          ? (dropoff ? "Stop to deliver" : "Stop for pickup")
           : arrive
             ? "Arrived"
             : missed
@@ -465,7 +468,7 @@ export function createRaces(view, scene, car, district, controls) {
         el(".guide small"),
         arrive
           ? name
-          : missed
+          : missed || stopping
             ? metres(distance(p, gate))
             : near
               ? metres(next.m - along) + " · " + name

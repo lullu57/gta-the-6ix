@@ -125,6 +125,11 @@ export function createAircraft(scene, camera) {
         } else {
           yaw = -0.33 * (1 - clamp(speed / 24, 0, 1)) * (1 - clamp(y / 10, 0, 1));
           elevation = 0.386 + 0.039 * clamp(y / 120, 0, 1) - pitch * 0.53;
+          // leave room below the compass for the front ranges on westbound flights.
+          if (place.mountainHeading != null) {
+            const toward = clamp(2 * Math.cos(heading - place.mountainHeading) - 0.9, 0, 1);
+            elevation -= 0.135 * toward * (1 - portrait);
+          }
         }
       }
       const bearing = heading + (glance ? Math.PI : yaw);

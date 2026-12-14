@@ -498,7 +498,9 @@ function cityLights(scene, district) {
       m.emissive.setHex(0xffffff);
       if (["facade", "slate", "sand", "balcony", "masonry"].includes(name)) varyWindows(m);
       lit.set(m, name === "entryglass" || name === "door" || name === "rotunda" ? 1.24 : 2.35);
-    } else if (m.emissiveMap && ["shopfront", "mallwindow", "union"].includes(name)) {
+    } else if (m.emissiveMap && [
+      "shopfront", "bitondos", "mallwindow", "union", "cityPlaques", "learningCentre", "campusWindows", "palmGlass",
+    ].includes(name)) {
       stores.set(m, m.emissiveIntensity);
     } else if (m.map && (/^gate/.test(name) || ["rogers", "aquarium", "banner"].includes(name))) {
       m.emissiveMap = m.map;

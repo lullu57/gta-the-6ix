@@ -8,6 +8,7 @@ const [port, pin] = {
   beirut: [8785, "Tripoli"],
   dubai: [8795, "Marina"],
   sf: [8805, "Berkeley"],
+  calgary: [8815, "Rockies"],
   nyc: [8775, "JFK"],
 }[city];
 const browser = await chromium.launch({

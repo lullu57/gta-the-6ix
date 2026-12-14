@@ -9,6 +9,7 @@ const cell = (n) => Math.floor(n / tile);
 const key = (i, j) => i * 4096 + j;
 const clamp = (v) => Math.max(0, Math.min(1, v));
 const palette = {
+  calgary: [0x9eb4bf, 0xe3d9c7, 0x90a6ae, 0xd1b4a0, 0xb8c4cc],
   sf: [0xe6ddcc, 0xc5b7a7, 0x99adb5, 0xe9e6d9, 0x91a7ae],
   beirut: [0xd4b993, 0xe3cfac, 0xcfc9b9, 0xbeaa90, 0xe4d6c4],
   dubai: [0xd6b88a, 0x8dabb5, 0xaebfc2, 0xe6d1b4, 0xe7e2d7],
@@ -200,6 +201,32 @@ function facade() {
   return mat;
 }
 
+// reuse the district scan at two scales. projected uv keeps the aggregate
+// continuous across road joints, with no extra texture or per-vertex buffer.
+function prairiePaving(scene, asphalt) {
+  const scan = scene.getObjectByName("asphalt")?.material?.map;
+  if (!scan) return;
+  asphalt.map = scan;
+  asphalt.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <uv_vertex>",
+      `#include <uv_vertex>
+       vMapUv = position.xz * 0.145;`,
+    );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <map_fragment>",
+      `float coarse = texture2D(map, vMapUv * .29).r;
+       float fine = texture2D(map, vMapUv).r;
+       float aggregate = clamp(.42 + coarse * 1.55 + fine * 3.4, .52, 1.7);
+       #ifdef USE_COLOR
+         diffuseColor.rgb *= aggregate;
+       #else
+         diffuseColor.rgb *= mix(1., aggregate, .15);
+       #endif`,
+    );
+  };
+}
+
 export function createRoads(scene, data, height, index) {
   const { chunks, gap, rise } = index;
   const colors = palette[place.key.split("-")[0]];
@@ -207,6 +234,8 @@ export function createRoads(scene, data, height, index) {
     cladding = facade();
   const windows = attachNightWindows(cladding);
   const asphalt = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.91 });
+  const calgary = place.key === "calgary-drive";
+  if (calgary) prairiePaving(scene, asphalt);
   const paint = new T.MeshBasicMaterial({
     color: 0x47ede4,
     side: T.DoubleSide,
@@ -240,11 +269,16 @@ export function createRoads(scene, data, height, index) {
     const points = [],
       shades = [];
     const tone = (hex) => new T.Color(hex).toArray();
-    const black = tone(0x494d51),
+    const black = tone(calgary ? 0x383d40 : 0x494d51),
       grey = tone(0x999790),
       gold = tone(0xf7c951),
       white = tone(0xd5d6d0),
       wall = tone(0x76787c);
+    const gravel = tone(0x756d5e),
+      shoulder = tone(0x454647),
+      seam = tone(0x2f3436),
+      steel = tone(0x899093),
+      underside = tone(0x474e52);
     function segment(r, k, p, width, layer, one) {
       const x = p[k],
         z = p[k + 1],
@@ -254,7 +288,14 @@ export function createRoads(scene, data, height, index) {
       if (length < 0.02) return;
       const sx = -dz / length,
         sz = dx / length;
-      const count = Math.ceil(length / 10);
+      const name = !trail && calgary && data.roads[r][0];
+      const ramp = name === "Interchange";
+      const freeway =
+        name &&
+        one &&
+        layer >= 0 &&
+        /^(Trans-Canada Highway|Highway \d|Bow Valley Trail|Stoney Trail|Deerfoot Trail|Crowchild Trail)/.test(name);
+      const count = Math.ceil(length / (freeway ? 12 : 10));
       // leave the intersection open between the residential crosswalks.
       const inset = !trail && !layer && index.neighborhoods?.markingInset;
       const paintStart = inset ? inset(x, z) / length : 0;
@@ -268,9 +309,9 @@ export function createRoads(scene, data, height, index) {
         let t = m / count,
           u = (m + 1) / count;
         if (!trail && gap(x + (dx * (t + u)) / 2, z + (dz * (t + u)) / 2) < -1) continue;
-        function strip(a, b, y, c, top = y, extend = 0, end = u) {
-          const A = edge(t - extend, a, y),
-            B = edge(t - extend, b, top),
+        function strip(a, b, y, c, top = y, extend = 0, end = u, start = t) {
+          const A = edge(start - extend, a, y),
+            B = edge(start - extend, b, top),
             C = edge(end + extend, b, top),
             D = edge(end + extend, a, y);
           points.push(...A, ...B, ...C, ...A, ...C, ...D);
@@ -285,6 +326,49 @@ export function createRoads(scene, data, height, index) {
         const ext = m === 0 || m === count - 1 ? Math.min(0.12, 0.38 / length) : 0;
         const apron = t < paintStart || u > paintEnd ? w + 0.68 : w;
         strip(-apron, apron, 0.12, black, 0.12, ext);
+        // ramp splays share pavement with the mainline until the fork.
+        // a second pair of shoulders here would paint over the through lane.
+        if (ramp && !layer) continue;
+        if (freeway) {
+          const lanes = Math.max(1, Math.round((width - 1.8) / 3.5));
+          const lane = Math.min(3.6, (width - 0.45) / lanes);
+          const paved = lanes * lane * 0.5;
+          for (const side of [-1, 1]) {
+            strip(side * paved, side * w, 0.126, shoulder);
+            strip(side * w, side * (w + 0.64), 0.122, gravel, 0.034);
+            strip(side * (paved - 0.065), side * (paved + 0.065), 0.15, side < 0 ? gold : white);
+            if (layer) strip(side * w, side * w, 0.12, wall, -0.62);
+          }
+          for (let i = 1; i < lanes; i++) {
+            const at = -paved + i * lane;
+            strip(at - 0.055, at + 0.055, 0.151, white, 0.151, 0, t + (u - t) * 0.29);
+          }
+          for (let i = 0; i < lanes; i++) {
+            const center = -paved + (i + 0.5) * lane;
+            for (const side of [-1, 1])
+              strip(center + side * 0.58, center + side * 0.97, 0.127, seam);
+          }
+          // folded steel median barrier on longer uninterrupted stretches.
+          if (length > 220 && (name === "Trans-Canada Highway" || name === "Highway 1A")) {
+            const rail = -w - 0.32;
+            strip(rail, rail + 0.1, 0.53, underside, 0.65);
+            strip(rail + 0.1, rail, 0.65, steel, 0.73);
+            strip(rail, rail + 0.1, 0.73, wall, 0.84);
+            strip(rail + 0.1, rail - 0.1, 0.84, steel);
+            for (let i = 0; i < 3; i++) {
+              const post = t + ((u - t) * i) / 3;
+              strip(rail, rail, 0, underside, 0.76, 0, post + 0.15 / length, post);
+              const a = edge(post, rail - 0.13, 0),
+                b = edge(post, rail, 0),
+                c = edge(post, rail, 0.74),
+                d = edge(post, rail - 0.13, 0.74);
+              points.push(...a, ...b, ...c, ...a, ...c, ...d);
+              for (let j = 0; j < 6; j++) shades.push(...wall);
+            }
+            if (m % 3 === 0) strip(rail + 0.11, rail + 0.11, 0.65, gold, 0.77, 0, t + 0.14 / length);
+          }
+          continue;
+        }
         t = Math.max(t, paintStart);
         u = Math.min(u, paintEnd);
         if (t >= u) continue;

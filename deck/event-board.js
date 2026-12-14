@@ -8,6 +8,7 @@ import { drivers } from "./rivals.js";
 
 const flag = '<path d="M4 21V4m0 1c5-5 10 4 16 0v10c-6 4-11-5-16 0M9 4v10m6-8v10M4 10c5-5 10 4 16 0"/>';
 const symbols = {
+  place: '<path d="M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.5"/>',
   race: flag,
   delivery:
     '<path d="M3 7h11v10H3m11-7h4l3 4v3h-7M1 10h6m-5 3h3"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>',
@@ -92,7 +93,7 @@ export function eventBoard(root, scene, state, profile, controls) {
  <aside class="series-panel" aria-label="City events" hidden>
    <header><div><small>${place.city.toUpperCase()}</small><h2>City events</h2></div><button type="button" class="series-close" aria-label="Close map">×</button></header>
    <div class="career-line"><b></b><span></span></div><div class="career-track"><i></i></div>
-   <div class="series-list"><nav><button type="button">All</button><button type="button">Races</button><button type="button">Jobs</button></nav><div class="event-rows"></div></div>
+   <div class="series-list"><nav><button type="button">All</button><button type="button">Races</button><button type="button">Jobs</button>${place.sights ? '<button type="button">Places</button>' : ""}</nav><div class="event-rows"></div></div>
    <div class="series-detail" hidden></div>
  </aside>
  <button type="button" class="at-grid" hidden></button>
@@ -126,11 +127,63 @@ export function eventBoard(root, scene, state, profile, controls) {
     state.selected = c;
     controls.schedule();
   }
+  function showPlace(site) {
+    state.sight = site;
+    controls.schedule();
+    detail.hidden = false;
+    list.hidden = true;
+    detail.style.setProperty("--ink", "#ffcf79");
+    detail.innerHTML = `
+      <div class="detail-copy"><button type="button" class="all-events">‹ All places</button>
+      <div class="event-tag">${icon(symbols.place)} ${site.subtitle}</div>
+      <h2>${site.title}</h2>
+      <p>${site.walk ? "Explore on foot with your car parked nearby, or start on the street." : "Start in the car on a nearby street."} Set GPS to drive there from your current location.</p></div>
+      <div class="detail-actions place-actions">
+      ${site.walk ? '<button type="button" class="play-event walk-here">On foot</button>' : ""}
+      <button type="button" class="drive-here ${site.walk ? "" : "play-event"}">Drive here</button>
+      <button type="button" class="route-event">Set GPS</button></div>`;
+    el(".all-events").onclick = () => {
+      state.sight = null;
+      controls.schedule();
+      detail.hidden = true;
+      list.hidden = false;
+      rows.querySelector(`[data-place="${site.id}"]`).focus();
+    };
+    for (const button of detail.querySelectorAll(".walk-here, .drive-here")) {
+      button.onclick = () => {
+        controls.map(false);
+        controls.navigate(null, "");
+        controls.visit(site, button.classList.contains("walk-here"));
+      };
+    }
+    el(".route-event").onclick = () => {
+      controls.map(false);
+      controls.navigate([site.road.x, site.road.z], site.title);
+    };
+    el(".play-event").focus();
+  }
   function select(c) {
+    state.sight = null;
+    const places = !c && filter === 3;
+    el("header h2").textContent = places ? "Places" : "City events";
+    el(".career-line").hidden = el(".career-track").hidden = places;
     preview(c);
     detail.hidden = !c;
     list.hidden = !!c;
     if (!c) {
+      rows.scrollTop = 0;
+      [...el("nav").children].forEach((b, i) => b.setAttribute("aria-pressed", String(i === filter)));
+      if (places) {
+        state.pins = [];
+        rows.innerHTML = place.sights.map((site) => `
+          <button type="button" data-place="${site.id}" style="--ink:#ffcf79">
+          <span class="pin-num">${icon(symbols.place)}</span>
+          <span class="entry-name"><strong>${site.title}</strong><small>${site.subtitle}</small></span>
+          <span aria-hidden="true">›</span></button>`).join("");
+        for (const [i, button] of Array.from(rows.children).entries())
+          button.onclick = () => showPlace(place.sights[i]);
+        return;
+      }
       const courses = events.filter((e) => !filter || (e.type === "race") === (filter === 1));
       state.pins = courses;
       rows.innerHTML = courses.map(card).join("");
@@ -143,8 +196,6 @@ export function eventBoard(root, scene, state, profile, controls) {
           if (detail.hidden) preview(null);
         };
       }
-      rows.scrollTop = 0;
-      [...el("nav").children].forEach((b, i) => b.setAttribute("aria-pressed", String(i === filter)));
       return;
     }
     const locked = profile.locked(c),
@@ -187,7 +238,10 @@ export function eventBoard(root, scene, state, profile, controls) {
     if (open) {
       filter = 0;
       select(course || null);
-    } else preview(null);
+    } else {
+      state.sight = null;
+      preview(null);
+    }
   }
   function explore(c) {
     controls.map(true, c);
@@ -281,7 +335,7 @@ export function eventBoard(root, scene, state, profile, controls) {
       const opened = before < final.unlock && !profile.locked(final);
       result.hidden = false;
       result.innerHTML = `<small>${c.name} · ${clock(elapsed)}</small>
-      <h2>${run.reason || (field ? ord[field.place] + " place" : "Job complete")}</h2>
+      <h2>${run.reason || (field ? ord[field.place] + " place" : c.success || "Job complete")}</h2>
       ${medal(run.stars)}
       <p>${opened ? "The City Final unlocked" : run.reason ? c.brief : (earned ? "+" + earned + (earned === 1 ? " star · " : " stars · ") : "") + profile.stars() + " / " + events.length * 3 + " career stars"}</p>
       <div><button type="button" class="again">Retry</button><button type="button" class="next-event">City events</button><button type="button" class="leave-event">Drive</button></div>
@@ -317,6 +371,7 @@ export function objective(run, field, along, controls) {
   const c = run.course;
   if (run.phase === "grid") return "Setting the grid";
   if (run.phase === "ready") {
+    if (c.pickup) return "First stop · " + c.pickup;
     const gas = controls === "phone" ? "Gas" : controls === "pad" ? "RT / R2" : "W";
     return "Hold " + gas + " to launch";
   }
@@ -333,7 +388,11 @@ export function objective(run, field, along, controls) {
       passed +
       " gates"
     );
-  if (run.stop) return "Stop inside the gate";
+  if (run.stop) {
+    if (c.dropoff && run.passed === c.route.gates.length - 1) return "Stop at " + c.dropoff;
+    return c.pickup ? "Stop at " + c.pickup : "Stop inside the gate";
+  }
+  if (c.pickup && !run.passed) return "Pick up at " + c.pickup;
   switch (c.type) {
     case "speed":
       return "Peak " + run.speed + " / " + c.target + " km/h";

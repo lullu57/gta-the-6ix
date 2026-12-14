@@ -6,14 +6,17 @@ import { sunlight } from "./time.js";
 const dubai = place.key === "dubai-drive",
   ny = place.key === "midtown-drive",
   sf = place.key === "sf-drive",
-  usa = ny || sf;
-const stores = sf
-  ? ["GOLDEN GATE   BAKERY", "PACIFIC   COFFEE", "NORTH BEACH   PIZZA", "BAYVIEW   MARKET"]
-  : ny
-    ? ["FIFTH & FINCH   DELI", "ORCHARD   COFFEE", "EAST RIVER   PIZZA", "STATION   DRUGS"]
-    : dubai
-      ? ["NOOR   •   نور", "KARAK   •   كرك", "OASIS MARKET   •   الواحة", "SAFA   •   الصفا"]
-      : ["FOURNIL   •   فرن", "CAFÉ SOUK   •   قهوة", "MAISON DU CÈDRE   •   الأرز", "ZAYTOUN   •   زيتون"];
+  calgary = place.key === "calgary-drive",
+  northAmerica = ny || sf || calgary;
+const stores = calgary
+  ? ["BOW RIVER   COFFEE", "STEPHEN AVE   DELI", "CHINOOK   MARKET", "FOOTHILLS   BAKERY"]
+  : sf
+    ? ["GOLDEN GATE   BAKERY", "PACIFIC   COFFEE", "NORTH BEACH   PIZZA", "BAYVIEW   MARKET"]
+    : ny
+      ? ["FIFTH & FINCH   DELI", "ORCHARD   COFFEE", "EAST RIVER   PIZZA", "STATION   DRUGS"]
+      : dubai
+        ? ["NOOR   •   نور", "KARAK   •   كرك", "OASIS MARKET   •   الواحة", "SAFA   •   الصفا"]
+        : ["FOURNIL   •   فرن", "CAFÉ SOUK   •   قهوة", "MAISON DU CÈDRE   •   الأرز", "ZAYTOUN   •   زيتون"];
 const arabic = {
   "Burj Khalifa": "برج خليفة",
   "Dubai Mall": "دبي مول",
@@ -83,20 +86,20 @@ function storefronts(places) {
           }
         }
       } else {
-        c.fillStyle = usa ? "#075f47" : dubai ? "#0c488d" : "#125a94";
+        c.fillStyle = northAmerica ? "#075f47" : dubai ? "#0c488d" : "#125a94";
         c.fillRect(0, 0, 384, 128);
         c.strokeStyle = "#f8f7e7";
         c.lineWidth = 4;
         c.strokeRect(6, 6, 372, 116);
         c.fillStyle = c.strokeStyle;
         c.font = "bold 38px Arial";
-        c.fillText(name, 224, usa ? 58 : 84, 279);
-        if (!usa) {
+        c.fillText(name, 224, northAmerica ? 58 : 84, 279);
+        if (!northAmerica) {
           c.font = "bold 32px Arial";
           c.fillText(arabic[name] ?? (dubai ? "دبي" : "لبنان"), 224, 38, 271);
         } else {
           c.font = "bold 16px Arial";
-          c.fillText(sf ? "BAY  AREA" : "NEW  YORK", 224, 95);
+          c.fillText(calgary ? "CALGARY" : sf ? "BAY  AREA" : "NEW  YORK", 224, 95);
         }
         c.beginPath();
         c.moveTo(47, 94);
@@ -369,6 +372,8 @@ export function createRoadLife({ scene, data, height, roads, cars, signal }) {
     for (const s of near) {
       if (s.distance > 270 ** 2 || sites.length >= 165) break;
       if (s.layer || s.bridge || roads.neighborhoods?.residential(s.r, s.k) || s.width < 5.1) continue;
+      // in the foothills the highway verge has spruce stands and open shoulders.
+      if (calgary && s.z > 11500 && /Trans-Canada Highway|Highway 1A/.test(s.name)) continue;
       const { dx, dz, width } = s;
       const yaw = Math.atan2(-dx, -dz);
       const start = ((s.id * 13) % 23) + 4;

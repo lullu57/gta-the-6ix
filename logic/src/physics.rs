@@ -174,6 +174,12 @@ impl Driver {
         driver
     }
 
+    pub(crate) fn can_visit(&self, point: Vec2, car: Vec2) -> bool {
+        in_district(point)
+            && (4.0..=250.0).contains(&point.distance(car))
+            && self.street_contact(point, WALK_RADIUS, None).is_none()
+    }
+
     pub(crate) fn can_arrive(&self, point: Vec2, heading: f32, highway: u8) -> bool {
         if !self.visit.room.is_empty() || !in_district(point) {
             return false;

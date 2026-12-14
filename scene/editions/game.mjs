@@ -18,6 +18,7 @@ export async function stageGame(repo, root, city) {
     dubai: ["dubai-drive", "Dubai Drive"],
     nyc: ["midtown-drive", "Midtown Drive"],
     sf: ["sf-drive", "San Francisco Drive"],
+    calgary: ["calgary-drive", "Calgary Drive"],
   }[city];
   const place = { key, title, start, heading };
   assert.ok(root.endsWith("/" + place.key));
@@ -83,6 +84,10 @@ export async function stageGame(repo, root, city) {
     source(city === "nyc" ? "README.md" : "README-sources.md"),
     source(city === "nyc" ? "region/README.md" : "region/README-sources.md"),
   ];
+  if (city === "calgary") {
+    credits.push(source("region/terrain-sources.md"), source("landmark-sources.md"));
+    await copy(source("region/foothills.webp"), "deck/foothills.webp");
+  }
   if (city === "beirut") {
     credits.push(join(import.meta.dir, "../lebanon/README-sources.md"));
     // remove obsolete flight artwork and the old two-scene mode from the build cache.
