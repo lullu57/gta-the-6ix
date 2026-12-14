@@ -39,7 +39,7 @@ test("all worlds use the shared account with a fixed, allowlisted return destina
   const routes = [
     ["/toronto", account("/play/")],
     ["/account", account("/cities/")],
-    ["/contribute", "https://github.com/rami-maalouf/gta-the-6ix/blob/main/CONTRIBUTING.md"],
+    ["/contribute", "https://github.com/rami-maalouf/open-city-streets/blob/main/CONTRIBUTING.md"],
     ...["new-york", "dubai", "beirut", "san-francisco", "calgary"].map(city => ["/" + city, account("/worlds/" + city + "/")]),
   ];
   for (const [path, target] of routes) {

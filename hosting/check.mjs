@@ -21,7 +21,7 @@ async function shot(target, name, mask = []) {
 
 async function checkProjectLinks(page, visible) {
   for (const [selector, href] of [
-    ["a.source", "https://github.com/rami-maalouf/gta-the-6ix"],
+    ["a.source", "https://github.com/rami-maalouf/open-city-streets"],
     ["a.support", "https://github.com/sponsors/rami-maalouf?frequency=one-time"],
   ]) {
     const link = page.locator(selector);
