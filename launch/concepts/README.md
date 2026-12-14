@@ -1,5 +1,7 @@
 # The 6ix landing page concepts
 
+These are design experiments. To change a live page, start with the [Toronto website](../README.md#where-to-edit) or the [Open City Streets globe and city picker](../../hosting/ocs/README.md#where-to-edit). Both have local previews that work without a game build.
+
 Double-click **Open concepts.command** on the Mac or run `bun launch/concepts/build.mjs` from the game root and open `.exact/launch/choices/index.html`. Only **Play now** needs a running game. Its default is `http://127.0.0.1:8765/`. Set `GAME_URL` when building to point it elsewhere.
 
 To open the same build through the browser panel, run `bun launch/serve.mjs --concepts` after building. The loopback gallery at [localhost:8791](http://localhost:8791/) accepts `#cover`, `#map` and `#garage`. The normal launch server continues to serve `launch/public` on port 8790. These prototypes stay out of the beta build.

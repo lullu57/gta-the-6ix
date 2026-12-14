@@ -1,6 +1,21 @@
 # Open City Streets and The 6ix
 
+## Choose a local preview
+
+For design and frontend work, run just the site you’re changing. All previews use [Bun](https://bun.sh/). The Worker previews also need [Node.js](https://nodejs.org/) 22.19 or newer for Wrangler. The game build and deployment steps below are for testing gameplay, account integration and releases.
+
+| Task | Local setup | What it runs |
+| --- | --- | --- |
+| Edit the globe, city picker or request form | [Hub on port 9182](ocs/README.md#run-locally) | A local Worker and D1 database. Play and sign-in links open the live account service. |
+| Edit Toronto’s cover, map or trailer player | [Toronto on port 8790](../launch/README.md#run-locally) | A static preview. Play now points to the local game on port 8765. |
+| Test sign-in, game access or multiplayer | [Game Worker on port 9180](#build-and-deploy) | All six game builds, local accounts and a simulated mailbox. |
+| Test the profile across both sites | [Two Workers on ports 9190 and 9192](ocs/README.md#test-both-sites-together) | Both sites share a local database. |
+
+Follow the [website contribution guide](../CONTRIBUTING.md#improve-the-websites) for source files and pull request checks. Keep local credentials and build output out of Git.
+
 ## Public addresses
+
+[opencitystreets.com](https://opencitystreets.com/) runs on the [city hub Worker](ocs/worker.js). It serves the [globe and city picker](ocs/README.md#where-to-edit) and redirects players to the selected game through the shared account service. The [game Worker](worker.js) serves the [Toronto homepage](../launch/public/), accounts, controllers and all six playable cities.
 
 [playthe6ix.com](https://playthe6ix.com/) and the [original beta address](https://the-6ix-beta.ramim66809.workers.dev/) serve the same Worker. Each hostname has its own access cookies.
 
@@ -36,11 +51,13 @@ WHERE d.number = 42 ORDER BY w.last_played_at DESC;
 
 ## City waitlist
 
-Share [playthe6ix.com/#request](https://playthe6ix.com/#request) to open the form for a new city. Each submission requires explicit consent to launch updates for that city. No sign-in is required. The form sends no email and does not verify addresses or create accounts. Existing waitlist requests remain separate from registrations and plays.
+The [hub](https://opencitystreets.com/#request) and [Toronto homepage](https://playthe6ix.com/#request) use the same [form logic](../launch/public/cities.js) and [request handler](city-waitlist.js). Each submission requires explicit consent to launch updates for that city. No sign-in is required. The form sends no email and does not verify addresses or create accounts. Existing waitlist requests remain separate from registrations and plays.
 
 The Worker accepts same-origin JSON at `POST /api/cities`. The private `city_waitlist` table in `PLAYERS` D1 stores the normalized email, city, city key, consent timestamp and consent version. Duplicate email and city pairs keep the original consent record. Both new and repeated submissions return an empty `204`. There is no public lookup. `CITY_REQUESTS` limits submissions to eight per minute per IP at each Cloudflare location. The waitlist stores no IP addresses.
 
-The static `launch/serve.mjs` preview cannot save submissions. From `hosting/`, `bun run dev` applies local D1 migrations, including `0004_city_waitlist.sql`. Test with a synthetic address at [127.0.0.1:9180/#cities](http://127.0.0.1:9180/#cities). Before deploying the Worker to production, apply the migration separately with `bun run wrangler d1 migrations apply PLAYERS --remote`.
+For a quick check, [start the hub](ocs/README.md#run-locally), then open [the local form](http://127.0.0.1:9182/#request). Try an empty submission, then enter a city, a synthetic address such as `driver@example.org` and consent. Submit the same request twice. Both should succeed, leaving a single record. Run `bun test ocs/worker.test.mjs` from `hosting/` to verify duplicate handling.
+
+Toronto’s static preview cannot save submissions. To test Toronto’s form end to end, run the [game Worker](#build-and-deploy) and visit [the local Toronto form](http://127.0.0.1:9180/#request). Both local Worker setups apply [migration 0004](migrations/0004_city_waitlist.sql).
 
 ## Historical signup records
 
@@ -94,7 +111,7 @@ Keep the approved MP4 at `.exact/launch/release/trailer.mp4` on the build machin
 
 ## Build and deploy
 
-Select the Exact checkout as described in the root README. From the Toronto checkout, run the following with the SSD mounted.
+This section builds the game Worker for playthe6ix.com. For opencitystreets.com, use the [hub guide](ocs/README.md#run-locally). Follow the [local game setup](../README.md#run-a-local-game) to select Exact and install the scene dependencies. From the repository root in the configured SSD environment, run the following commands.
 
 ```sh
 bun exact.mjs web-build
@@ -110,12 +127,14 @@ bun run dev
 
 The local Worker binds to loopback on port 9180. Local development uses independent signing keys in the ignored `.dev.vars`. The private deployment file `../.exact/hosting/session.json` holds both production signing keys and any Google OAuth credentials. Initial setup reuses the previous guest key if available. Never publish either file. Rotating a signing key invalidates its existing sessions.
 
-From this directory, deploy to the intended Cloudflare account with the following commands.
+### Game release
+
+These commands change the live database and deploy the game Worker. For an authorized release, check the [trailer file](#gameplay-trailer) and target account first. Run from `hosting/`. The [hub deploys separately](ocs/README.md#deploy).
 
 ```sh
 bun run wrangler whoami
 bun run wrangler d1 migrations apply PLAYERS --remote
-bun run stage
+bun stage.mjs --release
 bun run wrangler deploy --dry-run
 bun run deploy
 ```

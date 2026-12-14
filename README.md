@@ -7,8 +7,9 @@
 <p align="center">
   <strong><a href="https://opencitystreets.com/">Play&nbsp;now</a></strong> ·
   <a href="https://playthe6ix.com/media/trailer.mp4">Watch&nbsp;the&nbsp;28-second&nbsp;trailer</a> ·
-  <a href="CONTRIBUTING.md">Build&nbsp;your&nbsp;own&nbsp;city</a> ·
-  <a href="#run-a-local-game">Run&nbsp;locally</a>
+  <a href="#improve-the-websites">Improve&nbsp;the&nbsp;websites</a> ·
+  <a href="CONTRIBUTING.md#build-your-own-city">Build&nbsp;your&nbsp;own&nbsp;city</a> ·
+  <a href="#run-a-local-game">Run&nbsp;the&nbsp;game&nbsp;locally</a>
 </p>
 
 ## Pick a city
@@ -30,9 +31,20 @@ One driver account takes you to all six cities. Play solo in any of them, or mee
   </tr>
 </table>
 
+## Improve the websites
+
+Both websites live in this repository. You can work on the design, copy or 3D globe without building the game or signing in to Cloudflare. Both previews use [Bun](https://bun.sh/). The city hub also needs [Node.js](https://nodejs.org/) 22.19 or newer for Wrangler.
+
+| Website | Source | Local preview |
+| --- | --- | --- |
+| [Open City Streets](https://opencitystreets.com/) | [Homepage and city picker](hosting/ocs/public/), [globe and landmarks](hosting/ocs/world/) | [Run the hub](hosting/ocs/README.md#run-locally) |
+| [Play the 6ix](https://playthe6ix.com/) | [Toronto cover, map and trailer player](launch/public/) | [Run Toronto’s site](launch/README.md#run-locally) |
+
+Try [editing the city picker heading](hosting/ocs/README.md#try-a-first-change) or [changing the Union Station button](launch/README.md#try-a-first-change). The [website contribution guide](CONTRIBUTING.md#improve-the-websites) explains how to check your work and share it.
+
 ## Build your own city
 
-What’s the first drive you’d take a friend on in your hometown? Start with one intersection, a route to a landmark and a detail only a local would notice. The [contribution guide](CONTRIBUTING.md) shows how to propose a city, find the right map files and make your first change to the Calgary skyline.
+What’s the first drive you’d take a friend on in your hometown? Start with one intersection, a route to a landmark and a detail only a local would notice. The [city contribution guide](CONTRIBUTING.md#build-your-own-city) shows how to propose a city, find the right map files and make your first change to the Calgary skyline.
 
 [Request a city](https://opencitystreets.com/#request) · [Support the project](https://github.com/sponsors/rami-maalouf?frequency=one-time) · [MIT license](LICENSE) · [Data and asset credits](NOTICES.md)
 
@@ -54,7 +66,7 @@ bun install --cwd scene --frozen-lockfile
 bun exact.mjs web --port 8765
 ```
 
-Open [the local game](http://127.0.0.1:8765/). To work on the public site, run `bun launch/serve.mjs` from the game folder in a second terminal and open [the landing page](http://127.0.0.1:8790/). See the [launch guide](launch/README.md) for the site tests and [hosting guide](hosting/README.md) for sign-in, multiplayer and local phone pairing.
+Open [the local game](http://127.0.0.1:8765/). To try Toronto’s **Play now** button with this game, run `bun launch/serve.mjs` from the repository root in a second terminal and open [the Toronto homepage](http://127.0.0.1:8790/). See the [hosting guide](hosting/README.md) for sign-in, multiplayer and local phone pairing.
 
 For a separate deployment, configure your own domain, database, email and credentials in [the hosting project](hosting/). Replace the Observe project ID in [app.json](app.json) with your own or remove the Observe launch and module settings. Keep secrets out of Git.
 

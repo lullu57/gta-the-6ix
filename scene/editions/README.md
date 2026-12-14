@@ -2,6 +2,8 @@
 
 Run a launcher from the repository root. Each game has its own app identity, map, port and saved progress. The first launch builds the game. Later launches can reuse that build.
 
+To change how a city appears on the website, follow the [globe and city picker guide](../../hosting/ocs/README.md#where-to-edit). For a new playable city, start with the [city contribution guide](../../CONTRIBUTING.md#build-your-own-city).
+
 | Game | Command | Port | Build name |
 | --- | --- | --- | --- |
 | Toronto | `./play` | 8765 | `toronto-drive` |

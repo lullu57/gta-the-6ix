@@ -7,10 +7,10 @@ The [MIT license](LICENSE) covers the original source code and documentation by 
 | Component | License and credits |
 | --- | --- |
 | [Exact](https://github.com/expo/exact), including the generated CLI and starter code | [MIT](deck/exact-license.txt), © 2026 650 Industries, Inc. (Expo) |
-| [Three.js](https://github.com/mrdoob/three.js), bundled in `deck/three.js` | [MIT](deck/three-license.txt), © 2010-2026 Three.js authors |
+| [Three.js](https://github.com/mrdoob/three.js), bundled in `deck/three.js` and the [website globe](hosting/ocs/world/globe.js) | [MIT](deck/three-license.txt), © 2010-2026 Three.js authors |
 | [Earcut 3.0.2](https://github.com/mapbox/earcut/tree/v3.0.2), included in Three.js | [ISC](deck/three-license.txt), © 2024 Mapbox |
 
-Dependencies installed separately retain their own licenses. The [scene](scene/package.json) and [hosting](hosting/package.json) manifests list the direct JavaScript dependencies.
+Dependencies installed separately retain their own licenses. The [scene](scene/package.json) and [hosting](hosting/package.json) manifests list the direct JavaScript dependencies. The [hub build](hosting/ocs/stage.mjs) copies the installed Three.js license to `/media/three-license.txt` alongside the globe bundle.
 
 ## Maps and public data
 
