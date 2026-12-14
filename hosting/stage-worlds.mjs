@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { checkRuntime } from "../scene/editions/runtime.mjs";
 import { regions } from "./worlds.js";
 
 const root = dirname(import.meta.dir);
@@ -24,13 +25,7 @@ async function stageRegion(source, target, slug, { id, build }) {
   if (exact.app.id !== "com.exact." + build || manifest.id !== exact.app.id) {
     throw Error("wrong world in " + source + ", expected " + build);
   }
-  for (const name of ["hosted.js", "live-air.js", "pause.js", "city.js", "location.js"]) {
-    const folder = name === "location.js" ? join(root, "scene", id) : join(root, "deck");
-    const current = await Bun.file(join(folder, name)).bytes();
-    if (!Buffer.from(current).equals(await file("deck/" + name).bytes())) {
-      throw Error("refresh " + build + " before deploying, stale deck/" + name);
-    }
-  }
+  await checkRuntime(source, id);
 
   // exact wasm builds target the origin root. mount just the page and install
   // manifest here, leaving all files with exact integrity hashes byte-for-byte intact.

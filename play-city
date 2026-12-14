@@ -38,7 +38,12 @@ for path in "$dir" "$dir/target" "$site" "$dir/deck" "$dir/.shells"; do
     exit 1
   fi
 done
-if [[ "$build" == auto && -f "$site/index.html" ]] && { [[ ! -f "$site/deck/world.json.gz" ]] || ! phone_build_current "$site"; }; then build=code; fi
+if [[ "$build" == auto && -f "$site/index.html" ]]; then
+  if [[ ! -f "$site/deck/world.json.gz" ]] || ! phone_build_current "$site" ||
+    ! bun scene/editions/runtime.mjs "$site" "$city"; then
+    build=code
+  fi
+fi
 if [[ "$build" != auto || ! -f "$site/index.html" || ! -f "$site/deck/bremner.glb" ]]; then
   if [[ "$build" != code || ! -f "$dir/deck/footways.json" || ! -f "$dir/deck/bremner.glb" ]]; then
     bun scene/editions/stage.mjs "$city" geometry

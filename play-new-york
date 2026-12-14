@@ -23,8 +23,11 @@ done
 site="$MIDTOWN_OUTPUT/target/web-dist"
 source scene/phone-launch.sh
 source scene/air-launch.sh
-if [[ "$build" == auto && -f "$site/index.html" && -f "$MIDTOWN_OUTPUT/deck/bremner.glb" ]] && { [[ ! -f "$site/deck/world.json.gz" ]] || ! phone_build_current "$site"; }; then
-  build=code
+if [[ "$build" == auto && -f "$site/index.html" && -f "$MIDTOWN_OUTPUT/deck/bremner.glb" ]]; then
+  if [[ ! -f "$site/deck/world.json.gz" ]] || ! phone_build_current "$site" ||
+    ! bun scene/editions/runtime.mjs "$site" nyc; then
+    build=code
+  fi
 fi
 if [[ "$build" != auto || ! -f "$site/index.html" || ! -f "$site/deck/bremner.glb" ]]; then
   if [[ "$build" != code || ! -f "$MIDTOWN_OUTPUT/deck/footways.json" ]]; then
