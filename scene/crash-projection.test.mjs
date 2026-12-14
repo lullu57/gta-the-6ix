@@ -30,6 +30,7 @@ test("chase view leads moving wreckage, settles at rest and resets on impact", (
   const stopped = { ...pose, speed: 0 };
   const end = crashCamera(stopped, 3);
   assert.deepEqual(end, crashCamera(stopped, 60));
+  assert.ok(initial.elevation > 1 && initial.elevation > slide.elevation && slide.elevation > end.elevation);
   assert.ok(end.yaw < slide.yaw && slide.yaw < 0);
   assert.equal(Math.hypot(end.leadX, end.leadZ), 0);
 });

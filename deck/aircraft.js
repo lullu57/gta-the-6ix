@@ -141,6 +141,8 @@ export function createAircraft(scene, camera) {
       }
       pan = bearing - damp(wrap(bearing - pan), 0, ease, dt);
       roll = damp(roll, targetRoll, 5, dt);
+      // Cut above foreground roofs on impact, then ease down alongside the skid.
+      if (impact && effects.elapsed <= dt) tilt = targetElev;
       tilt = damp(tilt, targetElev, ease, dt);
       camera.fov = damp(camera.fov, fov, 6, dt);
       const halfHeight = Math.tan((camera.fov * Math.PI) / 360);

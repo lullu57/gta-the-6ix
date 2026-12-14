@@ -15,5 +15,5 @@ export function crashCamera(pose, elapsed) {
   const t = Math.min(1, Math.max(0, elapsed / 2.4));
   const turn = t * t * (3 - 2 * t);
   const { dx, dz } = projectSkid(pose, Math.min(0.24, Math.max(0, elapsed)));
-  return { yaw: -1.18 * turn, elevation: 0.39 - 0.15 * turn, leadX: dx, leadZ: dz };
+  return { yaw: -1.18 * turn, elevation: 1.06 - 0.78 * turn, leadX: dx, leadZ: dz };
 }
