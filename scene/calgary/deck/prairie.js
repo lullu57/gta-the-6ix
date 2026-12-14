@@ -63,6 +63,7 @@ function foliage() {
 function tussock() {
   const positions = [],
     colours = [],
+    normals = [],
     random = stream(724);
   for (let i = 0; i < 66; i++) {
     const a = random() * 6.28,
@@ -73,13 +74,14 @@ function tussock() {
       v = 0.011 * Math.cos(i * 2.4);
     const h = (0.56 + random() * 0.6) * (1 - r);
     positions.push(x - u, -0.09, z - v, x + u, -0.09, z + v, 1.17 * x + random() * 0.06, h, 1.17 * z + 0.04);
+    for (let v = 0; v < 3; v++) normals.push(Math.cos(a), 0.45, Math.sin(a));
     const tint = 0.66 + random() * 0.52;
     colours.push(0.5, 0.42, 0.27, 0.52, 0.49, 0.27, tint * 1.21, tint * 1.17, tint * 1.13);
   }
   const geo = new T.BufferGeometry();
   geo.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
   geo.setAttribute("color", new T.Float32BufferAttribute(colours, 3));
-  geo.computeVertexNormals();
+  geo.setAttribute("normal", new T.Float32BufferAttribute(normals, 3));
   return geo;
 }
 
@@ -147,6 +149,17 @@ function materials() {
     vertexColors: true,
     side: T.DoubleSide,
   });
+  const straw = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide });
+  // the normals describe rounded clusters. both sides of a translucent leaf
+  // take their light from the same hemisphere, including the backlit edges.
+  for (const material of [leaf, straw]) {
+    material.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <normal_fragment_begin>",
+        "#include <normal_fragment_begin>\nnormal *= faceDirection;",
+      );
+    };
+  }
   const wood = new T.MeshStandardMaterial({ color: 0x625242 });
   // the atlas terrain is unlit. add a short soft contact shadow fitted to its slope.
   const canvas = document.createElement("canvas");
@@ -171,7 +184,7 @@ function materials() {
     grove: sprays("spruce", 40),
     bush: sprays("bush"),
     grass: tussock(),
-    straw: new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide }),
+    straw,
     trunk: new T.CylinderGeometry(0.003, 0.013, 1, 6).translate(0, 0.5, 0),
     patch: new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
   };
