@@ -143,7 +143,7 @@ export function createCameraRig(scene, camera, cars, district, parking, gt, rend
       } else if (arrivalView) {
         const [tx, tz] = arrivalView.facade;
         yaw = wrap(Math.atan2(tx - x, z - tz) - heading);
-        pitch = -0.065 - 0.085 * portrait;
+        pitch = arrivalView.pitch ?? (-0.065 - 0.085 * portrait);
       } else if (cinematic) {
         orbit = wrap(orbit + 0.205 * dt);
         yaw = orbit + 0.56;

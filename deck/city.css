@@ -344,6 +344,9 @@
     bottom: auto;
     top: 64px;
   }
+  [data-walking="true"] .notice {
+    top: 104px;
+  }
   .road-view .atlas[aria-expanded="true"] {
     width: min(94vw, 103vh);
     height: min(calc(69vw + 30px), calc(74vh + 30px));

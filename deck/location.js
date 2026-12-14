@@ -1,6 +1,43 @@
 // the web and simulation packages use one city per build.
 const pizzeria = { x: -1486, z: 1763.27, title: "Bitondo’s", facade: [-1490.28, 1754.35] };
 
+// the gps ends on a street, even when the best view is across a lawn or a beach.
+const sights = [
+  {
+    id: "uoft", title: "University of Toronto", label: "U of T", subtitle: "University College · Front Campus",
+    road: { x: -2315.57, z: 470.03 }, walk: [-2355, 300], facade: [-2425.3, 319.9], pitch: 0.17,
+  },
+  {
+    id: "tmu", title: "Toronto Metropolitan University", label: "TMU", subtitle: "Student Learning Centre · Yonge St",
+    road: { x: -1840.16, z: -820.54 }, facade: [-1880, -836], pitch: 0.2,
+  },
+  {
+    id: "lake-devo", title: "Kerr Hall", label: "Lake Devo", subtitle: "TMU · Lake Devo",
+    road: { x: -1932.17, z: -1099.56 }, walk: [-1854, -927], facade: [-1928.7, -1004], pitch: 0.1,
+  },
+  {
+    id: "allan-gardens", title: "Allan Gardens", subtitle: "Palm House · Conservatory",
+    road: { x: -2304.4, z: -1323.87 }, walk: [-2356, -1404], facade: [-2337.8, -1346.6], pitch: 0.13,
+  },
+  {
+    id: "queens-park", title: "Queen’s Park", subtitle: "Legislative Building · South lawn",
+    road: { x: -2221.04, z: -19.02 }, walk: [-2305, -27], facade: [-2379, -6], pitch: 0.15,
+  },
+  {
+    id: "berczy", title: "Berczy Park", subtitle: "Dog fountain · Wellington St E",
+    road: { x: -851.12, z: -1329.96 }, walk: [-823, -1311], facade: [-809.1, -1315.1], pitch: 0.13,
+  },
+  {
+    id: "harbourfront", title: "Harbourfront Centre", label: "Harbourfront", subtitle: "Queens Quay West · Waterfront",
+    road: { x: 127.95, z: -677.24 }, facade: [161, -682], pitch: 0.1,
+  },
+  {
+    id: "hto", title: "HTO Park", subtitle: "Yellow umbrellas · Lake Ontario",
+    road: { x: 244.95, z: -241.3 }, walk: [344, -287], facade: [367, -297], pitch: -0.06,
+  },
+  { id: "bitondos", title: pizzeria.title, subtitle: "Pizzeria · Little Italy", road: pizzeria, facade: pizzeria.facade },
+];
+
 export const place = {
   title: "GTA: The 6ix",
   city: "Toronto",
@@ -16,6 +53,7 @@ export const place = {
   start: [21.745, -268.604],
   heading: -0.47884,
   pizzeria,
+  sights,
   // the landing page chooses a named stop. the road picker finds a clear lane,
   // including on mill street outside the pedestrian-only distillery district.
   starts: [
@@ -23,7 +61,7 @@ export const place = {
     { id: "yonge", road: { x: -1696, z: -872 } },
     { id: "union", road: { x: -571.38, z: -952.71 }, station: "Union" },
     { id: "flight", departure: "bishop" },
-    { id: "bitondos", road: pizzeria },
+    ...sights.map((site) => ({ id: site.id, road: site.road, site })),
   ],
   destination: [-1696.5, -866.4],
   destinationName: "Eaton Centre",

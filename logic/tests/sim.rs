@@ -664,6 +664,22 @@ fn toronto_map_distinguishes_the_two_decks_from_lower_simcoe_street() {
 }
 
 #[test]
+fn campus_visit_leaves_the_car_on_st_george_while_the_player_walks() {
+    let mut g = game();
+    request_journey(
+        &mut g,
+        "1,visit,-2315.57,470.032,-1.85335,-2355,300,-1.84665",
+    );
+    assert_eq!(
+        &pose(&g)[..7],
+        &[-2355., 300., -1.84665, -2315.57, 470.032, -1.85335, 1.]
+    );
+    g.hold("KeyW", 500.);
+    assert!(pose(&g)[0] < -2355.);
+    assert_eq!(&pose(&g)[3..5], &[-2315.57, 470.032]);
+}
+
+#[test]
 fn unsafe_or_unsupported_toronto_journeys_leave_the_flight_and_driver_untouched() {
     let mut g = game();
     let before = pose(&g);
@@ -688,6 +704,10 @@ fn unsafe_or_unsupported_toronto_journeys_leave_the_flight_and_driver_untouched(
         "bad,drive,9,-333,0.98",
         // on the paved edge of bremner boulevard, overlapping a parked car.
         "13,drive,42.273,-171.011,0.12192",
+        "15,visit,9,-333,0.98,9,-333,0",
+        "16,visit,9,-333,0.98,-2355,300,0",
+        "17,visit,9,-333,0.98,-209,-357,0",
+        "18,visit,-209,-357,0,9,-333,0.98",
     ] {
         request_journey(&mut g, command);
         assert_eq!(pose(&g), before, "{command}");

@@ -129,6 +129,10 @@ Touch works over local HTTP. Use a trusted network because HTTP traffic is unenc
 
 ## Exploring Toronto
 
+Press **M** or tap the minimap, then choose **Places**. Use **Set GPS** to drive the route or **Drive here** to start nearby. **On foot** puts you at a viewpoint and leaves the car on the nearest selected street. Choose **Drive here** at the same place to get back in the car.
+
+Visit [Front Campus](https://playthe6ix.com/play/?start=uoft), [TMU’s Student Learning Centre](https://playthe6ix.com/play/?start=tmu), [Lake Devo and Kerr Hall](https://playthe6ix.com/play/?start=lake-devo), [Queen’s Park](https://playthe6ix.com/play/?start=queens-park), [Allan Gardens](https://playthe6ix.com/play/?start=allan-gardens), [Berczy Park](https://playthe6ix.com/play/?start=berczy), [Harbourfront Centre](https://playthe6ix.com/play/?start=harbourfront) and [HTO Park](https://playthe6ix.com/play/?start=hto). These are modelled exteriors. Campus paths and gardens are approximations.
+
 From the Bremner start, press **J** to drive into P1. Stop near the lifts, use **E** to get out, then press **J** for the lobby and **J** again for the sky terrace. You can also enter the lobby on foot from Bremner. Go back down and choose **P1** to find your car where you parked it. These are original interiors with separate entrances and level transitions.
 
 At Bay and Queens Quay, get out by the ferry terminal and press **J** for Centre Island. Walk to skip the crossing, or stay aboard for the skyline view. The walkable section covers the landing and a 130 by 76 metre stretch of promenade. **Return ferry** takes you back to the quay.
@@ -216,9 +220,11 @@ Select **01 Bremner Breakaway** and choose **Race now**. This 2.7 km sprint is o
 
 For **Bitondo’s Pizza Run**, open [11 Clinton Street](https://playthe6ix.com/play/?start=bitondos) or find the gold **Bitondo’s** label on the west side of the map. Choose **Teleport** to pull up outside the shop. Press **Enter** or tap the courier prompt and choose **Start job**. Stop in the first gate for the pizza, follow College, Manning and Dundas, then stop at the Eaton Centre before the 3½ minutes run out.
 
+Drive **Campus Shuttle** from U of T via two TMU pickups to Allan Gardens. **Beach to Berczy** starts at HTO Park, picks up dog walkers at Harbourfront Centre and finishes at Berczy Park. Stop at the final gate of each shuttle to drop everyone off.
+
 The other six jobs include a last-ferry run, two fragile deliveries, a speed run, a drift challenge and a pickup route. Go through each gate in order. Stop at both pickups on The Night Shift. In Garden of Slides, only moving slides close to the course and clear of impacts count. For the top Dundas Speed Run medal, switch to clear weather for a shot at 175 km/h.
 
-Finishing a race earns at least one star, second earns two and first earns three. Jobs award stars for their objectives. The best star rating for each event counts toward 42 possible stars. Earn eight to unlock The City Final. Progress stays in this browser on this origin. Select **Races** then **Free drive** to abandon an attempt.
+Finishing a race earns at least one star, second earns two and first earns three. Jobs award stars for their objectives. The best star rating for each event counts toward 48 possible stars. Earn eight to unlock The City Final. Progress stays in this browser on this origin. Select **Races** then **Free drive** to abandon an attempt.
 
 Choose **Watch replay** after a city event. Drag the timeline or press left or right to jump five seconds. **Space** pauses or resumes playback. Use **C** to change camera, the speed button to cycle from ½× through 8× and **Escape** to return to results. The last ten minutes are sampled in memory at up to 12 Hz and interpolated in 3D. The recording follows the player, rivals, daylight, weather and displaced cars. Debris, tire marks and particles are visual approximations. The simulation stays at the finish. Leaving the event or reloading discards the recording.
 

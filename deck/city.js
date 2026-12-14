@@ -403,15 +403,17 @@ function mount(world) {
       label(el(".forward"), walking ? "Walk" : "Drive");
       label(el(".turn"), walking ? "Turn" : "Steer");
     }
+    const goal = pendingArrival?.visit ?? pendingArrival;
     if (
       pendingArrival &&
       !pendingArrival.departure &&
-      !walking &&
+      walking === Boolean(pendingArrival.visit) &&
       !flight &&
-      Math.hypot(x - pendingArrival.x, z - pendingArrival.z) < 6
+      Math.hypot(x - goal.x, z - goal.z) < 6
     ) {
       const shop = place.pizzeria;
-      if (shop && Math.hypot(x - shop.x, z - shop.z) < 5) roadRig.faceLandmark(shop);
+      if (pendingArrival.site) roadRig.faceLandmark({ ...pendingArrival.site, x, z });
+      else if (shop && Math.hypot(x - shop.x, z - shop.z) < 5) roadRig.faceLandmark(shop);
       pendingArrival = null;
     }
     const distance = Math.hypot(x - carX, z - carZ);
@@ -749,6 +751,7 @@ function mount(world) {
       beep: sound.beep,
       countdown: sound.countdown,
       map: toggleMap,
+      visit,
       weather: () => conditions.kind,
       resetCamera() {
         roadRig.reset();
@@ -826,6 +829,14 @@ function mount(world) {
       liveAir = createLiveAir(scene, signal, conditions.notify);
       instruments.setAirports(region.airports);
     }
+    function visit(site, onFoot = Boolean(site.walk)) {
+      const road = localArrival(site.road);
+      if (!road) return;
+      if (!onFoot) return teleport(site.walk ? road : { ...road, site });
+      const [x, z] = site.walk;
+      const [tx, tz] = site.facade;
+      teleport({ ...road, site, visit: { x, z, heading: Math.atan2(tx - x, z - tz) } });
+    }
     function teleport(destination) {
       if (!available()) return;
       regional?.clearRoute();
@@ -842,8 +853,9 @@ function mount(world) {
           if (notice.textContent === message) label(notice, "");
         }, 3000);
       }, 1200);
-      const { departure, x, z, heading, highway } = destination;
+      const { departure, x, z, heading, highway, visit } = destination;
       if (departure) journey(departure);
+      else if (visit) journey("visit", x, z, heading, visit.x, visit.z, visit.heading);
       else journey("drive", x, z, heading, ...(highway ? [highway] : []));
       focus();
       schedule();
@@ -960,7 +972,8 @@ function mount(world) {
     });
     conditions.start();
     readFlight();
-    if (arrival) {
+    if (arrival?.site) initialTrip = () => visit(arrival.site);
+    else if (arrival) {
       const destination = arrival.road ? localArrival(arrival.road) : arrival;
       if (destination) initialTrip = () => teleport(destination);
     }

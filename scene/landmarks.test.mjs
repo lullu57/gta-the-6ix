@@ -16,6 +16,16 @@ function batch(name) {
   return { ...bounds, triangles: scene.accessors[part.indices].count / 3 };
 }
 
+test("campuses, the conservatory and the dog fountain keep their distinct geometry", () => {
+  expect(batch("cityPlaques").triangles).toBeGreaterThanOrEqual(14);
+  expect(batch("learningCentre").max[1]).toBeCloseTo(32.6, 1);
+  expect(batch("tmuBlue").min[1]).toBeLessThan(6);
+  expect(batch("campusWindows").max[1]).toBeGreaterThan(15);
+  expect(batch("palmGlass").max[1]).toBeGreaterThan(12);
+  expect(batch("goldBone").max[1]).toBeGreaterThan(6.7);
+  expect(batch("pond").max[1]).toBeGreaterThan(5);
+});
+
 test("the standing sign and reflecting pool share the north edge of the rink", async () => {
   const sign = batch("nathanLights");
   const pool = batch("nathanPool");

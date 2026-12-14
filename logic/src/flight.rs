@@ -247,6 +247,19 @@ pub(super) fn travel(w: &mut World, options: &super::Options) -> bool {
             driver.highway = highway;
             Flight::default()
         }
+        ("visit", &[x, z, h, wx, wz, wh]) if !location::REGIONAL => {
+            let car = Vec2::new(x, z);
+            let walk = Vec2::new(wx, wz);
+            let mut driver = w.resource_mut::<super::Driver>();
+            if !driver.can_arrive(car, h, 0) || !driver.can_visit(walk, car) {
+                return false;
+            }
+            disembark(&mut driver, car, h, false);
+            driver.walking = true;
+            driver.position = walk;
+            driver.heading = wh;
+            Flight::default()
+        }
         _ if !location::REGIONAL => return false,
         ("drive" | "walk", &[x, z, h]) if inside(Vec2::new(x, z)) => {
             disembark(

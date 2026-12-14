@@ -1,4 +1,11 @@
 import { place } from "./location.js";
+
+function sightseeing(...ids) {
+  return ids.map((id) => {
+    const { x, z } = place.sights.find((site) => site.id === id).road;
+    return [x, z];
+  });
+}
 // ordered control points on the downtown street graph. race grids face the first gate.
 const entries = place.entries ?? [
   {
@@ -205,6 +212,28 @@ const entries = place.entries ?? [
       [place.pizzeria.x, place.pizzeria.z],
       place.destination,
     ],
+  },
+  {
+    id: "campus",
+    name: "Campus Shuttle",
+    district: "University of Toronto",
+    type: "shuttle",
+    limit: 240,
+    brief: "Leave St. George Street for TMU. Stop on Yonge at the Student Learning Centre, pick up the Kerr Hall crew on Church, then drop everyone at Allan Gardens.",
+    dropoff: "Allan Gardens",
+    success: "Class trip complete",
+    points: sightseeing("uoft", "tmu", "lake-devo", "allan-gardens"),
+  },
+  {
+    id: "boardwalk",
+    name: "Beach to Berczy",
+    district: "HTO Park",
+    type: "shuttle",
+    limit: 165,
+    brief: "Head east from HTO Park. Stop at Harbourfront Centre to collect the dog walkers, then bring them to Berczy Park on Wellington.",
+    dropoff: "Berczy Park",
+    success: "Walkers delivered",
+    points: sightseeing("hto", "harbourfront", "berczy"),
   },
 ];
 

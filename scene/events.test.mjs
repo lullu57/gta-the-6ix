@@ -3,7 +3,7 @@ import { career, cityEvents, eventRun } from "../deck/events.js";
 import { objective } from "../deck/event-board.js";
 import { conditionsAt } from "../deck/conditions.js";
 import { place } from "../deck/location.js";
-import { districtArrivals } from "../deck/road-arrival.js";
+import { districtArrivals, districtClearance } from "../deck/road-arrival.js";
 import { distance, eaton, start, streetGraph } from "../deck/routes.js";
 import district from "../deck/district.json";
 
@@ -42,7 +42,7 @@ function finish(run, seconds = 60, place = 1) {
 
 test("every event has a distinct road grid facing forward and ordered checkpoints up to the finish", () => {
   expect(events.filter((c) => c.type === "race")).toHaveLength(7);
-  expect(events.filter((c) => c.type !== "race")).toHaveLength(7);
+  expect(events.filter((c) => c.type !== "race")).toHaveLength(9);
   expect(new Set(events.map((c) => c.id)).size).toBe(events.length);
   expect(new Set(events.map(({ grid }) => [grid.x, grid.z].join())).size).toBe(events.length);
   for (const { grid, route } of events) {
@@ -58,6 +58,34 @@ test("every event has a distinct road grid facing forward and ordered checkpoint
     expect(previous).toBe(route.length);
   }
   expect(() => cityEvents(() => null)).toThrow(/disconnected event/i);
+});
+
+test("every place has a connected road, with clear walking viewpoints near the parked car", () => {
+  const arrive = districtArrivals(district);
+  const clear = districtClearance(district);
+  for (const { road, walk } of place.sights) {
+    const { x, z } = arrive(road);
+    expect(Math.hypot(x - road.x, z - road.z)).toBeLessThan(1);
+    expect(directions(start, [x, z])).not.toBeNull();
+    if (walk) {
+      expect(clear(...walk)).toBeTrue();
+      expect(distance(walk, [x, z])).toBeLessThan(250);
+    }
+  }
+});
+
+test("campus and waterfront shuttle gates stop at the listed destinations in order", () => {
+  for (const [id, ...names] of [["campus", "tmu", "lake-devo", "allan-gardens"], ["boardwalk", "harbourfront", "berczy"]]) {
+    const { route, stops } = events.find((course) => course.id === id);
+    expect(stops).toHaveLength(names.length);
+    expect(stops.at(-1)).toBe(route.length);
+    for (const [i, m] of stops.entries()) {
+      const { x, z } = place.sights.find((site) => site.id === names[i]).road;
+      expect(m).toBeGreaterThan(stops[i - 1] ?? 0);
+      expect(route.gates).toContain(m);
+      expect(distance(route.at(m), [x, z])).toBeLessThan(7);
+    }
+  }
 });
 
 test("bremner opens on the eastbound stadium bend and finishes at the eaton centre", () => {
@@ -266,7 +294,7 @@ test("career stars unlock the city final, retain the best rated run and persist 
   expect(restored.results.get("queen")).toEqual({ stars: 3, ticks: 3000 });
 });
 
-test("all fourteen events can be completed for 42 stars without farming retries", () => {
+test("all sixteen events can be completed for 48 stars without farming retries", () => {
   const profile = career(events, { getItem: () => null, setItem() {} });
   for (const course of events) {
     expect(profile.locked(course)).toBeFalse();
@@ -279,7 +307,7 @@ test("all fourteen events can be completed for 42 stars without farming retries"
     expect(profile.save(run)).toBe(3);
     expect(profile.save(run)).toBe(0);
   }
-  expect(profile.stars()).toBe(42);
+  expect(profile.stars()).toBe(48);
 });
 
 test("invalid saves and unavailable storage cannot grant stars or block session progress", () => {
