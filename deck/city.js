@@ -409,8 +409,11 @@ function mount(world) {
       !walking &&
       !flight &&
       Math.hypot(x - pendingArrival.x, z - pendingArrival.z) < 6
-    )
+    ) {
+      const shop = place.pizzeria;
+      if (shop && Math.hypot(x - shop.x, z - shop.z) < 5) roadRig.faceLandmark(shop);
       pendingArrival = null;
+    }
     const distance = Math.hypot(x - carX, z - carZ);
     const canInteract = walking ? distance <= 3.5 : !carriageway && Math.abs(speed) <= 1.5;
     if (world.dataset.near !== String(canInteract)) world.dataset.near = String(canInteract);

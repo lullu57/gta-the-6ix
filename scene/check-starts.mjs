@@ -36,6 +36,14 @@ export async function checkStarts(page, base, starts = place.starts) {
       await page.locator(".rail-view").waitFor({ state: "hidden" });
       assert.deepEqual((await pose()).slice(0, 2), [x, z]);
     }
+    if (id === "bitondos") {
+      const job = "Bitondo’s Pizza Run";
+      assert.equal(await page.locator(".at-grid:visible strong").textContent(), job);
+      await world.focus();
+      await page.keyboard.press("Enter");
+      assert.equal(await page.locator(".series-detail:visible h2").textContent(), job);
+      await page.locator(".series-close").click();
+    }
     if (departure) {
       assert.equal(await world.getAttribute("data-airport"), "YTZ");
       assert.equal(await world.getAttribute("data-aircraft"), "prop");

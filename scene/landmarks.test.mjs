@@ -47,6 +47,16 @@ test("the curved mall screen faces the fountains across yonge", () => {
   expect(batch("squarescreens").max[1]).toBeGreaterThan(40);
 });
 
+test("the pizzeria signs and windows share one batch facing clinton street", () => {
+  const shop = batch("bitondos");
+  expect(shop.triangles).toBe(10);
+  expect(shop.min[0]).toBeCloseTo(-1494, 0);
+  expect(shop.max[0]).toBeCloseTo(-1486, 0);
+  expect(shop.max[2]).toBeLessThan(1757);
+  expect(shop.max[1]).toBeGreaterThan(4.5);
+  expect(batch("clintonBrick").max[1]).toBeCloseTo(7.55);
+});
+
 test("mapped shop windows and fascias stay batched at street level", () => {
   const shops = batch("shopfront");
   expect(shops.triangles).toBeGreaterThan(8000);

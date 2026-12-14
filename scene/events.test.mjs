@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import { career, cityEvents, eventRun } from "../deck/events.js";
 import { objective } from "../deck/event-board.js";
 import { conditionsAt } from "../deck/conditions.js";
+import { place } from "../deck/location.js";
+import { districtArrivals } from "../deck/road-arrival.js";
 import { distance, eaton, start, streetGraph } from "../deck/routes.js";
 import district from "../deck/district.json";
 
@@ -40,7 +42,7 @@ function finish(run, seconds = 60, place = 1) {
 
 test("every event has a distinct road grid facing forward and ordered checkpoints up to the finish", () => {
   expect(events.filter((c) => c.type === "race")).toHaveLength(7);
-  expect(events.filter((c) => c.type !== "race")).toHaveLength(6);
+  expect(events.filter((c) => c.type !== "race")).toHaveLength(7);
   expect(new Set(events.map((c) => c.id)).size).toBe(events.length);
   expect(new Set(events.map(({ grid }) => [grid.x, grid.z].join())).size).toBe(events.length);
   for (const { grid, route } of events) {
@@ -135,6 +137,34 @@ test("timed jobs expire even while stopped, and the ferry rewards faster deliver
     expect(run.stars).toBe(0);
   }
   expect([60, 70, 90].map((s) => finish(launch(lastboat), s).stars)).toEqual([3, 2, 1]);
+});
+
+test("the clinton street link reaches the pizza job and both handoffs require braking", () => {
+  const pizza = events.find((c) => c.id === "bitondos");
+  const link = place.starts.find((s) => s.id === pizza.id);
+  const arrival = districtArrivals(district)(link.road);
+  expect(arrival.name).toBe("Clinton Street");
+  expect(arrival.heading).toBeCloseTo(pizza.grid.heading, 2);
+  const { route, stops } = pizza;
+  const curb = [arrival.x, arrival.z];
+  expect(distance(curb, route.at(0))).toBeLessThan(28);
+  expect(directions(start, curb)).not.toBeNull();
+  expect(distance(curb, route.at(stops[0]))).toBeLessThan(4);
+  expect(route.turns[0].name).toBe("College St");
+  expect(distance(eaton, route.at(stops[1]))).toBeLessThan(8);
+  const run = launch(pizza);
+  sample(run, 150, stops[0], { speed: 9 });
+  expect(run.passed).toBe(0);
+  expect(objective(run)).toContain("Bitondo’s");
+  sample(run, 250, stops[0]);
+  expect(objective(run)).toContain("Pizza on board");
+  for (const gate of route.gates.slice(1)) sample(run, Math.round(250 + gate * 2.5), gate, { speed: 19 });
+  expect(run.phase).toBe("racing");
+  expect(objective(run)).toContain("Eaton Centre");
+  sample(run, 8600, route.length);
+  expect(run.phase).toBe("complete");
+  run.result();
+  expect(run.stars).toBe(3);
 });
 
 test("both shuttle stops require braking inside the pickup gate", () => {
@@ -236,7 +266,7 @@ test("career stars unlock the city final, retain the best rated run and persist 
   expect(restored.results.get("queen")).toEqual({ stars: 3, ticks: 3000 });
 });
 
-test("all thirteen events can be completed for 39 stars without farming retries", () => {
+test("all fourteen events can be completed for 42 stars without farming retries", () => {
   const profile = career(events, { getItem: () => null, setItem() {} });
   for (const course of events) {
     expect(profile.locked(course)).toBeFalse();
@@ -249,7 +279,7 @@ test("all thirteen events can be completed for 39 stars without farming retries"
     expect(profile.save(run)).toBe(3);
     expect(profile.save(run)).toBe(0);
   }
-  expect(profile.stars()).toBe(39);
+  expect(profile.stars()).toBe(42);
 });
 
 test("invalid saves and unavailable storage cannot grant stars or block session progress", () => {

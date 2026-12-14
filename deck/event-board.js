@@ -281,7 +281,7 @@ export function eventBoard(root, scene, state, profile, controls) {
       const opened = before < final.unlock && !profile.locked(final);
       result.hidden = false;
       result.innerHTML = `<small>${c.name} · ${clock(elapsed)}</small>
-      <h2>${run.reason || (field ? ord[field.place] + " place" : "Job complete")}</h2>
+      <h2>${run.reason || (field ? ord[field.place] + " place" : c.success || "Job complete")}</h2>
       ${medal(run.stars)}
       <p>${opened ? "The City Final unlocked" : run.reason ? c.brief : (earned ? "+" + earned + (earned === 1 ? " star · " : " stars · ") : "") + profile.stars() + " / " + events.length * 3 + " career stars"}</p>
       <div><button type="button" class="again">Retry</button><button type="button" class="next-event">City events</button><button type="button" class="leave-event">Drive</button></div>
@@ -317,6 +317,7 @@ export function objective(run, field, along, controls) {
   const c = run.course;
   if (run.phase === "grid") return "Setting the grid";
   if (run.phase === "ready") {
+    if (c.pickup) return "First stop · " + c.pickup;
     const gas = controls === "phone" ? "Gas" : controls === "pad" ? "RT / R2" : "W";
     return "Hold " + gas + " to launch";
   }
@@ -333,7 +334,11 @@ export function objective(run, field, along, controls) {
       passed +
       " gates"
     );
-  if (run.stop) return "Stop inside the gate";
+  if (run.stop) {
+    if (c.dropoff && run.passed === c.route.gates.length - 1) return "Stop at " + c.dropoff;
+    return c.pickup ? "Stop at " + c.pickup : "Stop inside the gate";
+  }
+  if (c.pickup && !run.passed) return "Pick up at " + c.pickup;
   switch (c.type) {
     case "speed":
       return "Peak " + run.speed + " / " + c.target + " km/h";

@@ -15,6 +15,7 @@ const landmarks = place.landmarks ?? [
   ...approaches.map(({ x, z, name }) => [x, z, name]),
   [-1118.77, -2557.4, "Distillery"],
   [-1568.6, 854.67, "Kensington"],
+  [place.pizzeria.x, place.pizzeria.z, place.pizzeria.title],
   [-3020.84, 183.1, "ROM"],
   [-2508.92, 36, "Queen’s Park"],
   [-2200.4, 439.2, "U of T"],
@@ -359,7 +360,14 @@ export function navigation(button, district, region) {
         const half = ctx.measureText(title).width / 2;
         const px = Math.max(half + 6, Math.min(w - half - 6, X(z)));
         const below = title === "Rogers Centre" || (w < 520 && ["U of T", "St. Lawrence"].includes(title));
-        const py = Y(x) + (below ? 17 : -10);
+        // keep neighbouring names independently tappable on narrow maps.
+        const offsets = below ? [17, -10, 35, -28] : [-10, -28, 17, 35];
+        const offset = offsets.find((dy) => {
+          const y = Y(x) + dy;
+          return y >= 13 && y < h - 3 &&
+            !targets.some((t) => Math.abs(t.px - px) < half + t.half + 5 && Math.abs(t.py - y) < 17);
+        });
+        const py = Y(x) + (offset ?? offsets[0]);
         targets.push({ px, py, half, x, z, title });
         labelAt(title, px, py, "#ffdc97");
       }

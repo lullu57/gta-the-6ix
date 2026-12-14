@@ -1,4 +1,6 @@
 // the web and simulation packages use one city per build.
+const pizzeria = { x: -1486, z: 1763.27, title: "Bitondo’s", facade: [-1490.28, 1754.35] };
+
 export const place = {
   title: "GTA: The 6ix",
   city: "Toronto",
@@ -13,6 +15,7 @@ export const place = {
   startHour: 15,
   start: [21.745, -268.604],
   heading: -0.47884,
+  pizzeria,
   // the landing page chooses a named stop. the road picker finds a clear lane,
   // including on mill street outside the pedestrian-only distillery district.
   starts: [
@@ -20,6 +23,7 @@ export const place = {
     { id: "yonge", road: { x: -1696, z: -872 } },
     { id: "union", road: { x: -571.38, z: -952.71 }, station: "Union" },
     { id: "flight", departure: "bishop" },
+    { id: "bitondos", road: pizzeria },
   ],
   destination: [-1696.5, -866.4],
   destinationName: "Eaton Centre",

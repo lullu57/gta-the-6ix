@@ -31,7 +31,7 @@ export function createCameraRig(scene, camera, cars, district, parking, gt, rend
   let onFoot = false;
   let gear = 1,
     shift = 0;
-  let glance, lastHeading;
+  let glance, lastHeading, arrivalView;
 
   function rearView(held) {
     if (!held && glance) {
@@ -44,6 +44,7 @@ export function createCameraRig(scene, camera, cars, district, parking, gt, rend
   }
 
   function reset() {
+    arrivalView = null;
     rearView(false);
     cockpit.hide();
     vehicle.reset();
@@ -55,6 +56,7 @@ export function createCameraRig(scene, camera, cars, district, parking, gt, rend
   }
 
   function setMode(next) {
+    arrivalView = null;
     rearView(false);
     // never glide through the shell when entering or leaving the seat.
     if (next !== "free" && (next === "driver" || perspective === "driver")) pan = undefined;
@@ -89,6 +91,8 @@ export function createCameraRig(scene, camera, cars, district, parking, gt, rend
       else setMode(drivingMode);
     }
     if (mode === "intro" && pace > 0.01) setMode("chase");
+    if (arrivalView && (pace > 0.01 || Math.hypot(x - arrivalView.x, z - arrivalView.z) > 5))
+      arrivalView = null;
     const intro = perspective === "intro",
       tower = perspective === "tower";
     inSeat = perspective === "driver" && !walking && !glance;
@@ -136,6 +140,10 @@ export function createCameraRig(scene, camera, cars, district, parking, gt, rend
       } else if (tower) {
         yaw = wrap(Math.atan2(tx - x, z - tz) - heading);
         pitch = angleToTip * 0.53;
+      } else if (arrivalView) {
+        const [tx, tz] = arrivalView.facade;
+        yaw = wrap(Math.atan2(tx - x, z - tz) - heading);
+        pitch = -0.065 - 0.085 * portrait;
       } else if (cinematic) {
         orbit = wrap(orbit + 0.205 * dt);
         yaw = orbit + 0.56;
@@ -241,6 +249,10 @@ export function createCameraRig(scene, camera, cars, district, parking, gt, rend
 
   return {
     reset,
+    faceLandmark(site) {
+      arrivalView = site;
+      pan = undefined;
+    },
     setDriverNumber: vehicle.setDriverNumber,
     cabin(pose, hour, weather, dt) {
       if (inSeat) cockpit.update(pose, hour, weather, dt);
