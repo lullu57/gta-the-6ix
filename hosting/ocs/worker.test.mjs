@@ -56,7 +56,7 @@ test("the hub serves its own files, keeps conditional requests and drops private
   } } };
   const headers = { "If-None-Match": "previous", Cookie: "session=secret", Authorization: "secret" };
   for (const path of [
-    "/", "/styles.css", "/app.js", "/cities.js", "/favicon.svg", "/robots.txt",
+    "/", "/styles.css", "/app.js", "/globe.js", "/media/three-license.txt", "/cities.js", "/favicon.svg", "/robots.txt",
     "/media/toronto.webp", "/media/trailer.vtt", "/fonts/title.woff2", "/fonts/OFL.txt", "/fonts/archivo-license.txt",
   ]) {
     const response = await visit(path + "?tracking=example", { headers }, env);

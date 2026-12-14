@@ -5,7 +5,7 @@ const links = new Map([
   ["/contribute", "https://github.com/rami-maalouf/gta-the-6ix/blob/main/CONTRIBUTING.md"],
 ]);
 const cities = new Set(["/new-york", "/beirut", "/dubai", "/san-francisco", "/calgary"]);
-const files = new Set(["/index.html", "/styles.css", "/app.js", "/cities.js", "/favicon.svg", "/robots.txt"]);
+const files = new Set(["/index.html", "/styles.css", "/app.js", "/globe.js", "/media/three-license.txt", "/cities.js", "/favicon.svg", "/robots.txt"]);
 const media = /^\/media\/(?:[\w-]+\/)*[\w-]+\.(?:avif|jpe?g|png|svg|webp|mp4|webm|vtt)$/;
 const fonts = /^\/fonts\/(?:[\w-]+\/)*(?:[\w-]+\.woff2|(?:[\w-]+-license|OFL)\.txt)$/;
 const headers = {
