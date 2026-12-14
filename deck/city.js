@@ -3,6 +3,7 @@ import { createGarage } from "./garage.js";
 import { approaches, highwaySigns } from "./gardiner.js";
 import { place } from "./location.js";
 import { hosted } from "./hosted.js";
+import { loadScenery, streamScenery } from "./scenery.js";
 // exact owns the simulation. this camera reads the published local pose in metres.
 import { createLiveAir } from "./live-air.js";
 import { createWeather } from "./weather.js";
@@ -82,7 +83,7 @@ function mount(world) {
   const sound = createAudio(el(".sound"), signal);
   let walkers, wildlife, raccoons, transit, weather, places, garage, regional;
   let initialTrip, pendingArrival, online;
-  let renderer, rig, drag, frame, timer, lighting, drawMap, bounds, trees, races, props, parking, parked;
+  let renderer, rig, drag, frame, timer, lighting, drawMap, bounds, trees, races, props, parking, parked, stream;
   let broken = "",
     lastBroken,
     wasMoving = false;
@@ -255,6 +256,7 @@ function mount(world) {
       const inside = rig.mode === "driver" && !driver.walking && !transit.active;
       sound.street(eye, fleet, walkers.people, camera, sky, hour, inside);
     }
+    stream?.(flight || eye);
     trees?.(flight || eye);
     if (mobile) parking.detail(camera.position);
     const flying = props.update(driver, dt);
@@ -719,7 +721,7 @@ function mount(world) {
           : place.flight
             ? loadRegion(signal)
             : null,
-        new T.GLTFLoader().loadAsync(new URL("bremner.glb", import.meta.url).href),
+        loadScenery(new T.GLTFLoader(), hosted, signal),
         textures(),
         environment("kloofendal_48d_partly_cloudy_puresky"),
         environment("urban_street_01"),
@@ -742,6 +744,10 @@ function mount(world) {
     scene.environment = street;
     applyMaterials(asset.scene, maps, place.citySigns);
     scene.add(asset.scene);
+    stream = streamScenery(asset, mobile, view, signal, () => {
+      renderer.shadowMap.needsUpdate = true;
+      schedule();
+    });
     if (place.flight && !place.regional) highwaySigns(scene);
     const scenery = asset.scene.getObjectByName("grass").userData;
     trees = plantTrees(scene, JSON.parse(scenery.trees), maps);
