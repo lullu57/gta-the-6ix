@@ -1,6 +1,6 @@
 import { streetClearance, surfaceHeight } from "./spatial.js";
 import * as T from "./three.js";
-import { canvasMap, randomStream } from "./surfaces.js";
+import { canvasMap, randomStream, streetNameMap } from "./surfaces.js";
 
 const up = new T.Vector3(0, 1, 0);
 const steel = 0x9ba3a7,
@@ -61,8 +61,9 @@ function prototype(kind, detailed) {
   const metal = [];
   const contacts = [];
   const rods = [];
+  const lenses = [];
   let centre, panel;
-  const offset = kind === "lamp" ? -0.58 : 0;
+  const offset = kind === "lamp" ? -0.58 : kind === "signal" ? -2.15 : 0;
   function add(shape, colour) {
     const rgb = new T.Color(colour);
     const colours = new Float32Array(shape.attributes.position.count * 3);
@@ -86,8 +87,8 @@ function prototype(kind, detailed) {
     panel = T.mergeGeometries([front, back]);
   }
   // contact spheres use the local centre of mass as their origin.
-  function support(x, y, radius) {
-    contacts.push({ local: new T.Vector3(x - offset, y - centre, 0), radius });
+  function support(x, y, radius, z = 0) {
+    contacts.push({ local: new T.Vector3(x - offset, y - centre, z), radius });
   }
   if (kind === "lamp") {
     centre = 4.9;
@@ -109,6 +110,40 @@ function prototype(kind, detailed) {
     support(0, 9.38, 0.075);
     support(-3.8, 9.7, 0.215);
     support(-2.9, 9.7, 0.215);
+  } else if (kind === "signal") {
+    centre = 5.05;
+    tube(0, 0, 0, 7.45, 0.145, 0.08);
+    tube(0, detailed ? 7.32 : 7.18, -7.3, 7.1, 0.11, 0.065);
+    if (detailed) tube(0, 6.1, -4.5, 7.18, 0.075);
+    support(0, 0.14, 0.15);
+    for (const h of [2.4, 4.7, 7.4]) support(0, h, 0.12);
+    for (const x of [-2.4, -4.8, -7.3]) support(x, 7.12, 0.11);
+    add(new T.BoxGeometry(2.81, 0.65, 0.065).translate(0, 5.92, 0.207), steel);
+    for (const x of [-1.35, 1.35]) support(x, 5.92, 0.32, 0.2);
+    rods.push({
+      start: new T.Vector3(-1.38 - offset, 5.92 - centre, 0.2),
+      delta: new T.Vector3(2.76, 0, 0),
+      radius: 0.26,
+    });
+    function head(x, y) {
+      add(new T.BoxGeometry(0.74, 1.69, 0.26).translate(x, y, 0.22), dark);
+      add(new T.BoxGeometry(0.43, 1.33, 0.12).translate(x, y, 0.38), 0xffae08);
+      // dark lenses travel with the housing. traffic overlays the powered colours.
+      const face = detailed ? 0.64 : 0.47;
+      for (const dy of [-0.43, 0, 0.43]) {
+        const lens = new T.CylinderGeometry(0.185, 0.185, face - 0.43, detailed ? 10 : 6);
+        add(lens.rotateX(Math.PI / 2).translate(x, y + dy, (face + 0.43) / 2), 0x15181c);
+      }
+      lenses.push(new T.Vector3(x, y - 0.43, face));
+      for (const dy of [-0.55, 0.55]) support(x, y + dy, 0.35, 0.31);
+      rods.push({
+        start: new T.Vector3(x - offset, y - 0.55 - centre, 0.31),
+        delta: new T.Vector3(0, 1.1, 0),
+        radius: 0.35,
+      });
+    }
+    head(-6.6, 6.25);
+    if (detailed) head(0, 4.6);
   } else if (kind === "parking") {
     centre = 1.98;
     tube(0, 0, 0, 3.5, 0.047);
@@ -130,6 +165,7 @@ function prototype(kind, detailed) {
   return {
     metal: T.mergeGeometries(metal),
     panel,
+    lenses,
     contacts,
     rods,
     radius: Math.max(...contacts.map(({ local, radius }) => local.length() + radius)),
@@ -141,18 +177,34 @@ function prototype(kind, detailed) {
 function layout(scene, props) {
   const templates = new Map();
   const designs = new Map();
+  const names = new Map();
+  const signals = { heads: [], revision: 0 };
   const items = props.map((prop) => {
-    const key = prop.kind === "lamp" && prop.detailed ? "banner" : prop.kind;
+    let key = prop.kind;
+    if (prop.detailed && key === "lamp") key = "banner";
+    if (prop.detailed && key === "signal") key = "twin-signal";
     if (!templates.has(key)) templates.set(key, prototype(prop.kind, prop.detailed));
     // separate block batches let three cull the rest of the city in both render passes.
-    const cell = key === "lamp" ? key + Math.floor(prop.x / 300) + "," + Math.floor(prop.z / 300) : key;
+    const block = key === "lamp" ? 300 : key === "signal" ? 600 : 0;
+    const cell = block ? key + Math.floor(prop.x / block) + "," + Math.floor(prop.z / block) : key;
     if (!designs.has(cell)) designs.set(cell, { ...templates.get(key), key, count: 0 });
     const design = designs.get(cell);
     // blender's xy ground becomes x,-z. the mast points toward the road.
     const yaw = (prop.angle || 0) + (prop.side === -1 ? Math.PI : 0);
     const base = prop.kind === "parking" ? 0.15 : prop.kind === "bollard" ? 0.16 : 0;
     const start = new T.Matrix4().makeRotationY(yaw).setPosition(prop.x, base, prop.z);
-    return { prop, design, index: design.count++, start };
+    const item = { prop, design, index: design.count++, start };
+    if (prop.kind === "signal") {
+      if (!names.has(prop.sign)) names.set(prop.sign, []);
+      names.get(prop.sign).push(item);
+      item.heads = design.lenses.map((lens) => {
+        const { x, y, z } = lens.clone().applyMatrix4(start);
+        const head = { x, y, z, dx: -Math.sin(yaw), dz: -Math.cos(yaw), disabled: false };
+        signals.heads.push(head);
+        return head;
+      });
+    }
+    return item;
   });
   const metal = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.58, roughness: 0.38 });
   for (const design of designs.values()) {
@@ -172,17 +224,43 @@ function layout(scene, props) {
     }
   }
   for (const item of items) place(item, item.start);
+  // each street shares its lettering, independently of the pole's block or design.
+  if (names.size) {
+    const face = new T.PlaneGeometry(2.76, 0.6).translate(0, 5.92, 0.25);
+    for (const [name, group] of names) {
+      const material = new T.MeshStandardMaterial({ map: streetNameMap(name) });
+      const mesh = new T.InstancedMesh(face, material, group.length);
+      mesh.name = "street-name-" + name;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+      group.forEach((item, i) => {
+        item.sign = mesh;
+        item.signIndex = i;
+        mesh.setMatrixAt(i, item.start);
+      });
+      mesh.computeBoundingSphere();
+    }
+  }
   for (const { meshes } of designs.values()) {
     for (const mesh of meshes) mesh.computeBoundingSphere();
   }
-  return { items, designs };
+  return { items, designs, signals };
 }
 
-function place(item, matrix) {
-  for (const mesh of item.design.meshes) {
-    mesh.setMatrixAt(item.index, matrix);
-    mesh.instanceMatrix.needsUpdate = true;
+function moveInstance(mesh, index, matrix, body) {
+  mesh.setMatrixAt(index, matrix);
+  mesh.instanceMatrix.needsUpdate = true;
+  // a fast hit can throw the whole assembly outside its original batch bounds.
+  if (body) {
+    const bounds = mesh.boundingSphere;
+    const reach = bounds.center.distanceTo(body.position) + body.item.design.radius;
+    bounds.radius = Math.max(bounds.radius, reach);
   }
+}
+
+function place(item, matrix, body) {
+  if (item.sign) moveInstance(item.sign, item.signIndex, matrix, body);
+  for (const mesh of item.design.meshes) moveInstance(mesh, item.index, matrix, body);
 }
 
 function dislodge(item, vx, vz, nx, nz) {
@@ -202,7 +280,7 @@ function dislodge(item, vx, vz, nx, nz) {
   const arm = design.balance.clone().negate();
   // an off-centre tear at the mounting bolts keeps a head-on hit from
   // balancing an inverted lamp exactly on its narrow arm.
-  if (prop.kind === "lamp") arm.z = 0.08;
+  if (prop.kind === "lamp" || prop.kind === "signal") arm.z = 0.08;
   arm.applyQuaternion(rotation);
   arm.y += Math.min(0.64, design.centre * 0.6);
   const inverseInertia = 3 / (design.centre * design.centre);
@@ -225,7 +303,7 @@ function dislodge(item, vx, vz, nx, nz) {
     lastRotation: rotation.clone(),
     support: null,
     struck: false,
-    axial: prop.kind === "lamp" ? 1.2 : prop.kind === "parking" ? 25 : 0,
+    axial: prop.kind === "lamp" ? 1.2 : prop.kind === "signal" ? 0.06 : prop.kind === "parking" ? 25 : 0,
     contacts: design.contacts.map((point) => ({ ...point, x: Infinity, z: Infinity, ground: 0 })),
   };
 }
@@ -385,16 +463,9 @@ function motion(scene, burst, clearance) {
       step(body, tick, car);
       body.remainder -= tick;
     }
-    // an instanced mesh keeps its initial bounds, even when a fast hit throws
-    // a lamp out of its block. include the full body after it comes to rest too.
-    const { meshes, radius } = body.item.design;
-    for (const mesh of meshes) {
-      const bounds = mesh.boundingSphere;
-      bounds.radius = Math.max(bounds.radius, bounds.center.distanceTo(body.position) + radius);
-    }
     const origin = r.copy(body.item.design.balance).applyQuaternion(body.rotation).negate();
     origin.add(body.position);
-    place(body.item, matrix.makeRotationFromQuaternion(body.rotation).setPosition(origin));
+    place(body.item, matrix.makeRotationFromQuaternion(body.rotation).setPosition(origin), body);
     return body.resting > 0.5;
   };
 }
@@ -483,7 +554,7 @@ function particles(scene, random) {
 }
 
 export function createProps(scene, district, parking) {
-  const { items, designs } = layout(scene, district.props || []);
+  const { items, designs, signals } = layout(scene, district.props || []);
   const random = randomStream(548);
   const effects = particles(scene, random);
   const clearance = streetClearance(district, { parking, staticOnly: true, radius: 0.16 });
@@ -493,11 +564,20 @@ export function createProps(scene, district, parking) {
     moving = new Map();
   let last = "";
 
+  function setSignalDamage(item, disabled) {
+    if (!item.heads) return;
+    for (const head of item.heads) head.disabled = disabled;
+    signals.revision++;
+  }
+
   function sync(value) {
     if (value === last) return 0;
     last = value;
     if (!value) {
-      for (const id of broken) place(items[id], items[id].start);
+      for (const id of broken) {
+        setSignalDamage(items[id], false);
+        place(items[id], items[id].start);
+      }
       broken.clear();
       supported.clear();
       moving.clear();
@@ -510,6 +590,7 @@ export function createProps(scene, district, parking) {
       const item = items[id];
       if (!item || broken.has(id) || !Number.isFinite(vx + vz)) continue;
       broken.add(id);
+      setSignalDamage(item, true);
       moving.set(id, dislodge(item, vx, vz, nx, nz));
       effects.burst(item.prop.x, 0.45, item.prop.z, vx, vz, true);
       hits++;
@@ -546,6 +627,7 @@ export function createProps(scene, district, parking) {
   return {
     sync,
     update,
+    signals,
     get active() {
       return moving.size;
     },

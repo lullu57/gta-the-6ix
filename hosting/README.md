@@ -1,6 +1,21 @@
-# The 6ix early access
+# Open City Streets and The 6ix
+
+## Choose a local preview
+
+For design and frontend work, run just the site you’re changing. All previews use [Bun](https://bun.sh/). The Worker previews also need [Node.js](https://nodejs.org/) 22.19 or newer for Wrangler. The game build and deployment steps below are for testing gameplay, account integration and releases.
+
+| Task | Local setup | What it runs |
+| --- | --- | --- |
+| Edit the globe, city picker or request form | [Hub on port 9182](ocs/README.md#run-locally) | A local Worker and D1 database. Play and sign-in links open the live account service. |
+| Edit Toronto’s cover, map or trailer player | [Toronto on port 8790](../launch/README.md#run-locally) | A static preview. Play now points to the local game on port 8765. |
+| Test sign-in, game access or multiplayer | [Game Worker on port 9180](#build-and-deploy) | All six game builds, local accounts and a simulated mailbox. |
+| Test the profile across both sites | [Two Workers on ports 9190 and 9192](ocs/README.md#test-both-sites-together) | Both sites share a local database. |
+
+Follow the [website contribution guide](../CONTRIBUTING.md#improve-the-websites) for source files and pull request checks. Keep local credentials and build output out of Git.
 
 ## Public addresses
+
+[opencitystreets.com](https://opencitystreets.com/) runs on the [city hub Worker](ocs/worker.js). It serves the [globe and city picker](ocs/README.md#where-to-edit) and redirects players to the selected game through the shared account service. The [game Worker](worker.js) serves the [Toronto homepage](../launch/public/), accounts, controllers and all six playable cities.
 
 [playthe6ix.com](https://playthe6ix.com/) and the [original beta address](https://the-6ix-beta.ramim66809.workers.dev/) serve the same Worker. Each hostname has its own access cookies.
 
@@ -16,13 +31,33 @@ When stopped, open **Garage** or press **V** to pick a car and paint. Nearby pla
 
 Map links use `/play/?start=` with one of `flight`, `yonge`, `union` or `drift`. Both sign-in methods preserve the selected start. The mode links append `online=0` or `online=1`. The Worker checks the verified session before serving either game page. A ten-minute signed cookie tied to that session speeds up asset requests. The Worker rechecks the session when the cookie expires.
 
+## Shared accounts and city activity
+
+[Open City Streets](ocs/README.md) sends each city link to the account service on playthe6ix.com. Toronto retains the mode chooser. The five [regional destinations](worlds.js) start a solo game at `/worlds/<slug>/`. Both Google and email verification return to an allowlisted destination. The hub receives a single-use code through a top-level form POST. The code expires after a minute. Redemption replaces it with a separate HttpOnly profile cookie. A request to `/api/player` checks the underlying session and returns only the public driver name, username and number. Deleting the session also removes linked profiles. The hub cookie cannot authorize game access.
+
+Run `bun run world-report` from `hosting/` with production D1 access. The [read-only report](world-report.sql) returns one row per city. A verified registration counts only in the selected city. Earlier accounts and signups through the general Open City Streets account button have no attributed signup city. A player counts in each city they launch. The `signed_up_and_played_here` column counts people who both signed up and played in that city. Do not add the player counts to estimate global unique players.
+
+The browser sends a readiness event after rendering. The Worker checks the game grant and verified session and keeps a count plus first and latest timestamps per player and city. Retries within ten seconds count once. These are game starts, independent of time spent or distance travelled. To check one driver's history privately in Cloudflare D1, substitute their public driver number for 42.
+
+```sql
+SELECT d.number, u.signup_world, w.world, w.launches,
+       datetime(w.first_played_at, 'unixepoch') AS first_utc,
+       datetime(w.last_played_at, 'unixepoch') AS latest_utc
+FROM driver_profiles d JOIN players p ON p.id = d.player_id
+JOIN user u ON u.id = p.auth_user_id
+LEFT JOIN world_plays w ON w.player_id = p.id
+WHERE d.number = 42 ORDER BY w.last_played_at DESC;
+```
+
 ## City waitlist
 
-Share [playthe6ix.com/#cities](https://playthe6ix.com/#cities) to open the form directly. Visitors can choose New York, San Francisco, Dubai or Beirut, or request another city. Each submission requires explicit consent to launch updates for that city. No sign-in is required. The form sends no email and does not verify addresses or create accounts.
+The [hub](https://opencitystreets.com/#request) and [Toronto homepage](https://playthe6ix.com/#request) use the same [form logic](../launch/public/cities.js) and [request handler](city-waitlist.js). Each submission requires explicit consent to launch updates for that city. No sign-in is required. The form sends no email and does not verify addresses or create accounts. Existing waitlist requests remain separate from registrations and plays.
 
 The Worker accepts same-origin JSON at `POST /api/cities`. The private `city_waitlist` table in `PLAYERS` D1 stores the normalized email, city, city key, consent timestamp and consent version. Duplicate email and city pairs keep the original consent record. Both new and repeated submissions return an empty `204`. There is no public lookup. `CITY_REQUESTS` limits submissions to eight per minute per IP at each Cloudflare location. The waitlist stores no IP addresses.
 
-The static `launch/serve.mjs` preview cannot save submissions. From `hosting/`, `bun run dev` applies local D1 migrations, including `0004_city_waitlist.sql`. Test with a synthetic address at [127.0.0.1:9180/#cities](http://127.0.0.1:9180/#cities). Before deploying the Worker to production, apply the migration separately with `bun run wrangler d1 migrations apply PLAYERS --remote`.
+For a quick check, [start the hub](ocs/README.md#run-locally), then open [the local form](http://127.0.0.1:9182/#request). Try an empty submission, then enter a city, a synthetic address such as `driver@example.org` and consent. Submit the same request twice. Both should succeed, leaving a single record. Run `bun test ocs/worker.test.mjs` from `hosting/` to verify duplicate handling.
+
+Toronto’s static preview cannot save submissions. To test Toronto’s form end to end, run the [game Worker](#build-and-deploy) and visit [the local Toronto form](http://127.0.0.1:9180/#request). Both local Worker setups apply [migration 0004](migrations/0004_city_waitlist.sql).
 
 ## Historical signup records
 
@@ -68,12 +103,22 @@ Production uses `LOGIN_MAIL=cloudflare` to send five-minute codes from `codes@lo
 
 Press **K** and scan the QR code. The phone can use cellular data and skips sign-in. The QR grant is valid for two minutes and can be paired only once. Manual pairing uses `/controller/` on the same site. Sign in there if prompted, then enter the six digits from the game. Keep the game in the foreground. The local launchers still use the LAN relay.
 
+## Gameplay trailer
+
+Both sites play [the Toronto trailer](https://playthe6ix.com/media/trailer.mp4). Open City Streets hosts its own copy of the captions. The release uses Drake’s “Know Yourself” with the original game effects. The music and master recordings are excluded from the repository license.
+
+Keep the approved MP4 at `.exact/launch/release/trailer.mp4` on the build machine. From `hosting/`, `bun stage.mjs --release` and `bun run deploy` require that file and check its SHA-256 against [trailer.mjs](trailer.mjs). On a new machine the approved file can be restored from the live trailer while it matches that hash. Local development without the file uses the effects-only cut. For another release, verify the picture and audio timing, update the approved digest and opening cue, then stage and deploy both sites. The source for the [hub](ocs/README.md) points to the same MP4.
+
 ## Build and deploy
 
-Select the Exact checkout as described in the root README. From the Toronto checkout, run the following with the SSD mounted.
+This section builds the game Worker for playthe6ix.com. For opencitystreets.com, use the [hub guide](ocs/README.md#run-locally). Follow the [local game setup](../README.md#run-a-local-game) to select Exact and install the scene dependencies. From the repository root in the configured SSD environment, run the following commands.
 
 ```sh
 bun exact.mjs web-build
+./play-new-york --refresh --build-only
+for city in sf beirut dubai calgary; do
+  ./play-city "$city" --refresh --build-only
+done
 cd hosting
 bun install --frozen-lockfile
 bun run keys
@@ -82,17 +127,19 @@ bun run dev
 
 The local Worker binds to loopback on port 9180. Local development uses independent signing keys in the ignored `.dev.vars`. The private deployment file `../.exact/hosting/session.json` holds both production signing keys and any Google OAuth credentials. Initial setup reuses the previous guest key if available. Never publish either file. Rotating a signing key invalidates its existing sessions.
 
-From this directory, deploy to the intended Cloudflare account with the following commands.
+### Game release
+
+These commands change the live database and deploy the game Worker. For an authorized release, check the [trailer file](#gameplay-trailer) and target account first. Run from `hosting/`. The [hub deploys separately](ocs/README.md#deploy).
 
 ```sh
 bun run wrangler whoami
 bun run wrangler d1 migrations apply PLAYERS --remote
-bun run stage
+bun stage.mjs --release
 bun run wrangler deploy --dry-run
 bun run deploy
 ```
 
-Staging builds the public allowlist only from `launch/public/`. Keep private files out of that folder. The game and controller remain behind the Worker. Large models, MP4 clips, M4A audio and MP3 radio tracks use the Worker's byte-range handler. The phone relay and signup list have separate Durable Object bindings and migrations.
+Staging builds the public allowlist from `launch/public/` and the Calgary postcard. Keep private files out of those locations. The game and controller remain behind the Worker. [Regional staging](stage-worlds.mjs) checks all five app IDs and shared runtime files before packing. Large models, MP4 clips, M4A audio and MP3 radio tracks use the Worker's byte-range handler. Each regional game loads its own assets. The phone relay and signup list have separate Durable Object bindings and migrations.
 
 ## Verification
 

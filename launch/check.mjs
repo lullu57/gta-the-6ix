@@ -260,7 +260,7 @@ async function visit(width, height, mobile) {
   await shot('closing');
   await page.locator('.last [data-open="controls"]').click();
   await page.locator('#controls[open] .dismiss').click();
-  const repo = 'https://github.com/rami-maalouf/gta-the-6ix';
+  const repo = 'https://github.com/rami-maalouf/open-city-streets';
   assert.equal(await page.locator('footer .source').getAttribute('href'), repo);
   await page.locator('footer button').click();
   await page.locator('#credits').waitFor();

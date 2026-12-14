@@ -1,6 +1,8 @@
 import { copyFile, mkdir, readdir, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { packMedia } from "./pack-media.mjs";
+import { stageTrailer } from "./trailer.mjs";
+import { stageWorlds } from "./stage-worlds.mjs";
 
 const root = dirname(import.meta.dir);
 const build = join(import.meta.dir, ".build");
@@ -44,10 +46,12 @@ for (const name of [
 }
 await rm(assets, { recursive: true, force: true });
 await tree(join(root, "launch/public"));
+await stageTrailer(assets, Bun.argv.includes("--release"));
+await stage(join(import.meta.dir, "ocs/public/media/calgary.webp"), "media/calgary.webp");
 // only the files copied from the launch site may bypass registration.
 const landing = [...files].map(name => "/" + name);
 await tree(game);
-for (const file of ["online.js", "online.css"]) {
+for (const file of ["online.js", "online.css", "world-ready.js"]) {
   await stage(join(import.meta.dir, file), file);
 }
 for (const file of ["index.html", "controller.css", "controller.js", "link.js"]) {
@@ -56,6 +60,7 @@ for (const file of ["index.html", "controller.css", "controller.js", "link.js"])
 for (const name of ["index.html", "play/index.html", "deck/bremner.glb", "app.wasm"]) {
   if (!files.has(name)) throw Error("incomplete build, missing " + name);
 }
+await stageWorlds(assets);
 const media = await packMedia(assets);
 // keep the unchunked model and trailer outside the directory watched by wrangler dev.
 await rm(published, { recursive: true, force: true });

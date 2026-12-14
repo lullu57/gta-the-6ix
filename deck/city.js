@@ -177,6 +177,12 @@ function mount(world) {
     online?.(flight || transit.active || pose.room || replay ? null : pose, timestamp);
     garage?.update(pose, flight || transit.active || replay);
     const driver = replay ? { ...replay.pose, replay: true } : pose;
+    const sky = replay?.weather ?? conditions.kind;
+    driver.sky = sky;
+    driver.cold = replay ? sky === "snow" : conditions.cold;
+    driver.windX = replay ? undefined : conditions.wind?.x;
+    driver.windZ = replay ? undefined : conditions.wind?.z;
+    driver.ambient = Math.min(1, scene.environmentIntensity * 2);
     const damage = replay?.broken ?? broken;
     parking.sync(replay?.parked ?? parked);
     const subject = flight || driver;
@@ -218,6 +224,14 @@ function mount(world) {
       look.title = viewName + " (T)";
     }
 
+    // cut power before traffic and the signal lenses advance this frame.
+    if (lastBroken !== damage) {
+      if (lastBroken && !damage.startsWith(lastBroken)) props.sync("");
+      const hits = props.sync(damage);
+      if (hits && !replay) sound.crash(pose);
+      renderer.shadowMap.needsUpdate = true;
+      lastBroken = damage;
+    }
     const { eye, fleet, active: peopleMoving } = transit.update(
       driver,
       dt,
@@ -236,7 +250,6 @@ function mount(world) {
       if (view.dataset.raccoons !== String(animals.length)) view.dataset.raccoons = String(animals.length);
     }
     regional?.light(camera, hour, flight);
-    const sky = replay?.weather ?? conditions.kind;
     const precipitation = weather.update(camera, dt, sky, hour, flight, eye);
     if (!flight) {
       const inside = rig.mode === "driver" && !driver.walking && !transit.active;
@@ -244,13 +257,6 @@ function mount(world) {
     }
     trees?.(flight || eye);
     if (mobile) parking.detail(camera.position);
-    if (lastBroken !== damage) {
-      if (lastBroken && !damage.startsWith(lastBroken)) props.sync("");
-      const hits = props.sync(damage);
-      if (hits && !replay) sound.crash(pose);
-      renderer.shadowMap.needsUpdate = true;
-      lastBroken = damage;
-    }
     const flying = props.update(driver, dt);
     if (wasMoving && !props.active) renderer.shadowMap.needsUpdate = true;
     wasMoving = Boolean(props.active);
@@ -430,6 +436,7 @@ function mount(world) {
     label(el(".notice"), message);
     pose = {
       room,
+      sky: conditions.kind,
       damage,
       ...garage?.selection,
       carriageway,
@@ -886,6 +893,7 @@ function mount(world) {
       streetClearance(district, { parking, radius: 0.28 }),
     );
     transit = cityTransit(view, scene, renderer, cars, district, transitAssets, {
+      signals: props.signals,
       signal,
       focus,
       schedule,

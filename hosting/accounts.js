@@ -1,7 +1,9 @@
 import { betterAuth } from "better-auth";
+import { getOAuthState } from "better-auth/api";
 import { getSessionCookie } from "better-auth/cookies";
 import { accountOptions, cookiePrefix, providers } from "./auth-config.js";
 import { driveKey } from "./drive-routing.js";
+import { signupWorld } from "./world-activity.js";
 
 const prefix = "/api/auth/";
 const error = status => new Response(null, { status, headers: { "Cache-Control": "no-store" } });
@@ -21,11 +23,14 @@ export async function currentPlayer(request, env) {
   const user = result?.user;
   if (!user?.emailVerified || user.banned) return null;
   const db = env.PLAYERS;
-  const find = () => db.prepare(`
-    SELECT p.id, COALESCE(d.username, p.name) AS name, d.username, d.number, p.created_at AS joined
-    FROM players p JOIN driver_profiles d ON d.player_id = p.id
-    WHERE p.auth_user_id = ?
-  `).bind(user.id).first();
+  async function find() {
+    const player = await db.prepare(`
+      SELECT p.id, COALESCE(d.username, p.name) AS name, d.username, d.number, p.created_at AS joined
+      FROM players p JOIN driver_profiles d ON d.player_id = p.id
+      WHERE p.auth_user_id = ?
+    `).bind(user.id).first();
+    return player && { ...player, sessionId: result.session.id };
+  }
   const existing = await find();
   if (existing) return existing;
   const id = crypto.randomUUID();
@@ -92,6 +97,22 @@ async function allowCode(env, address) {
   return grant.meta.changes === 1;
 }
 
+// insert attribution with the verified account itself. returning users, including
+// those who have never launched a game, cannot acquire or replace an attribution.
+function signInOptions(env, origin, next) {
+  const options = accountOptions(env, origin);
+  options.user = { additionalFields: {
+    signup_world: { type: "string", required: false, input: false, returned: false },
+  } };
+  options.databaseHooks = { user: { create: {
+    async before(user) {
+      if (!user.emailVerified) return;
+      return { data: { signup_world: signupWorld(await next()) } };
+    },
+  } } };
+  return options;
+}
+
 // expose just the flows used by the game, including a fixed redirect back to its mode chooser.
 export async function authenticate(request, env, destination) {
   const url = new URL(request.url);
@@ -99,7 +120,12 @@ export async function authenticate(request, env, destination) {
   const path = url.pathname.slice(prefix.length);
   const available = providers(env);
   if (path === "callback/google" && request.method === "GET" && available.google) {
-    return betterAuth(accountOptions(env, url.origin)).handler(request);
+    // the state contains the server-built callback url, checked by better auth before user creation.
+    const options = signInOptions(env, url.origin, async () => {
+      const callback = (await getOAuthState())?.callbackURL;
+      return callback ? new URL(callback, url.origin).searchParams.get("next") : null;
+    });
+    return betterAuth(options).handler(request);
   }
   if (request.method !== "POST" || request.headers.get("Origin") !== url.origin || url.search) return error(403);
   if (request.headers.get("Content-Type")?.split(";")[0] !== "application/json") return error(415);
@@ -109,6 +135,7 @@ export async function authenticate(request, env, destination) {
   if (!input || typeof input !== "object") return error(400);
   let player;
   let body;
+  let options;
   if (path === "sign-out") {
     player = await currentPlayer(request, env);
     body = {};
@@ -126,13 +153,15 @@ export async function authenticate(request, env, destination) {
       body = { email, type: "sign-in" };
     } else {
       if (typeof input.otp !== "string" || !/^\d{6}$/.test(input.otp)) return error(400);
+      const next = typeof input.next === "string" && input.next === destination(input.next) ? input.next : null;
+      options = signInOptions(env, url.origin, () => next);
       body = { email, otp: input.otp };
     }
   } else return error(404);
 
   const headers = new Headers(request.headers);
   headers.delete("Content-Length");
-  const auth = betterAuth(accountOptions(env, url.origin));
+  const auth = betterAuth(options ?? accountOptions(env, url.origin));
   const response = await auth.handler(new Request(url, { method: "POST", headers, body: JSON.stringify(body) }));
   if (player && response.ok) {
     await drive(env, player).fetch(url.origin + "/leave", { method: "POST", headers: { "X-Player-Id": player.id } });

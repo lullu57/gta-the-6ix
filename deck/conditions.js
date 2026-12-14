@@ -2,10 +2,17 @@ import { place } from "./location.js";
 import { setRoadWeather } from "./drive-controls.js";
 
 const forecast = (latitude, longitude) =>
-  `https://api.open-meteo.com/v1/forecast?latitude=${latitude.toFixed(2)}&longitude=${longitude.toFixed(2)}&current=temperature_2m,weather_code,snowfall&timeformat=unixtime`;
+  `https://api.open-meteo.com/v1/forecast?latitude=${latitude.toFixed(2)}&longitude=${longitude.toFixed(2)}&current=temperature_2m,weather_code,snowfall,wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&timeformat=unixtime`;
 const settingsKey = place.key + "/v1/conditions";
 const presets = ["clear", "overcast", "rain", "snow", "live"];
 const title = (s) => s[0].toUpperCase() + s.slice(1);
+export function streetWind(current) {
+  if (!Number.isFinite(current?.wind_speed_10m) || !Number.isFinite(current?.wind_direction_10m)) return null;
+  // bearings are measured from north and point into the wind. x is south, z west.
+  const angle = current.wind_direction_10m * Math.PI / 180;
+  const speed = Math.min(4, Math.max(0, current.wind_speed_10m) * 0.42);
+  return { x: speed * Math.cos(angle), z: speed * Math.sin(angle) };
+}
 export function conditionsAt(current, now = Date.now()) {
   if (
     !current ||
@@ -43,6 +50,8 @@ export function cityConditions(view, { schedule, signal }) {
     buttons = menu.querySelectorAll("[data-sky]");
   let option = "clear",
     kind = "clear",
+    wind = null,
+    cold = false,
     planes = false,
     pending,
     timer,
@@ -62,8 +71,11 @@ export function cityConditions(view, { schedule, signal }) {
       /* session only */
     }
   }
-  function apply(next, message, temperature) {
+  function apply(next, message, observation) {
     kind = next;
+    const temperature = observation?.temperature_2m;
+    cold = next === "snow" || temperature <= 6;
+    wind = streetWind(observation);
     view.dataset.weather = kind;
     reading.textContent =
       temperature == null ? title(kind) : Math.round(temperature) + " °C · " + title(kind);
@@ -101,7 +113,7 @@ export function cityConditions(view, { schedule, signal }) {
         hourCycle: "h23",
         timeZone: place.timeZone,
       });
-      apply(next, station.name + " · " + time + " local · updates every 15 min", current.temperature_2m);
+      apply(next, station.name + " · " + time + " local · updates every 15 min", current);
     } catch {
       if (pending === req) apply(kind, "Feed unavailable. Using " + kind + " until the next update.");
     } finally {
@@ -186,6 +198,12 @@ export function cityConditions(view, { schedule, signal }) {
     },
     get kind() {
       return kind;
+    },
+    get cold() {
+      return cold;
+    },
+    get wind() {
+      return wind;
     },
     get planes() {
       return planes;

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { betterAuth } from "better-auth";
-import { authenticate } from "./accounts.js";
+import { authenticate, currentPlayer, publicPlayer } from "./accounts.js";
 import { accountOptions } from "./auth-config.js";
 
 // stand in for the identity provider only. exercise the real oauth state,
@@ -33,17 +33,32 @@ async function provider(client, nonce) {
   };
 }
 
-test("google callback establishes an https session and returns to the selected start", async () => {
-  const origin = "https://game.example.test";
-  using db = new Database(":memory:");
-  for (const name of ["0001_better_auth", "0002_players", "0003_driver_profiles"]) {
+async function accountStore(db) {
+  for (const name of ["0001_better_auth", "0002_players", "0003_driver_profiles", "0005_world_activity"]) {
     db.exec(await Bun.file(import.meta.dir + "/migrations/" + name + ".sql").text());
   }
+  // bun sqlite drives better auth, with the d1 statement interface for player lookup.
+  const prepare = db.prepare.bind(db);
+  db.prepare = sql => {
+    const statement = prepare(sql);
+    statement.bind = (...args) => ({ first: () => statement.get(...args), run: () => statement.run(...args) });
+    return statement;
+  };
+}
+
+test.each([
+  ["/play/?start=union", "toronto"],
+  ["/worlds/san-francisco/", "san-francisco"],
+  ["/cities/", null],
+])("google callback establishes an https session and returns to %s", async (next, world) => {
+  const origin = "https://game.example.test";
+  using db = new Database(":memory:");
+  await accountStore(db);
   const env = {
     ACCOUNT_ORIGIN: origin, PLAYERS: db, DRIVES: {}, BETTER_AUTH_SECRET: crypto.randomUUID(),
     GOOGLE_CLIENT_ID: "test.apps.googleusercontent.com", GOOGLE_CLIENT_SECRET: "fixture",
   };
-  const callbackURL = "/account/?next=" + encodeURIComponent("/play/?start=union");
+  const callbackURL = "/account/?next=" + encodeURIComponent(next);
   const body = JSON.stringify({ provider: "google", callbackURL: callbackURL + "&online=1" });
   const response = await authenticate(new Request(origin + "/api/auth/sign-in/social", {
     method: "POST", body,
@@ -74,6 +89,61 @@ test("google callback establishes an https session and returns to the selected s
   const restored = await auth.api.getSession({ headers: new Headers({ Cookie: cookies(result) }) });
   expect(restored.user.emailVerified).toBe(true);
   expect(restored.user.email).toBe("driver@example.invalid");
+  expect(db.query("SELECT signup_world FROM user").get().signup_world).toBe(world);
+  const driver = () => currentPlayer(new Request(origin + "/play/", {
+    headers: { Cookie: cookies(result) },
+  }), env);
+  const player = await driver();
+  expect(player.sessionId).toBe(restored.session.id);
+  expect(await driver()).toEqual(player);
+  expect(publicPlayer(player)).toEqual({ username: null, name: player.name, number: 1 });
+  const row = db.query("SELECT expiresAt, unixepoch(expiresAt) > unixepoch() AS live FROM session WHERE id = ?").get(player.sessionId);
+  expect(row.live).toBe(1);
+  expect(row.expiresAt).toBe(restored.session.expiresAt.toISOString());
+});
+
+test("only a newly verified account receives an immutable city, independent of actual play", async () => {
+  const origin = "https://game.example.test";
+  using db = new Database(":memory:");
+  await accountStore(db);
+  let otp;
+  const env = {
+    ACCOUNT_ORIGIN: origin, PLAYERS: db, DRIVES: {}, BETTER_AUTH_SECRET: crypto.randomUUID(),
+    LOGIN_MAIL: "cloudflare",
+    EMAIL: { async send({ text }) { otp = text.match(/Your code is (\d{6})/)[1]; } },
+  };
+  const auth = betterAuth(accountOptions(env, origin));
+  const destination = path => ["/worlds/beirut/", "/worlds/calgary/", "/cities/"].includes(path) ? path : "/play/";
+  async function signIn(email, next, wrong = false) {
+    await auth.api.sendVerificationOTP({ body: { email, type: "sign-in" } });
+    const invalid = otp === "000001" ? "000000" : "000001";
+    const body = JSON.stringify({
+      email, otp: wrong ? invalid : otp, next, signup_world: "dubai", player_id: "forged",
+    });
+    return authenticate(new Request(origin + "/api/auth/sign-in/email-otp", {
+      method: "POST", body,
+      headers: { Origin: origin, "Content-Type": "application/json", "Content-Length": String(body.length) },
+    }), env, destination);
+  }
+  const email = "driver@example.invalid";
+  const city = address => db.query("SELECT signup_world FROM user WHERE email = ?").get(address)?.signup_world;
+  expect((await signIn(email, "/worlds/calgary/", true)).ok).toBe(false);
+  expect(city(email)).toBeUndefined();
+  const result = await signIn(email, "/worlds/beirut/");
+  expect(result.status).toBe(200);
+  expect(await result.json()).toEqual({ ok: true });
+  expect(city(email)).toBe("beirut");
+  expect((await signIn(email, "/worlds/calgary/")).ok).toBe(true);
+  expect(city(email)).toBe("beirut");
+  expect(() => db.run("UPDATE user SET signup_world = 'calgary'")).toThrow();
+  const general = "general@example.invalid";
+  expect((await signIn(general, "/cities/")).ok).toBe(true);
+  expect((await signIn(general, "/worlds/calgary/")).ok).toBe(true);
+  expect(city(general)).toBeNull();
+  const invalid = "no-city@example.invalid";
+  expect((await signIn(invalid, "//outside.example.test/worlds/calgary/")).ok).toBe(true);
+  expect(city(invalid)).toBeNull();
+  expect(db.query("SELECT count(*) AS n FROM world_plays").get().n).toBe(0);
 });
 
 test("founding numbers respect signup order and never get reassigned", async () => {

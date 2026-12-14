@@ -1,6 +1,6 @@
 import { createTrafficAircraft } from "./aircraft.js";
 import { place } from "./location.js";
-import { hosted } from "./hosted.js";
+import { hosted, worldBase } from "./hosted.js";
 
 const paths = new Map([
   ["toronto-drive", "/flights"],
@@ -10,7 +10,8 @@ const paths = new Map([
   ["calgary-drive", "/flights/calgary"],
   ["dubai-drive", "/flights/dubai"],
 ]);
-const endpoint = paths.has(place.key) ? (hosted ? "" : "http://127.0.0.1:8766") + paths.get(place.key) : null;
+const endpoint = worldBase ? worldBase + "flights"
+  : paths.has(place.key) ? (hosted ? "" : "http://127.0.0.1:8766") + paths.get(place.key) : null;
 const interval = 45000;
 const timestamp = new Intl.DateTimeFormat("en-CA", {
   timeZone: place.timeZone,

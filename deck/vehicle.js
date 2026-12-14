@@ -3,7 +3,8 @@ import { driverReward } from "./driver-rewards.js";
 import { drawNumberPlate } from "./number-plate.js";
 import { surfaceHeight } from "./spatial.js";
 import * as T from "./three.js";
-import { canvasMap, randomStream } from "./surfaces.js";
+import { canvasMap } from "./surfaces.js";
+import { tyreEffects } from "./tyre-effects.js";
 import { vectorGT } from "./vector.js";
 import { splitWheels } from "./wheels.js";
 
@@ -39,6 +40,10 @@ function touringCar(car, suv, tag) {
           : "float mask = smoothstep(.05,.23,min(c.g,c.b)) * smoothstep(.27,.34,texture2D(roughnessMap,vRoughnessMapUv).g);"
       }
       diffuseColor.rgb = mix(c, enamel * c.r, mask);`,
+      ).replace(
+        "#include <roughnessmap_fragment>",
+        `#include <roughnessmap_fragment>
+      roughnessFactor = mix(roughnessFactor, .225, mask);`,
       );
   };
   paint.customProgramCacheKey = () => (suv ? "crossover" : "touring");
@@ -194,113 +199,6 @@ function curbHeight(scene) {
 
 // reuse a rolling strip of tyre marks and a small pool of billboards. nothing
 // is allocated or drawn until the rear tyres actually lose lateral grip.
-function skidEffects(scene, camera) {
-  const rubber = canvasMap(64, 32, (ctx, w, h) => {
-    ctx.fillStyle = "#141414";
-    for (const start of [1, 14, 27, 40, 53]) ctx.fillRect(start, 0, 10, h);
-  });
-  const marks = new T.InstancedMesh(
-    new T.PlaneGeometry(0.21, 1).rotateX(-Math.PI / 2),
-    new T.MeshBasicMaterial({ map: rubber, transparent: true, opacity: 0.52, depthWrite: false }),
-    512,
-  );
-  marks.name = "tyre-marks";
-  marks.count = 0;
-  marks.frustumCulled = false;
-  scene.add(marks);
-  const random = randomStream(905);
-  const haze = canvasMap(96, 96, (ctx) => {
-    for (let i = 0; i < 18; i++) {
-      const x = 24 + random() * 48,
-        y = 24 + random() * 48;
-      const g = ctx.createRadialGradient(x, y, 1, x, y, 24);
-      g.addColorStop(0, "#dedede80");
-      g.addColorStop(1, "#bbbbbb00");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 96, 96);
-    }
-  });
-  const plane = new T.PlaneGeometry(1, 1);
-  const smoke = Array.from({ length: 16 }, () => {
-    const cloud = new T.Mesh(
-      plane,
-      new T.MeshBasicMaterial({
-        map: haze,
-        transparent: true,
-        depthWrite: false,
-      }),
-    );
-    cloud.visible = false;
-    scene.add(cloud);
-    return cloud;
-  });
-  const previous = [new T.Vector3(), new T.Vector3()];
-  const tyre = new T.Vector3(),
-    mark = new T.Object3D();
-  let cursor = 0,
-    plume = 0,
-    wait = 0,
-    fresh = true;
-  function reset() {
-    for (const cloud of smoke) cloud.visible = false;
-    marks.count = cursor = plume = wait = 0;
-    fresh = true;
-  }
-  function update(pose, dt, surface, sliding) {
-    const { carX, carZ, carHeading, slip } = pose;
-    if (sliding) {
-      const c = Math.cos(carHeading),
-        s = Math.sin(carHeading);
-      wait -= dt;
-      for (const [i, from] of previous.entries()) {
-        const offset = i ? 0.76 : -0.76;
-        tyre.set(
-          carX - s * 1.295 + c * offset,
-          surface + 0.033 - 1.295 * (pose.roadPitch || 0),
-          carZ + c * 1.295 + s * offset,
-        );
-        const length = from.distanceTo(tyre);
-        if (fresh || length > 4) from.copy(tyre);
-        else if (length > 0.13) {
-          mark.position.lerpVectors(from, tyre, 0.5);
-          mark.rotation.y = Math.atan2(tyre.x - from.x, tyre.z - from.z);
-          mark.scale.z = length + 0.035;
-          mark.updateMatrix();
-          marks.setMatrixAt(cursor, mark.matrix);
-          cursor = (cursor + 1) % marks.instanceMatrix.count;
-          marks.count = Math.min(marks.count + 1, marks.instanceMatrix.count);
-          marks.instanceMatrix.needsUpdate = true;
-          from.copy(tyre);
-        }
-        if (wait <= 0) {
-          const cloud = smoke[plume];
-          plume = (plume + 1) % smoke.length;
-          cloud.position.copy(tyre);
-          cloud.userData.age = 0;
-          cloud.userData.amount = slip * (0.32 + 0.14 * random());
-          cloud.visible = true;
-        }
-      }
-      if (wait <= 0) wait = 0.075;
-    }
-    fresh = !sliding;
-    let active = false;
-    for (const cloud of smoke) {
-      if (!cloud.visible) continue;
-      const age = (cloud.userData.age += dt);
-      cloud.visible = age < 0.62;
-      cloud.position.y += dt * 0.84;
-      cloud.position.x += dt * 0.43;
-      cloud.scale.setScalar(0.5 + age * 3.1);
-      cloud.material.opacity = cloud.userData.amount * Math.max(0, 1 - age / 0.62);
-      if (camera) cloud.quaternion.copy(camera.quaternion);
-      active ||= cloud.visible;
-    }
-    return active;
-  }
-  return { reset, update };
-}
-
 // take a private copy of positions only on first impact. the shared model
 // stays pristine, including when a driver joins after the player crashes.
 function crumple(body) {
@@ -339,7 +237,7 @@ function crumple(body) {
   };
 }
 
-export function createVehicle(scene, cars, camera, gt, { remote = false } = {}) {
+export function createVehicle(scene, cars, camera, gt, { remote = false, renderer } = {}) {
   const models = {};
   const ground = curbHeight(scene);
   const car = new T.Object3D();
@@ -381,14 +279,18 @@ export function createVehicle(scene, cars, camera, gt, { remote = false } = {}) 
   let current = remote ? null : select(gt ? "gt" : "sedan");
   car.add(shared.shadow.clone());
   scene.add(car);
-  let effects;
+  const effects = !remote && camera ? tyreEffects(scene, camera, renderer) : null;
   let velocity = 0,
     acceleration = 0,
+    pitchRate = 0,
+    rollRate = 0,
+    lastHeading,
     spin = 0,
+    rearSpin = 0,
     elevation = 0;
 
   function updateVehicle(pose, dt, visible, distance = 0) {
-    const { carX, carZ, carHeading, steering, walking, impact, slip, brake = 0 } = pose;
+    const { carX, carZ, carHeading, steering, walking, impact, brake = 0 } = pose;
     if (current) current.root.visible = false;
     current = select(pose.vehicle);
     current.root.visible = true;
@@ -401,38 +303,57 @@ export function createVehicle(scene, cars, camera, gt, { remote = false } = {}) 
     const delta = (speed - velocity) / Math.max(dt, 1 / 120);
     velocity = speed;
     acceleration += (Math.max(-16, Math.min(16, delta)) - acceleration) * (1 - Math.exp(-12 * dt));
-    spin = (spin + (speed * dt) / radius) % (Math.PI * 2);
+    const wheelTravel = (speed * dt) / radius;
+    spin = (spin + wheelTravel) % (Math.PI * 2);
+    // rear wheel speed drops under lock, then flares as power comes back.
+    const slide = Math.min(1, (pose.slip || 0) * 1.8);
+    const drive = 1 + slide * (0.35 * (pose.throttle || 0) - brake);
+    rearSpin = (rearSpin + wheelTravel * drive) % (Math.PI * 2);
     car.visible = visible;
     const surface = pose.carY ?? pose.roadY ?? ground(carX, carZ);
     elevation = pose.carY ?? pose.roadY ?? elevation + (surface - elevation) * (1 - Math.exp(-22 * dt));
-    const sliding = !remote && !walking && slip > 0.35 && Math.abs(speed) > 4;
-    if (sliding && !effects) effects = skidEffects(scene, camera);
-    const smoking = effects?.update(pose, dt, surface, sliding);
+    const smoking = effects?.update(pose, dt, surface, wheels[0].position);
     car.position.set(carX, 0.016 + elevation, carZ);
     car.rotation.set(-(pose.roadPitch || 0), Math.PI - carHeading, 0, "YXZ");
     for (const pivot of wheels) {
-      const steer = pivot.position.z > 0 ? (-0.49 * steering) / (1 + 0.014 * speed * speed) : 0;
+      const front = pivot.position.z > 0;
+      const steer = front ? (-0.49 * steering) / (1 + 0.014 * speed * speed) : 0;
+      const rotation = front ? spin : rearSpin;
       if (pivot.userData.hub) {
         pivot.rotation.y = steer;
-        pivot.userData.hub.rotation.x = spin;
-      } else pivot.rotation.set(spin, steer, 0, "YXZ");
+        pivot.userData.hub.rotation.x = rotation;
+      } else pivot.rotation.set(rotation, steer, 0, "YXZ");
     }
     const softness = pose.vehicle === "gt" ? 0.8 : pose.vehicle === "trail" ? 1.33 : 1;
-    const pitch = softness * (-0.0024 * acceleration + impact * 0.028);
-    const roll = -softness * 0.038 * steering * Math.min(1, Math.abs(speed) * 0.11) * (1 + 0.3 * slip);
-    body.rotation.x += (pitch - body.rotation.x) * (1 - Math.exp(-15 * dt));
-    body.rotation.z += (roll - body.rotation.z) * (1 - Math.exp(-10 * dt));
+    const yaw = carHeading - (lastHeading ?? carHeading);
+    lastHeading = carHeading;
+    const lateral = Math.abs(yaw) < 0.25 && dt > 0 ? speed * yaw / dt : 0;
+    const pitch = softness * (-0.0026 * acceleration + impact * 0.028);
+    const roll = -softness * Math.max(-0.054, Math.min(0.054, lateral * 0.0036));
+    // damped springs let the sprung mass settle after braking or changing direction.
+    // bound the step on slow frames, leaving wheels planted at the road surface.
+    const frequency = 16 / softness;
+    const steps = Math.max(1, Math.ceil(dt * 90));
+    const step = dt / steps;
+    for (let i = 0; i < steps; i++) {
+      pitchRate += ((pitch - body.rotation.x) * frequency - 1.36 * pitchRate) * frequency * step;
+      rollRate += ((roll - body.rotation.z) * frequency - 1.28 * rollRate) * frequency * step;
+      body.rotation.x += pitchRate * step;
+      body.rotation.z += rollRate * step;
+    }
     const braking = brake > 0.02 || impact > 0.08;
     lights.emissiveIntensity = braking ? 4 : 0.65;
     return (
       smoking ||
+      Math.abs(rollRate) + Math.abs(pitchRate) > 0.001 ||
       Math.abs(acceleration) > 0.02 ||
       Math.abs(surface - elevation) > 0.001 ||
       Math.abs(body.rotation.x - pitch) + Math.abs(body.rotation.z - roll) > 0.0001
     );
   }
   function reset() {
-    velocity = acceleration = spin = elevation = 0;
+    velocity = acceleration = spin = rearSpin = elevation = rollRate = pitchRate = 0;
+    lastHeading = undefined;
     for (const model of Object.values(models)) model.body.rotation.set(0, 0, 0);
     effects?.reset();
   }

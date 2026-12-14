@@ -1,7 +1,7 @@
 import { test, expect } from "bun:test";
 import * as T from "../deck/three.js";
 import { demand, intersections, roadNetwork, trafficFlow } from "../deck/traffic-flow.js";
-import { signalHeads } from "../deck/traffic.js";
+import { createProps } from "../deck/props.js";
 import survey from "../deck/traffic.json";
 import district from "../deck/district.json";
 
@@ -76,22 +76,70 @@ test("cross traffic shares signal phases, including amber and all-red clearance"
   expect(sim.signal(4, 30, 0, -1)).toBe(Infinity);
 });
 
-test("the current scene's exported traffic light lenses provide horizontal approach directions", async () => {
-  const binary = Buffer.from(await Bun.file(new URL("../deck/bremner.glb", import.meta.url)).arrayBuffer());
-  const end = 20 + binary.readUInt32LE(12);
-  const gltf = JSON.parse(binary.toString("utf8", 20, end));
-  const mesh = gltf.meshes.find((m) => m.name === "green");
-  const a = gltf.accessors[mesh.primitives[0].attributes.POSITION],
-    view = gltf.bufferViews[a.bufferView];
-  const pos = new Float32Array(
-    binary.buffer,
-    binary.byteOffset + end + 8 + (view.byteOffset || 0) + (a.byteOffset || 0),
-    a.count * 3,
-  );
-  const heads = signalHeads(new T.Float32BufferAttribute(pos, 3));
-  expect(heads.length).toBeGreaterThan(500);
-  expect(heads.every((h) => h.y > 4 && h.y < 6 && Math.abs(Math.hypot(h.dx, h.dz) - 1) < 1e-6)).toBe(true);
-  expect(heads.some((h) => Math.hypot(h.x - 21.745, h.z + 268.604) < 85)).toBe(true);
+function signalScene(poles) {
+  const scene = new T.Scene();
+  const previous = globalThis.document;
+  globalThis.document = { createElement: () => ({
+    getContext: () => ({ fillRect() {}, strokeRect() {}, fillText() {} }),
+  }) };
+  try {
+    return { scene, props: createProps(scene, { props: poles, buildings: [] }) };
+  } finally {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  }
+}
+
+test("toronto has one breakable assembly per signal site and no duplicate solid poles", () => {
+  const poles = district.props.filter(p => p.kind === "signal");
+  const { props } = signalScene(poles);
+  const { heads } = props.signals;
+  const fixed = new Set(district.obstacles.map(([x, z]) => [x, z].join()));
+  expect(poles.length).toBeGreaterThan(800);
+  expect(poles.every(p => !fixed.has([p.x, p.z].join()))).toBeTrue();
+  expect(heads.length).toBe(poles.length + poles.filter(p => p.detailed).length);
+  expect(heads.every(h => h.y > 4 && h.y < 6 && Math.abs(Math.hypot(h.dx, h.dz) - 1) < 1e-6)).toBeTrue();
+  expect(heads.some(h => Math.hypot(h.x - 21.745, h.z + 268.604) < 85)).toBeTrue();
+});
+
+test("a signal takes both heads and its sign down, releases traffic and resets independently", () => {
+  const pole = { kind: "signal", sign: "bremner", x: 0, z: 0, angle: 0 };
+  const { props, scene } = signalScene([{ ...pole, detailed: true }, { ...pole, x: 40 }]);
+  const { heads } = props.signals;
+  const lights = intersections(roadNetwork([]).junctions, heads);
+  lights.step(22);
+  const stop = () => lights.signal(-6.6, 20, 0, -1);
+  const matrix = (name, index = 0) => {
+    const m = new T.Matrix4();
+    scene.getObjectByName(name).getMatrixAt(index, m);
+    return m;
+  };
+  const mast = () => matrix("street-twin-signal");
+  const sign = () => matrix("street-name-bremner");
+  const other = matrix("street-name-bremner", 1);
+  const before = mast();
+  expect(stop()).toBeLessThan(20);
+  const hit = "0,0,-16,0,1";
+  expect(props.sync(hit)).toBe(1);
+  expect(props.sync(hit)).toBe(0);
+  expect(heads.map(h => h.disabled)).toEqual([true, true, false]);
+  expect(stop()).toBe(Infinity);
+  expect(lights.signal(33.4, 20, 0, -1)).toBeLessThan(20);
+  props.update(pole, 0.1);
+  expect(mast()).not.toEqual(before);
+  expect(sign()).toEqual(mast());
+  expect(matrix("street-name-bremner", 1)).toEqual(other);
+  for (let frame = 0; frame < 720 && props.active; frame++) props.update(pole, 1 / 60);
+  expect(props.active).toBe(0);
+  expect(sign()).toEqual(mast());
+  const tip = new T.Vector3(-6.6, 6.25, 0.31).applyMatrix4(mast());
+  expect(tip.y).toBeGreaterThan(0);
+  expect(tip.y).toBeLessThan(1);
+  props.sync("");
+  expect(mast()).toEqual(before);
+  expect(sign()).toEqual(before);
+  expect(heads.every(h => !h.disabled)).toBeTrue();
+  expect(stop()).toBeLessThan(20);
 });
 
 test("traffic in the curb lane waits behind opening streetcar doors, then continues", () => {
