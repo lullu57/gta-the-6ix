@@ -146,8 +146,10 @@ async function drive(mobile) {
       : mobile
         ? "touch-hill"
         : name.split(" ")[0].toLowerCase();
-    if (mobile) await page.locator(".journey-open").tap();
-    else {
+    if (mobile) {
+      await page.locator(".quick-menu").tap();
+      await page.locator('.city-menu [data-item="atlas"]').tap();
+    } else {
       await world.focus();
       await page.keyboard.press("o");
     }
