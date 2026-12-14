@@ -6,7 +6,7 @@
     "keys": "bun keys.mjs",
     "stage": "bun stage.mjs",
     "dev": "bun keys.mjs && wrangler d1 migrations apply PLAYERS --local && bun stage.mjs && wrangler dev --local --ip 127.0.0.1 --port 9180 --infer-origin-from-routes=false --var LOGIN_MAIL:cloudflare",
-    "deploy": "bun stage.mjs && wrangler deploy --secrets-file ../.exact/hosting/session.json"
+    "deploy": "bun stage.mjs --release && wrangler deploy --secrets-file ../.exact/hosting/session.json"
   },
   "dependencies": {
     "better-auth": "1.7.30",

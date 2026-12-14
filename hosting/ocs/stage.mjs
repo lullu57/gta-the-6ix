@@ -1,5 +1,6 @@
 import { copyFile, mkdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { stageMusicCaptions } from "../trailer.mjs";
 
 const root = import.meta.dir;
 const out = join(root, ".build/assets");
@@ -23,6 +24,8 @@ await stage(join(root, "public"), [
 await stage(launch, [
   "cities.js", "media/toronto-day.webp", "media/cities.webp", "media/driver-river.webp", "media/trailer.vtt",
 ]);
+// the hub streams toronto's release, even when previewed locally.
+await stageMusicCaptions(out);
 await copyFile(join(three, "LICENSE"), join(out, "media/three-license.txt"));
 const result = await Bun.build({
   entrypoints: [join(root, "world/globe.js")],

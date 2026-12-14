@@ -86,6 +86,12 @@ From this directory, deploy to the intended Cloudflare account with the followin
 
 ```sh
 bun run wrangler whoami
+## Gameplay trailer
+
+Both sites play [the Toronto trailer](https://playthe6ix.com/media/trailer.mp4). Open City Streets hosts its own copy of the captions. The release uses Drake’s “Know Yourself” with the original game effects. The music and master recordings are excluded from the repository license.
+
+Keep the approved MP4 at `.exact/launch/release/trailer.mp4` on the build machine. From `hosting/`, `bun stage.mjs --release` and `bun run deploy` require that file and check its SHA-256 against [trailer.mjs](trailer.mjs). On a new machine the approved file can be restored from the live trailer while it matches that hash. Local development without the file uses the effects-only cut. For another release, verify the picture and audio timing, update the approved digest and opening cue, then stage and deploy both sites. The source for the [hub](ocs/README.md) points to the same MP4.
+
 bun run wrangler d1 migrations apply PLAYERS --remote
 bun run stage
 bun run wrangler deploy --dry-run

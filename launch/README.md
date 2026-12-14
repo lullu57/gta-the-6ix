@@ -4,7 +4,9 @@ Double-click **Open The 6ix.command** on the Exact SSD. It opens the landing pag
 
 For development with an existing game server, use the SSD environment and run `bun launch/serve.mjs` from the project root. Set `LAUNCH_PORT` to change the port or `GAME_URL` to point Play now to another running game. Run `bun launch/check.mjs` with the site and game running. Set `SHOTS` to an output folder for desktop and phone screenshots.
 
-For private review, the loopback server uses `.exact/launch/preview/trailer.mp4` for **Watch trailer** and the download link when the file exists. Use a cut with the same timing as the captions. The static build and hosted site always use `launch/public/media/trailer.mp4`.
+For private review, the loopback server uses `.exact/launch/preview/trailer.mp4` for **Watch trailer** and the download link when the file exists. Use a cut with the same timing as the captions. The standalone static build uses the effects-only `launch/public/media/trailer.mp4`.
+
+The [hosted trailer](https://playthe6ix.com/media/trailer.mp4) plays Drake’s “Know Yourself” (explicit) with game effects on both Play the 6ix and Open City Streets. Both sites use the same 1080p60 picture and music credit. The approved release file lives outside Git at `.exact/launch/release/trailer.mp4`. Keep review cuts separate. See [hosting](../hosting/README.md#gameplay-trailer) for deployment.
 
 ## Hosting
 
@@ -39,6 +41,6 @@ Pick any sticker to change the scene in place. **Expand preview** opens a larger
 
 The cover's **Play now** button still starts at Bremner. To exercise these entry points and the ordinary and unknown defaults, run `bun scene/check-starts.mjs` against the running game.
 
-The public 27.65-second film uses the latest Distillery and Gardiner camera match and a blue-hour flight. It runs at 1080p60 with stereo effects and English captions. The four postcard clips use the same edit. To reproduce the public media on the Exact SSD, run `bash launch/render-media.sh` with FFmpeg and cwebp installed. Only the picture stream from the private master and the separate `know-fx.wav` effects stem go into the encodes. Keep the private music mixes outside the web root.
+The 27.65-second film uses the latest Distillery and Gardiner camera match and a blue-hour flight. The four postcard clips use the same edit. To reproduce the effects-only film and postcards on the Exact SSD, run `bash launch/render-media.sh` with FFmpeg and cwebp installed. Only the picture stream from the private master and the separate `know-fx.wav` effects stem go into those encodes.
 
 The cover, city postcards, multiplayer illustrations and map stickers were made with OpenAI ImageGen. The map was drawn from game data and OpenStreetMap shorelines. The dotted route is illustrative. See the page credits for map data, Toronto data and vehicle sources. The Archivo and Mr Dafoe font licenses are in `public/fonts/`.

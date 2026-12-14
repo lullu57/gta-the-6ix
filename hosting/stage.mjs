@@ -1,6 +1,7 @@
 import { copyFile, mkdir, readdir, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { packMedia } from "./pack-media.mjs";
+import { stageTrailer } from "./trailer.mjs";
 import { stageWorlds } from "./stage-worlds.mjs";
 
 const root = dirname(import.meta.dir);
@@ -45,6 +46,7 @@ for (const name of [
 }
 await rm(assets, { recursive: true, force: true });
 await tree(join(root, "launch/public"));
+await stageTrailer(assets, Bun.argv.includes("--release"));
 await stage(join(import.meta.dir, "ocs/public/media/calgary.webp"), "media/calgary.webp");
 // only the files copied from the launch site may bypass registration.
 const landing = [...files].map(name => "/" + name);
