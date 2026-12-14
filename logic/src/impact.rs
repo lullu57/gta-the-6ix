@@ -119,7 +119,7 @@ impl Flight {
         if self.jet { 56000. } else { 26500. }
     }
 
-    fn resolve_impact(&mut self) {
+    fn resolve_impact(&mut self) -> bool {
         let mass = self.mass();
         // Uniform body and wing rods about their midpoints: I = m L² / 12.
         let pitch_inertia = mass * self.profile().nose * self.profile().nose / 3.;
@@ -127,6 +127,7 @@ impl Flight {
         let contacts = self.contacts();
         let hit = &mut self.impact;
         let mut penetration = 0.0f32;
+        let mut supported = false;
         for c in contacts {
             if c.gear && self.manual_gear != Some(true) {
                 continue;
@@ -147,6 +148,7 @@ impl Flight {
             if collapse {
                 self.manual_gear = Some(false);
             } else {
+                supported = true;
                 penetration = penetration.max(depth);
             }
             if v >= 0. {
@@ -179,6 +181,7 @@ impl Flight {
                 friction * (if self.jet { 3.27 } else { 2.04 } - c.height) / pitch_inertia;
         }
         self.altitude += penetration;
+        supported
     }
 
     pub(super) fn skid(&mut self, dt: f32) {
@@ -213,13 +216,14 @@ impl Flight {
             self.altitude += self.vertical * h;
             self.pitch += self.impact.pitch_rate * h;
             self.bank += self.impact.roll_rate * h;
-            self.resolve_impact();
+            let supported = self.resolve_impact();
             if self.speed < 0.01 {
                 self.speed = 0.;
             }
             let model = self.profile();
             let hit = &mut self.impact;
-            if self.speed == 0.
+            if supported
+                && self.speed == 0.
                 && self.vertical.abs() < G * h
                 && hit.pitch_rate.abs() * model.nose + hit.roll_rate.abs() * model.half_span < G * h
             {
@@ -234,6 +238,19 @@ impl Flight {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_airborne_wreck_at_the_apex_keeps_falling() {
+        let mut f = Flight::spawn(true, base(true));
+        f.altitude = 100.;
+        f.vertical = 1.;
+        f.crash(300.);
+        for _ in 0..60 {
+            f.skid(1. / 60.);
+            assert!(!f.impact.settled);
+        }
+        assert!(f.altitude < 100. && f.vertical < -8.);
+    }
 
     #[test]
     fn first_wing_strike_obeys_impulse_and_friction_and_mirrors_the_roll() {
