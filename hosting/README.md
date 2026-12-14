@@ -127,16 +127,35 @@ bun run dev
 
 The local Worker binds to loopback on port 9180. Local development uses independent signing keys in the ignored `.dev.vars`. The private deployment file `../.exact/hosting/session.json` holds both production signing keys and any Google OAuth credentials. Initial setup reuses the previous guest key if available. Never publish either file. Rotating a signing key invalidates its existing sessions.
 
+### Map streaming and shared assets
+
+Standalone Exact builds retain the original scene. Hosting [splits a disposable copy](spatial-pack.mjs) into a compressed base with streets, building shells, landmarks and gameplay geometry plus separately compressed 512 m cells for street and building details. [The renderer](../deck/scenery.js) follows the player, drops distant detail and cancels obsolete requests on a jump. It retains the skyline during high flight and retries failed downloads while parked. The target for resident detail is 16 MiB on mobile and 36 MiB on desktop, measured in decoded GLB bytes. Those figures exclude the core, textures, JavaScript heap and GPU allocations.
+
+[Packing](shared-pack.mjs) groups identical files from different cities by SHA-256 and extension. The game Worker checks access both at the original path and at the shared URL. A browser can reuse validated bytes between games. Each city still owns its map, runtime entry point and saves. Keep the R2 bucket private, with no public development URL or custom domain. Retain prior versions of objects for rollback.
+
+Normal local development serves one copy per hash from the assets binding. To test R2, run these commands in `hosting/` after staging. The local upload uses the same state as [the two-site check](ocs/README.md#test-both-sites-together). Add `--config .wrangler-r2-local.jsonc` to the game Worker command there. The bucket build omits the shared assets from its static directory, so missing objects fail the game checks.
+
+```sh
+bun upload-shared.mjs --dry-run
+bun upload-shared.mjs --local open-city-streets-assets
+bun verify-shared.mjs --local
+```
+
+Run `bun check-worlds.mjs` with both local Workers. It checks each map's detail downloads, a Toronto teleport, cross-city cache reuse and revocation after sign-out. Staging again invalidates both generated bucket configurations. Repeat the upload and verification before deploying a fresh build.
+
 ### Game release
 
-These commands change the live database and deploy the game Worker. For an authorized release, check the [trailer file](#gameplay-trailer) and target account first. Run from `hosting/`. The [hub deploys separately](ocs/README.md#deploy).
+For an authorized release, check the [trailer file](#gameplay-trailer) and target account first. Run from `hosting/`. The [hub deploys separately](ocs/README.md#deploy). The existing account has a private `open-city-streets-assets` bucket. On a fresh account create it once with `bun run wrangler r2 bucket create open-city-streets-assets`. Apply any outstanding D1 migrations before deploying.
+
+The following steps publish the game. Use R2 write and read access for the upload and readback, and the normal Worker deployment credentials for the last two commands. A failed verification blocks release. With one login that has both permissions, `bun run deploy` stages, uploads, verifies and deploys in sequence.
 
 ```sh
 bun run wrangler whoami
-bun run wrangler d1 migrations apply PLAYERS --remote
 bun stage.mjs --release
-bun run wrangler deploy --dry-run
-bun run deploy
+bun upload-shared.mjs --remote open-city-streets-assets
+bun verify-shared.mjs --remote
+bun run wrangler deploy --dry-run --config .wrangler-r2-remote.jsonc
+bun run wrangler deploy --config .wrangler-r2-remote.jsonc --secrets-file ../.exact/hosting/session.json
 ```
 
 Staging builds the public allowlist from `launch/public/` and the Calgary postcard. Keep private files out of those locations. The game and controller remain behind the Worker. [Regional staging](stage-worlds.mjs) checks all five app IDs and shared runtime files before packing. Large models, MP4 clips, M4A audio and MP3 radio tracks use the Worker's byte-range handler. Each regional game loads its own assets. The phone relay and signup list have separate Durable Object bindings and migrations.

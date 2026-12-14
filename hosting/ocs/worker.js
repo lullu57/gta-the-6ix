@@ -24,7 +24,10 @@ const deny = status => new Response(null, { status, headers: privateHeaders });
 
 async function serveAsset(request, env, url) {
   if (url.pathname === "/") url.pathname = "/index.html";
-  if (!files.has(url.pathname) && !media.test(url.pathname) && !fonts.test(url.pathname)) return deny(404);
+  // check the original name against the allowlist, but only fetch the exact
+  // staged filename. an invented hash must never alias a mutable response.
+  const path = url.pathname.replace(/\.[a-f0-9]{24}(?=\.(?:css|js|svg|webp|woff2|vtt)$)/, "");
+  if (!files.has(path) && !media.test(path) && !fonts.test(path)) return deny(404);
   url.search = "";
   const conditional = new Headers();
   for (const key of ["Range", "If-Range", "If-None-Match", "If-Modified-Since"]) {
@@ -34,7 +37,8 @@ async function serveAsset(request, env, url) {
   if (!asset.ok && asset.status !== 304) return deny(asset.status >= 500 ? 503 : 404);
   const response = new Response(request.method === "HEAD" ? null : asset.body, asset);
   for (const [key, value] of Object.entries(headers)) response.headers.set(key, value);
-  response.headers.set("Cache-Control", "public, no-cache, no-transform");
+  const cache = path === url.pathname ? "public, no-cache" : "public, max-age=31536000, immutable";
+  response.headers.set("Cache-Control", /\.(?:mp4|webm)$/.test(path) ? cache + ", no-transform" : cache);
   return response;
 }
 

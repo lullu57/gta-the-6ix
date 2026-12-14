@@ -7,7 +7,7 @@
     "world-report": "wrangler d1 execute PLAYERS --remote --command \"$(cat world-report.sql)\"",
     "stage": "bun stage.mjs",
     "dev": "bun keys.mjs && wrangler d1 migrations apply PLAYERS --local && bun stage.mjs && wrangler dev --local --ip 127.0.0.1 --port 9180 --infer-origin-from-routes=false --var LOGIN_MAIL:cloudflare",
-    "deploy": "bun stage.mjs --release && wrangler deploy --secrets-file ../.exact/hosting/session.json"
+    "deploy": "bun stage.mjs --release && bun upload-shared.mjs --remote open-city-streets-assets && bun verify-shared.mjs --remote && wrangler deploy --config .wrangler-r2-remote.jsonc --secrets-file ../.exact/hosting/session.json"
   },
   "dependencies": {
     "better-auth": "1.7.30",

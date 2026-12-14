@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
 import { expectChoices, expectSignIn, isLocal, signInLocally } from "./check-login.mjs";
 import { regions } from "./worlds.js";
+import { dropPin } from "../scene/check-map.mjs";
 
 const [hub = "http://localhost:9192", game = "http://127.0.0.1:9190", shots] = process.argv.slice(2);
 const local = isLocal(game) && isLocal(hub);
@@ -16,6 +17,44 @@ try {
   };
   page.setDefaultTimeout(22000);
   const failures = [];
+  const shared = new Set(), validated = new Set(), scenery = new Set();
+  if (local) {
+    const network = await page.context().newCDPSession(page);
+    const object = new Map();
+    network.on("Network.requestWillBeSent", ({ requestId, request }) => {
+      if (request.url.startsWith(game + "/_shared/")) object.set(requestId, request.url);
+    });
+    // chromium reports a cache hit to playwright as 200. use the wire status
+    // to distinguish a real validator response from re-downloading the file.
+    network.on("Network.responseReceivedExtraInfo", ({ requestId, statusCode }) => {
+      if (object.has(requestId) && statusCode === 304) validated.add(object.get(requestId));
+    });
+    await network.send("Network.enable");
+    page.on("request", request => {
+      const url = request.url();
+      if (url.startsWith(game + "/_shared/")) shared.add(url);
+      if (url.includes("/deck/scenery/")) scenery.add(url);
+      if (url.endsWith("/deck/bremner.glb")) failures.push("requested monolithic game model");
+    });
+  }
+  async function detail(city) {
+    await page.waitForFunction(() => {
+      const stats = document.querySelector(".road-view")?.dataset;
+      return +stats?.sceneryTiles > 0 && +stats.sceneryPending === 0;
+    }, null, { timeout: 60000 });
+    const { sceneryTiles, sceneryBytes, sceneryErrors } = await page.locator(".road-view").evaluate(v => ({ ...v.dataset }));
+    assert.equal(sceneryErrors, "0");
+    assert(+sceneryBytes <= 36 * 1024 * 1024);
+    const prefix = game + (city === "toronto" ? "/" : "/worlds/" + city + "/") + "deck/scenery/";
+    assert(scenery.has(prefix + "index.json"));
+    assert([...scenery].some(url => url.startsWith(prefix + "core.")));
+    const index = await (await page.request.get(prefix + "index.json")).json();
+    assert(+sceneryTiles < index.tiles.length);
+    const transferred = await page.evaluate(() => performance.getEntriesByType("resource")
+      .filter(entry => entry.name.includes("/deck/scenery/"))
+      .reduce((total, entry) => total + entry.transferSize, 0));
+    console.log(city, sceneryTiles + "/" + index.tiles.length, "tiles,", sceneryBytes, "decoded detail bytes,", transferred, "map bytes transferred");
+  }
   page.on("pageerror", e => failures.push(e.message));
   page.on("websocket", s => {
     if (new URL(s.url()).pathname === "/drive") failures.push("unexpected multiplayer socket");
@@ -56,6 +95,7 @@ try {
     assert.equal(driver.number, number);
     const world = page.locator('[data-testid="world"]');
     assert.equal(await world.getAttribute("data-city"), region.build);
+    await detail(city);
     await world.focus();
     await page.keyboard.down("w");
     await page.waitForFunction(() => Number(document.querySelector('[data-testid="speed"]').textContent) > 15);
@@ -73,13 +113,31 @@ try {
     const toronto = page.waitForResponse(r => r.url() === game + "/api/world-ready", { timeout: 120000 });
     await page.locator("#drive").click();
     assert.equal((await toronto).status(), 204);
+    await detail("toronto");
     await snapshot("toronto");
+    const { bounds } = await (await page.request.get(game + "/deck/district.json")).json();
+    const before = scenery.size;
+    const road = { name: "University Avenue", x: -1469.515, z: -274.935, bounds };
+    const { open, teleport } = await dropPin(page, road, false);
+    await teleport.click();
+    await open.waitFor({ state: "hidden" });
+    await page.waitForFunction(({ x, z }) => {
+      const [a, b] = document.querySelector('[data-testid="city-pose"]').textContent.split(",").map(Number);
+      return Math.hypot(x - a, z - b) < 30;
+    }, road);
+    await detail("toronto");
+    assert(scenery.size > before, "teleport did not fetch destination tiles");
+    await snapshot("toronto-arrival");
+    assert(shared.size > 0 && validated.size > 0, "expected shared assets to revalidate across cities");
+    console.log("verified cross-city 304s for", validated.size, "shared files");
     await page.goto(hub + "/account", { waitUntil: "domcontentloaded" });
     await expectChoices(page);
     await page.locator("#signout").click();
     await expectSignIn(page);
     assert.equal(await profile(), null);
     assert.equal((await page.request.get(game + "/worlds/calgary/app.wasm")).status(), 403);
+    assert.equal((await page.request.get([...shared][0])).status(), 403);
+    assert.equal((await page.request.get([...scenery][0])).status(), 403);
     console.log("Toronto launch, profile, sign-out and revocation passed");
   } else {
     await expectSignIn(page);

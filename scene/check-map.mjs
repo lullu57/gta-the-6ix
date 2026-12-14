@@ -64,7 +64,7 @@ const painted = (page) =>
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
   );
 
-async function dropPin(page, road, regional) {
+export async function dropPin(page, road, regional) {
   const open = page.locator(regional ? ".journey[open]" : '.atlas[aria-expanded="true"]');
   const control = (name) =>
     page.locator(regional ? '.journey [data-do="' + name + '"]' : '.map-tools [data-map="' + name + '"]');
@@ -265,19 +265,21 @@ async function check(browser, port, mobile = false) {
   }
 }
 
-const ports = process.argv
-  .slice(2)
-  .flatMap((arg) => arg.split(","))
-  .map(Number);
-for (const port of ports) assert.ok(Number.isInteger(port) && port > 0 && port < 65536, "invalid port");
-const browser = await chromium.launch({
-  args: ["--use-angle=metal", "--disable-background-timer-throttling", "--disable-renderer-backgrounding"],
-});
-try {
-  for (const port of ports.length ? ports : [8765, 8775, 8785, 8795, 8805, 8815]) {
-    const city = await check(browser, port);
-    if (city === "beirut-drive") await check(browser, port, true);
+if (import.meta.main) {
+  const ports = process.argv
+    .slice(2)
+    .flatMap((arg) => arg.split(","))
+    .map(Number);
+  for (const port of ports) assert.ok(Number.isInteger(port) && port > 0 && port < 65536, "invalid port");
+  const browser = await chromium.launch({
+    args: ["--use-angle=metal", "--disable-background-timer-throttling", "--disable-renderer-backgrounding"],
+  });
+  try {
+    for (const port of ports.length ? ports : [8765, 8775, 8785, 8795, 8805, 8815]) {
+      const city = await check(browser, port);
+      if (city === "beirut-drive") await check(browser, port, true);
+    }
+  } finally {
+    await browser.close();
   }
-} finally {
-  await browser.close();
 }

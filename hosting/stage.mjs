@@ -2,6 +2,9 @@ import { copyFile, mkdir, readdir, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { packMedia } from "./pack-media.mjs";
 import { checkRuntime } from "../scene/editions/runtime.mjs";
+import { packShared } from "./shared-pack.mjs";
+import { stageScenery } from "./stage-scenery.mjs";
+import { regions } from "./worlds.js";
 import { stageTrailer } from "./trailer.mjs";
 import { stageWorlds } from "./stage-worlds.mjs";
 
@@ -61,10 +64,18 @@ for (const name of ["index.html", "play/index.html", "deck/bremner.glb", "app.wa
   if (!files.has(name)) throw Error("incomplete build, missing " + name);
 }
 await stageWorlds(assets);
+for (const prefix of ["", ...Object.keys(regions).map(slug => "worlds/" + slug)]) {
+  await stageScenery(join(assets, prefix, "deck"));
+}
+const shared = await packShared(assets);
 const media = await packMedia(assets);
-// keep the unchunked model and trailer outside the directory watched by wrangler dev.
+// a bucket release is valid only after uploading this build's exact manifest.
+for (const mode of ["local", "remote"]) {
+  await rm(join(import.meta.dir, ".wrangler-r2-" + mode + ".jsonc"), { force: true });
+}
 await rm(published, { recursive: true, force: true });
 await rename(assets, published);
 await Bun.write(join(build, "media.json"), JSON.stringify(media));
+await Bun.write(join(build, "shared.json"), JSON.stringify(shared));
 await Bun.write(join(build, "landing.json"), JSON.stringify(landing));
-console.log("staged", files.size, "files including", Object.keys(media));
+console.log("staged", Object.keys(media).length, "media streams and", Object.keys(shared.objects).length, "shared assets");

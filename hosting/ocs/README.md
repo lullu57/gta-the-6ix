@@ -23,6 +23,8 @@ In [public/index.html](public/index.html), find `id="next-title"` and change “
 
 Repeat that staging step after each frontend change. [stage.mjs](stage.mjs) rebuilds `ocs/.build/assets/` from source and turns the template’s waitlist links into six playable city links. Edit the source files, since staging replaces the output directory each time.
 
+[fingerprint.mjs](fingerprint.mjs) gives each static dependency a filename containing the first 24 hex digits of its SHA-256 digest. Staging updates the imports and CSS references before hashing the entry points, then updates the HTML links. Only these versioned files are immutable for one year. The HTML and original asset names revalidate, and the player profile stays private and uncached.
+
 ## Where to edit
 
 | Change | Source |
@@ -41,7 +43,7 @@ The tour pairs the city cards, the `cities` array in `app.js` and the `route` ar
 
 ## Check your change
 
-From `hosting/`, run `bun test ocs/worker.test.mjs` for routing, asset and form tests, or `bun test` for the full hosting suite. In the browser, tab to the globe and use the arrow keys to visit cities. Test the night view and check the request form with an empty field and a sample address. Include desktop and phone screenshots in a pull request for a visual change.
+From `hosting/`, run `bun test ocs/` for routing, fingerprints, caching and forms, or `bun test` for the full hosting suite. In the browser, tab to the globe and use the arrow keys to visit cities. Test the night view and check the request form with an empty field and a sample address. Include desktop and phone screenshots in a pull request for a visual change.
 
 The optional [browser checks](check.mjs) use Playwright from `.exact/checkout/`. Follow the [Exact setup](../../README.md#run-a-local-game) through setting `EXACT`, then run `bun exact.mjs --help` at the repository root to link the checkout. From `hosting/`, install the matching browsers once and run the checks while the local hub is running.
 
@@ -52,6 +54,8 @@ BROWSER=webkit bun ocs/check.mjs http://127.0.0.1:9182
 ```
 
 The Chromium check saves screenshots under `ocs/.build/shots/`. The checks submit synthetic requests only to `http://127.0.0.1:9182` and simulate submissions for other origins. After a globe design change, run [`bun ocs/poster.mjs`](poster.mjs) from `hosting/` with the latest globe staged to regenerate the static fallback image. Stage again to preview the new image.
+
+The browser checks cover scrolling to the cards, opening `/#next` directly, reduced motion and the static poster when WebGL is unavailable. To inspect transfer sizes in the Network panel, leave the browser cache enabled. A fresh visit to `/` should show the globe poster without city artwork. On a return visit, only the page and `/api/player` should reach the network until you scroll or open a dialog.
 
 ## Test both sites together
 
