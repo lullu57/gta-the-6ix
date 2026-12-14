@@ -101,6 +101,24 @@ try {
   await shot("drive");
   const gas = await center("#gas");
   const wheel = await center("#wheel", 2);
+  const checkHandbrake = async (above) => {
+    const button = await page.locator("#handbrake").boundingBox();
+    const target = await center(above);
+    assert(
+      button.y > target.y && button.x < target.x && target.x < button.x + button.width,
+      "handbrake below " + above,
+    );
+  };
+  await checkHandbrake("#gas");
+  const handbrake = await center("#handbrake");
+  await touch("touchStart", wheel);
+  const turning = { ...wheel, x: wheel.x + 50 };
+  await touch("touchMove", turning);
+  await touch("touchStart", turning, handbrake);
+  await eventually(() => frames.at(-1).brake && frames.at(-1).x > 0.45);
+  await shot("handbrake");
+  await touch("touchEnd");
+  await eventually(() => !frames.at(-1).brake && frames.at(-1).x === 0);
   const width = await page.locator("#wheel").evaluate((el) => el.clientWidth);
   await touch("touchStart", gas);
   await touch("touchStart", gas, wheel);
@@ -148,6 +166,7 @@ try {
     );
   await tilt(0);
   await checkMode("tilt", "Tilt to steer");
+  await checkHandbrake("#wheel");
   await tilt(20);
   await eventually(() => frames.at(-1).x > 0.7 && frames.at(-1).x < 0.74);
   await shot("tilt");
@@ -155,6 +174,7 @@ try {
   await eventually(() => frames.at(-1).x === -1);
   await page.tap("#touch");
   await checkMode("touch", "Drag to steer");
+  await checkHandbrake("#gas");
   await eventually(() => frames.at(-1).x === 0);
 
   await touch("touchStart", gas);
@@ -279,9 +299,15 @@ try {
         }),
       );
       assert(!overflow, name + " buttons should fit at " + width);
+      if (name === "drive") await checkHandbrake("#gas");
       await shot(name + width);
     }
   }
+  send("drive", { flightEnabled: false });
+  await mode("drive");
+  assert(await page.isHidden(".plane-switch.street"));
+  await checkHandbrake("#gas");
+  await shot("drive-no-flight");
   await page.tap("#options");
   await page.tap("#disconnect");
   await eventually(() => !paired);

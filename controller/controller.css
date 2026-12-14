@@ -266,6 +266,13 @@ footer button {
 footer .plane-switch {
   color: var(--accent);
 }
+/* keep the handbrake under the free thumb when the left thumb steers. */
+[data-mode="drive"] #panel:has(#touch[aria-pressed="true"]) #handbrake {
+  order: 1;
+}
+[data-mode="drive"] #panel:has(#touch[aria-pressed="true"]) .plane-switch {
+  order: -1;
+}
 #flight-rate {
   display: flex;
   width: clamp(156px, 23vw, 220px);
