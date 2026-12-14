@@ -41,6 +41,8 @@ const signs = {
   aquarium: ["Ripley’s   AQUARIUM OF CANADA", "#143864", "#d8e1e5", 6],
   banner: ["TORONTO", "#fafaff", "#093273", 0.4],
   parking: ["P", "#1e704e", "#fff", 0.68],
+};
+const streetNames = {
   bremner: ["Bremner  Blvd", "#fff", "#13558b", 4.6],
   rees: ["Rees  St", "#fff", "#13558b", 4.6],
   simcoe: ["Lower Simcoe  St", "#fff", "#13558b", 4.6],
@@ -74,7 +76,7 @@ for (const [name, label] of Object.entries({
   navywharf: "Navy Wharf Ct",
   harbour: "Harbour St",
 }))
-  signs[name] = [label, "#fff", "#13558b", 4.6];
+  streetNames[name] = [label, "#fff", "#13558b", 4.6];
 for (let i = 5; i <= 9; i++) signs["gate" + i] = ["GATE   " + i, "#fff", "#0d326c", 4.6];
 
 function lettering([text, ink, background, ratio], height = 256) {
@@ -141,6 +143,12 @@ function lettering([text, ink, background, ratio], height = 256) {
       ctx.fillText(text, w * 0.5, h * 0.72, w * 0.89);
     }
   });
+}
+
+export function streetNameMap(name) {
+  const map = lettering(streetNames[name]);
+  map.flipY = true;
+  return map;
 }
 
 // a warm, lit display behind the mall's dark curtain wall.
@@ -591,6 +599,7 @@ export function applyMaterials(model, maps, citySigns) {
   model.traverse((mesh) => {
     if (!mesh.isMesh) return;
     const name = mesh.material.name;
+    if (streetNames[name] && !settings[name]) settings[name] = { map: lettering(streetNames[name]) };
     if (name.startsWith("nyroad_")) {
       const label = name
         .slice(7)

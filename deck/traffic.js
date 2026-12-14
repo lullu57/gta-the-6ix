@@ -245,14 +245,15 @@ const paints = [0xf3f6f8, 0x355682, 0xf3f0ea, 0x273949, 0x89817c, 0xa03939, 0xab
 );
 const crossover = [0xc12a30, 0x9aacbc, 0x272a30, 0xecdfba, 0x1b4263, 0xa2221d].map((t) => new T.Color(t));
 
-export function createTraffic(scene, district, cars, trafficData, services) {
+export function createTraffic(scene, district, cars, trafficData, services, signals) {
   let fleet = [];
   const streetCapacity = 32;
   const elevatedCapacity = place.key === "toronto-drive" ? 32 : 0;
   const expressway = elevatedCapacity && gardinerFlow(elevatedCapacity);
   const capacity = streetCapacity + elevatedCapacity;
-  const baked = scene.getObjectByName("green");
-  const heads = signalHeads(baked?.geometry?.attributes.position);
+  // regional editions can still have their signal housings in the city mesh.
+  const baked = signals?.heads.length ? null : scene.getObjectByName("green");
+  const heads = signals?.heads.length ? signals.heads : signalHeads(baked?.geometry?.attributes.position);
   const flow = trafficFlow(district.roads, trafficData.sites, heads, streetCapacity, services);
   const root = new T.Object3D();
   root.name = "traffic";
@@ -287,7 +288,7 @@ export function createTraffic(scene, district, cars, trafficData, services) {
     lensMaterial,
     Math.max(1, heads.length * 3),
   );
-  if (heads.length) baked.visible = false;
+  if (baked && heads.length) baked.visible = false;
   const amber = batch(new T.BoxGeometry(0.095, 0.063, 0.039), lensMaterial);
   const amberLight = new T.Color(0xffa50d);
   const red = new T.Color(0xff2824),
@@ -313,7 +314,8 @@ export function createTraffic(scene, district, cars, trafficData, services) {
   let contacts = 0;
   let seconds = 0,
     count = 0,
-    lastSignal = -1;
+    lastSignal = -1,
+    lastPower;
   function update(pose, dt, flight, hour, people, trams, closedRoad, camera) {
     seconds += dt;
     const streets = closedRoad ? [] : flow.update(pose, dt, flight, hour, people, trams);
@@ -329,10 +331,12 @@ export function createTraffic(scene, district, cars, trafficData, services) {
     tag.material.color.setScalar(0.33 - 0.18 * lights);
     for (const mesh of meshes) if (mesh !== signalMesh) mesh.count = 0;
     const signalTick = Math.floor(seconds * 10);
-    if (lastSignal !== signalTick) {
+    if (lastSignal !== signalTick || lastPower !== signals?.revision) {
       lastSignal = signalTick;
+      lastPower = signals?.revision;
       signalMesh.count = 0;
       for (const head of heads) {
+        if (head.disabled) continue;
         const { x, y, z, dx, dz, color } = head;
         if ((x - (flight || pose).x) ** 2 + (z - (flight || pose).z) ** 2 > 420 * 420) continue;
         obj.position.set(x - 0.018 * dx, y, z - 0.018 * dz);
@@ -422,7 +426,7 @@ export function createTraffic(scene, district, cars, trafficData, services) {
   scene.add(root);
   function dispose() {
     scene.remove(root);
-    if (heads.length) baked.visible = true;
+    if (baked && heads.length) baked.visible = true;
     for (const mesh of meshes) {
       mesh.geometry.dispose();
       if (mesh.material.isMeshBasicMaterial) mesh.material.map?.dispose();

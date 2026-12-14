@@ -224,6 +224,14 @@ function mount(world) {
       look.title = viewName + " (T)";
     }
 
+    // cut power before traffic and the signal lenses advance this frame.
+    if (lastBroken !== damage) {
+      if (lastBroken && !damage.startsWith(lastBroken)) props.sync("");
+      const hits = props.sync(damage);
+      if (hits && !replay) sound.crash(pose);
+      renderer.shadowMap.needsUpdate = true;
+      lastBroken = damage;
+    }
     const { eye, fleet, active: peopleMoving } = transit.update(
       driver,
       dt,
@@ -249,13 +257,6 @@ function mount(world) {
     }
     trees?.(flight || eye);
     if (mobile) parking.detail(camera.position);
-    if (lastBroken !== damage) {
-      if (lastBroken && !damage.startsWith(lastBroken)) props.sync("");
-      const hits = props.sync(damage);
-      if (hits && !replay) sound.crash(pose);
-      renderer.shadowMap.needsUpdate = true;
-      lastBroken = damage;
-    }
     const flying = props.update(driver, dt);
     if (wasMoving && !props.active) renderer.shadowMap.needsUpdate = true;
     wasMoving = Boolean(props.active);
@@ -892,6 +893,7 @@ function mount(world) {
       streetClearance(district, { parking, radius: 0.28 }),
     );
     transit = cityTransit(view, scene, renderer, cars, district, transitAssets, {
+      signals: props.signals,
       signal,
       focus,
       schedule,

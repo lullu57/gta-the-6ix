@@ -22,7 +22,7 @@ export function cityTransit(view, scene, renderer, cars, district, assets, contr
   // the cockpit also renders the traffic behind us into the mirrors.
   const trafficCamera = (camera) => (mobile && view.dataset.camera !== "driver" ? camera : null);
   if (!assets) {
-    const traffic = createTraffic(scene, district, cars, { sites: [] }, []);
+    const traffic = createTraffic(scene, district, cars, { sites: [] }, [], controls.signals);
     return {
       active: false,
       underground: () => false,
@@ -40,7 +40,7 @@ export function cityTransit(view, scene, renderer, cars, district, assets, contr
   const { signal, focus, schedule, clock, sound, home, rig } = controls;
   const rail = createTrams(scene, renderer, routes, sound);
   const subway = createSubway(scene, metro);
-  const traffic = createTraffic(scene, district, cars, volumes, routes.services);
+  const traffic = createTraffic(scene, district, cars, volumes, routes.services, controls.signals);
   const world = view.parentNode;
   const css = document.createElement("link");
   css.rel = "stylesheet";

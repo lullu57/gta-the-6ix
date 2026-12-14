@@ -1128,6 +1128,36 @@ mod tests {
     }
 
     #[test]
+    fn a_signal_resists_a_tap_but_leaves_no_solid_pole_after_a_crash() {
+        if super::super::location::REGIONAL {
+            return;
+        }
+        let (id, &[x, z, r, _]) = PROPS
+            .iter()
+            .enumerate()
+            .find(|(_, p)| p[3] == 1.3 && p[0] == -16.14 && p[1] == -326.5)
+            .unwrap();
+        let pole = Vec2::new(x, z);
+        for speed in [2., 15.] {
+            let mut driver = Driver {
+                position: pole + Vec2::Y * (AXLE + CAR_RADIUS + r + 0.001),
+                heading: 0.,
+                velocity: -Vec2::Y * speed,
+                ..Driver::default()
+            };
+            driver.step(Vec2::Y, false, false, 1. / 60.);
+            if speed < 3. {
+                assert!(driver.broken.is_empty());
+                assert_eq!(driver.knocked_down[id], 0);
+            } else {
+                assert!(driver.broken.starts_with(&format!("{id},")));
+                assert!(driver.velocity.y < -10.);
+                assert!(contact(pole, CAR_RADIUS, &driver.knocked_down).is_none());
+            }
+        }
+    }
+
+    #[test]
     fn walking_and_low_speed_taps_cannot_knock_down_a_lamp() {
         let (id, &[x, z, r, _]) = PROPS.iter().enumerate().find(|(_, p)| p[3] == 1.).unwrap();
         let lamp = Vec2::new(x, z);
