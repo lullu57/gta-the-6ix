@@ -5,10 +5,10 @@
 <h1 align="center">Open City Streets</h1>
 <p align="center">An open-source browser game where you can drive, race and fly through real cities.</p>
 <p align="center">
-  <strong><a href="https://opencitystreets.com/">Play now</a></strong> ·
-  <a href="https://playthe6ix.com/media/trailer.mp4">Watch the 28-second trailer</a> ·
-  <a href="CONTRIBUTING.md">Build your own city</a> ·
-  <a href="#run-a-local-game">Run locally</a>
+  <strong><a href="https://opencitystreets.com/">Play&nbsp;now</a></strong> ·
+  <a href="https://playthe6ix.com/media/trailer.mp4">Watch&nbsp;the&nbsp;28-second&nbsp;trailer</a> ·
+  <a href="CONTRIBUTING.md">Build&nbsp;your&nbsp;own&nbsp;city</a> ·
+  <a href="#run-a-local-game">Run&nbsp;locally</a>
 </p>
 
 ## Pick a city
@@ -17,16 +17,16 @@ One driver account takes you to all six cities. Play solo in any of them, or mee
 
 <table>
   <tr>
-    <td width="50%"><a href="https://opencitystreets.com/toronto"><img src="launch/public/media/flight.webp" alt="A jet banking past the CN Tower at dusk in the Toronto trailer"><br><strong>Toronto</strong></a> · Fly past the CN Tower</td>
-    <td width="50%"><a href="https://opencitystreets.com/calgary"><img src="docs/screenshots/calgary.webp" alt="A red coupe on the Trans-Canada Highway with the Rockies in the distance"><br><strong>Calgary</strong></a> · Head west toward the Rockies</td>
+    <td valign="top" width="50%"><a href="https://opencitystreets.com/toronto"><img src="launch/public/media/flight.webp" alt="A jet banking past the CN Tower at dusk in the Toronto trailer"><br><strong>Toronto</strong></a> · Fly past the CN Tower</td>
+    <td valign="top" width="50%"><a href="https://opencitystreets.com/calgary"><img src="docs/screenshots/calgary.webp" alt="A red coupe on the Trans-Canada Highway with the Rockies in the distance"><br><strong>Calgary</strong></a> · Head west toward the Rockies</td>
   </tr>
   <tr>
-    <td><a href="https://opencitystreets.com/new-york"><img src="docs/screenshots/new-york.jpg" alt="The neon billboards of Times Square from the driver's seat"><br><strong>New York</strong></a> · Cruise Times Square at night</td>
-    <td><a href="https://opencitystreets.com/beirut"><img src="docs/screenshots/beirut.jpg" alt="A passenger jet over the Mediterranean on approach to Beirut"><br><strong>Beirut</strong></a> · Fly along the Corniche</td>
+    <td valign="top"><a href="https://opencitystreets.com/new-york"><img src="docs/screenshots/new-york.jpg" alt="The neon billboards of Times Square from the driver's seat"><br><strong>New York</strong></a> · Cruise Times Square at night</td>
+    <td valign="top"><a href="https://opencitystreets.com/beirut"><img src="docs/screenshots/beirut.jpg" alt="A passenger jet over the Mediterranean on approach to Beirut"><br><strong>Beirut</strong></a> · Fly along the Corniche</td>
   </tr>
   <tr>
-    <td><a href="https://opencitystreets.com/san-francisco"><img src="docs/screenshots/san-francisco.jpg" alt="The Golden Gate Bridge seen through the windshield"><br><strong>San Francisco</strong></a> · Cross the Golden Gate Bridge</td>
-    <td><a href="https://opencitystreets.com/dubai"><img src="docs/screenshots/dubai.jpg" alt="Street view of the Burj Khalifa between downtown towers"><br><strong>Dubai</strong></a> · Drive toward the Burj Khalifa</td>
+    <td valign="top"><a href="https://opencitystreets.com/san-francisco"><img src="docs/screenshots/san-francisco.jpg" alt="The Golden Gate Bridge seen through the windshield"><br><strong>San Francisco</strong></a> · Cross the Golden Gate Bridge</td>
+    <td valign="top"><a href="https://opencitystreets.com/dubai"><img src="docs/screenshots/dubai.jpg" alt="Street view of the Burj Khalifa between downtown towers"><br><strong>Dubai</strong></a> · Drive toward the Burj Khalifa</td>
   </tr>
 </table>
 
