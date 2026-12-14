@@ -12,7 +12,7 @@ The [hosted trailer](https://playthe6ix.com/media/trailer.mp4) plays Drakeâ€™s â
 
 The public site includes an interactive multiplayer preview at `/#multiplayer`. Switch between Ace and River to see the two illustrated views of the Gardiner. **Watch trailer** opens the gameplay film without requiring sign-in.
 
-Share [the city waitlist](https://playthe6ix.com/#cities) to let visitors choose New York, San Francisco, Dubai or Beirut, or suggest a city. Signups require the same-origin Worker and its [private waitlist database](../hosting/README.md#city-waitlist). The standalone static preview only shows the form.
+Share [the city picker](https://opencitystreets.com/#next) to play any of the six cities. The [city request form](https://playthe6ix.com/#request) is for new destinations. Requests go to the same-origin Worker and its [private database](../hosting/README.md#city-waitlist). The standalone static preview only shows the form.
 
 Share [Claim your username](https://playthe6ix.com/#claim) to open the name checker directly. Availability is public. Claiming or changing a name requires a verified account and confirmation. Standalone previews link to the hosted site for claims. Use the local Worker in [the hosting guide](../hosting/README.md) to test real claims with simulated accounts.
 

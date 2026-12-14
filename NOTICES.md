@@ -26,6 +26,8 @@ The following regional notes give the sources, licenses, modifications and requi
 | Beirut and Lebanon | [Beirut Urban Lab, CNRS and OpenStreetMap](scene/beirut/README-sources.md), [regional map](scene/beirut/region/README-sources.md), [terrain and satellite imagery](scene/lebanon/README-sources.md) |
 | Dubai | [Downtown](scene/dubai/README-sources.md), [regional map, imagery and Copernicus WorldDEM-30 obligations](scene/dubai/region/README-sources.md) |
 | San Francisco | [City](scene/sf/README-sources.md), [Bay Area](scene/sf/region/README-sources.md) |
+| Calgary | [City](scene/calgary/README-sources.md), [landmarks](scene/calgary/landmark-sources.md), [regional map](scene/calgary/region/README-sources.md), [terrain](scene/calgary/region/terrain-sources.md) |
+| Open City Streets globe | [Natural Earth land and lake data](hosting/ocs/world/land-data/README.md) |
 
 If you operate your own deployment, check the terms for the optional live [weather](https://open-meteo.com/en/terms) and [aircraft](https://www.adsb.lol/) services separately.
 
@@ -43,6 +45,6 @@ The three clips under `deck/ambience` use excerpts from these Toronto field reco
 
 - The Vector GT and Vector R adapt Car Concept by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See the [vehicle credits and modifications](deck/vehicle-credits.txt) and [upstream exclusions](https://github.com/KhronosGroup/glTF-Sample-Assets/blob/main/Models/CarConcept/LICENSE.md).
 - The Mint sedan and crossover and the Poly Haven textures and environments are [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The [asset list](README.md#data-and-assets) links to the originals.
-- [Archivo](launch/public/fonts/archivo-license.txt), [Mr Dafoe](launch/public/fonts/mr-dafoe-license.txt) and [Anton](launch/concepts/anton-license.txt) carry their respective SIL Open Font License notices.
+- [Archivo](launch/public/fonts/archivo-license.txt), [Mr Dafoe](launch/public/fonts/mr-dafoe-license.txt), [Anton](launch/concepts/anton-license.txt), [Fredoka](hosting/ocs/public/fonts/fredoka-license.txt) and [Nunito](hosting/ocs/public/fonts/nunito-license.txt) carry their respective SIL Open Font License notices.
 - The [launch artwork and film credits](launch/README.md#map-and-film) describe how the illustrations, game footage and effects were made. The MIT license does not cover the project's standalone artwork, audio, videos, wordmark or branding. For permission to reuse those materials beyond existing rights, [contact Rami Maalouf](https://www.linkedin.com/in/rami-m).
 - Names, logos, crests and trademarks belong to their respective owners. This independent game is not affiliated with or endorsed by the public agencies, transit operators or other brands depicted.
