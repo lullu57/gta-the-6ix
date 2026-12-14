@@ -39,6 +39,8 @@ In Calgary, drive south on Centre Street toward Calgary Tower. Stop at the start
 
 Press **O** in San Francisco and choose **Golden Gate Bridge** for the drive north to Marin, or **Bay Bridge** for the lower deck toward Oakland. **Golden Gate south** and **Bay Bridge west** start on the return carriageways. Treasure Island and Yerba Buena Island have road access. The island menu offers flyovers of Alcatraz and Angel Island. See the [city survey](../sf/README-sources.md) and [regional sources](../sf/region/README-sources.md).
 
+For the East Bay, choose **Oakland** for City Hall, **Fox Theater** for the marquee on Telegraph Avenue or **Jack London Square** for the waterfront. Try **Lake Merritt** at night to see the lights along the shore. In Berkeley, choose **Campanile View** to see the tower from Bowditch Street or **Sather Tower** to start nearby. To walk through campus, choose **UC Berkeley** and **Drive here**. Press **E** to get out, then hold **W** to cross Bancroft Way and follow the brick walk through Sproul Plaza and Sather Gate. Zoom in on the atlas for paths and building names.
+
 For a hill start in San Francisco, open **O**, choose a street and select **Drive here**. **Lombard Street** starts just above the brick switchbacks. **Hyde Street** follows the cable car tracks toward the water. Choose **Painted Ladies** for the row of seven houses beside Alamo Square, or **Filbert Street**, **Pacific Heights** and **Potrero Hill** for steeper descents. Braking distance depends on the slope. The car holds its position when you come to a stop.
 
 In Dubai, open **O**, select **E11 · Marina interchange** and choose **Drive here**. **D67 · Three-level flyover** and **Hessa · Loop ramp** put you on elevated approaches. Use **N** to select **Night** and **C** to change your view. In Manhattan, head south through Times Square or walk from Radio City along West 50th Street to the rink.
@@ -109,6 +111,8 @@ bun scene/dubai/check-highways.mjs
 bun scene/sf/check-bridges.mjs
 bun scene/sf/check-hills.mjs
 bun scene/sf/check-hills.mjs --descent  # steer through all eight Lombard Street bends
+bun scene/sf/check-hills.mjs --east-bay  # drive the east bay starts and check touch controls at night
+bun scene/sf/check-hills.mjs --campus-walk  # walk from telegraph avenue through sather gate
 bun scene/check-map.mjs                 # road picks across all six local games
 bun scene/editions/visit.mjs nyc         # garage, roof, transit and a complete time trial
 bun scene/editions/journey.mjs nyc full  # boarding, takeoff, landing and regional travel

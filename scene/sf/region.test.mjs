@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { campus } from "./deck/campus.js";
+import { oakland } from "./deck/oakland.js";
 
 const binary = (path) => Bun.file(import.meta.dir + "/" + path);
 const world = JSON.parse(
@@ -107,6 +109,57 @@ test("the regional skyline and the detailed mesh leave both bridge decks open", 
   expect(blocked).toEqual([]);
 });
 
+function segmentsFor(links) {
+  const segments = links.map(([r, k]) => {
+    const [name, width, layer, one, p] = world.roads[r];
+    const [x, z, u, v] = p.slice(k, k + 4);
+    return { x, z, u, v, name, width, layer, one };
+  });
+  expect(segments.every((s) => Number.isFinite(s.v) && s.layer === 0)).toBe(true);
+  return segments;
+}
+
+function clearOfLots(lots, a, b, margin) {
+  for (const [x, z, w, d, , angle] of lots) {
+    if (Math.abs(a - x) + Math.abs(b - z) > w + d + 2 * margin) continue;
+    const c = Math.cos(angle),
+      s = Math.sin(angle);
+    if (
+      Math.abs((a - x) * c + (b - z) * s) < w / 2 + margin &&
+      Math.abs((b - z) * c - (a - x) * s) < d / 2 + margin
+    )
+      return false;
+  }
+  return true;
+}
+
+function checkStarts(labels, segments, lots) {
+  for (const label of labels) {
+    expect(world.driveStarts[label], label).toHaveLength(3);
+    const [a, b, heading] = world.driveStarts[label];
+    const pins = world.places.filter(([name]) => name === label);
+    expect(pins, label).toHaveLength(1);
+    const [, pinX, pinZ] = pins[0];
+    const dx = Math.sin(heading),
+      dz = -Math.cos(heading);
+    const connected = segments.some(({ x, z, u, v, width, one }) => {
+      if (!(x === pinX && z === pinZ) && !(u === pinX && v === pinZ)) return false;
+      const l = Math.hypot(u - x, v - z),
+        t = ((a - x) * (u - x) + (b - z) * (v - z)) / (l * l);
+      if (t < 0 || t > 1 || Math.hypot(x + (u - x) * t - a, z + (v - z) * t - b) > width / 2 - 1)
+        return false;
+      const alignment = ((u - x) * dx + (v - z) * dz) / l;
+      const right = (b - z) * dx - (a - x) * dz;
+      return right > 0 && (one ? alignment : Math.abs(alignment)) > 0.999;
+    });
+    expect(connected, label + " is off the road or facing oncoming traffic").toBe(true);
+    // sample the chase camera, spawn and first stretch with room for the whole car.
+    const distance = label === "Lombard Street" ? 10 : label === "UC Berkeley" ? 18 : 38;
+    for (let m = -6; m <= distance; m += 2)
+      expect(clearOfLots(lots, a + m * dx, b + m * dz, 2.5), label + " obstructed at " + m + " m").toBe(true);
+  }
+}
+
 test("hill streets keep the seven painted houses, the block alignments and connected drive starts", () => {
   const { homes, links } = world.hills;
   expect(homes.length).toBeGreaterThan(3000);
@@ -116,37 +169,116 @@ test("hill streets keep the seven painted houses, the block alignments and conne
     expect(row[i][0] - row[i - 1][0]).toBeGreaterThan(6.5);
     expect(Math.abs(row[i][5] - row[i - 1][5])).toBeLessThan(0.02);
   }
-  const segments = links.map(([r, k]) => {
-    const [name, width, layer, one, p] = world.roads[r];
-    const [x, z, u, v] = p.slice(k, k + 4);
-    return { x, z, u, v, name, width, layer, one };
-  });
-  expect(segments.every((s) => Number.isFinite(s.v) && s.layer === 0)).toBe(true);
+  const segments = segmentsFor(links);
   expect(
     segments.filter((s) => s.name === "Lombard Street" && s.one && s.z > 1848 && s.z < 1994),
   ).toHaveLength(27);
-  expect(Object.keys(world.driveStarts)).toHaveLength(6);
-  for (const [label, [a, b, heading]] of Object.entries(world.driveStarts)) {
-    const dx = Math.sin(heading),
-      dz = -Math.cos(heading);
-    const connected = segments.some(({ x, z, u, v, width, one }) => {
-      const l = Math.hypot(u - x, v - z),
-        t = ((a - x) * (u - x) + (b - z) * (v - z)) / (l * l);
-      if (t < 0 || t > 1 || Math.hypot(x + (u - x) * t - a, z + (v - z) * t - b) > width / 2 - 1)
-        return false;
-      const alignment = ((u - x) * dx + (v - z) * dz) / l;
-      return (one ? alignment : Math.abs(alignment)) > 0.999;
-    });
-    expect(connected, label + " is off the road or facing oncoming traffic").toBe(true);
-    expect(world.places.some(([name]) => name === label)).toBe(true);
-    for (const [x, z, w, d, , angle] of homes) {
-      if (Math.abs(a - x) + Math.abs(b - z) > 50) continue;
-      const c = Math.cos(angle),
-        s = Math.sin(angle);
-      const separated =
-        Math.abs((a - x) * c + (b - z) * s) > w / 2 + 2.5 ||
-        Math.abs((b - z) * c - (a - x) * s) > d / 2 + 2.5;
-      expect(separated, label + " overlaps a residence").toBe(true);
+  checkStarts(
+    ["Filbert Street", "Hyde Street", "Pacific Heights", "Potrero Hill", "Painted Ladies", "Lombard Street"],
+    segments,
+    homes,
+  );
+});
+
+test("east bay atlas starts follow their pinned roads and clear the collision footprints", () => {
+  const { links, lots } = world.eastBay;
+  checkStarts(
+    [
+      "Oakland",
+      "Fox Theater",
+      "Lake Merritt",
+      "Jack London Square",
+      "Berkeley",
+      "Telegraph Avenue",
+      "UC Berkeley",
+      "Campanile View",
+      "Sather Tower",
+    ],
+    segmentsFor(links),
+    lots,
+  );
+});
+
+test("the east bay replaces regional boxes with detailed lots and landmark collisions", () => {
+  const { lots } = world.eastBay;
+  const generic = new Set(world.buildings.map(([x, z]) => x + "," + z));
+  expect(lots.filter(([x]) => x < -5000).length).toBeGreaterThan(1000);
+  expect(lots.filter(([x]) => x > -5000).length).toBeGreaterThan(3000);
+  expect(
+    lots.every(
+      ([x, z, w, d, h, a]) =>
+        [x, z, w, d, h, a].every(Number.isFinite) && Math.min(w, d, h) > 0 && !generic.has(x + "," + z),
+    ),
+  ).toBe(true);
+  const landmarks = lots.filter((lot) => lot.length === 6);
+  for (const [x, z] of [
+    [-1256.7, -10956.9],
+    [-1561.3, -11139],
+    [-8664.7, -12257.9],
+    [-8678.3, -12111.5],
+  ])
+    expect(landmarks.filter(([a, b]) => a === x && b === z)).toHaveLength(1);
+  // four piers flank the walk through sather gate. keep its central passage open.
+  expect(landmarks.filter(([x, z]) => Math.hypot(x + 8462.7, z + 12110.2) < 11)).toHaveLength(4);
+  expect(clearOfLots(lots, -8462.7, -12110.2, 2.5)).toBe(true);
+});
+
+test("the plaza walk reaches the gate and the landmark signs stay with their collision footprints", () => {
+  const { lots } = world.eastBay;
+  const landmarks = lots.filter((lot) => lot.length === 6);
+  const signs = new Map();
+  const context = {
+    height: elevation,
+    face() {},
+    tree() {},
+    sign(a, b, c, d, text) {
+      const x = (a[0] + b[0]) / 2,
+        z = (a[2] + b[2]) / 2;
+      signs.set(text, [x, z]);
+      // the porticos and the theatre marquee project beyond the main walls.
+      if (text !== "C" && text !== "SATHER GATE") expect(clearOfLots(landmarks, x, z, 4.5), text).toBe(false);
+    },
+  };
+  oakland(context);
+  campus(context);
+  for (const label of ["CITY HALL", "LIVE TONIGHT", "UC BERKELEY", "SPROUL HALL", "SATHER GATE"])
+    expect(signs.has(label), label).toBe(true);
+  const [x, z, heading] = world.driveStarts["UC Berkeley"];
+  const [gateX, gateZ] = signs.get("SATHER GATE");
+  const reach = Math.hypot(gateX - x, gateZ - z);
+  const dx = Math.sin(heading),
+    dz = -Math.cos(heading);
+  expect(Math.hypot(x + reach * dx - gateX, z + reach * dz - gateZ)).toBeLessThan(3);
+  for (let m = 0; m < reach + 12; m += 2)
+    expect(clearOfLots(lots, x + m * dx, z + m * dz, 1.5), "campus walk at " + m + " m").toBe(true);
+});
+
+test("lake merritt keeps its shoreline and the campus and lakeside walks stay on land", () => {
+  const { lake, paths, lawns, trees, lots } = world.eastBay;
+  const valid = (p, count) => p.length >= count * 2 && p.length % 2 === 0 && p.every(Number.isFinite);
+  expect(valid(lake, 3)).toBe(true);
+  let twiceArea = 0;
+  for (let i = 0, j = lake.length - 2; i < lake.length; j = i, i += 2)
+    twiceArea += lake[j] * lake[i + 1] - lake[i] * lake[j + 1];
+  expect(Math.abs(twiceArea) / 2).toBeGreaterThan(580000);
+  expect(Math.abs(twiceArea) / 2).toBeLessThan(650000);
+  function inLake(x, z) {
+    let inside = false;
+    for (let i = 0, j = lake.length - 2; i < lake.length; j = i, i += 2) {
+      const a = lake[i + 1],
+        b = lake[j + 1];
+      if (a > z !== b > z && x < lake[i] + ((z - a) * (lake[j] - lake[i])) / (b - a)) inside = !inside;
     }
+    return inside;
   }
+  expect(paths.filter(([, p]) => p[0] < -5000).length).toBeGreaterThan(1000);
+  expect(paths.filter(([, p]) => p[0] > -5000).length).toBeGreaterThan(500);
+  for (const [width, p] of paths) {
+    expect(width >= 1.2 && width <= 8 && valid(p, 2)).toBe(true);
+    for (let i = 0; i < p.length; i += 2) expect(inLake(p[i], p[i + 1])).toBe(false);
+  }
+  expect(lawns.length).toBeGreaterThan(200);
+  expect(lawns.every((p) => valid(p, 3))).toBe(true);
+  expect(trees.length).toBeGreaterThan(400);
+  expect(trees.every(([x, z]) => !inLake(x, z) && clearOfLots(lots, x, z, 1))).toBe(true);
 });

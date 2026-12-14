@@ -1,14 +1,31 @@
-// drive the actual packaged hill starts via the atlas and sample game state.
+// drive the packaged hill or east bay starts via the atlas and sample game state.
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { chromium } from "../../.exact/checkout/node_modules/playwright-core/index.mjs";
 
+const walk = process.argv.includes("--campus-walk");
+const eastBay = walk || process.argv.includes("--east-bay");
+const descent = process.argv.includes("--descent");
+assert.ok(!eastBay || !descent, "--descent is only available for Lombard Street");
+const starts = eastBay
+  ? [
+      "Oakland",
+      "Fox Theater",
+      "Lake Merritt",
+      "Jack London Square",
+      "Berkeley",
+      "Telegraph Avenue",
+      "UC Berkeley",
+      "Campanile View",
+      "Sather Tower",
+    ]
+  : ["Filbert Street", "Hyde Street", "Pacific Heights", "Potrero Hill", "Painted Ladies", "Lombard Street"];
+const touchStarts = eastBay ? ["Oakland", "Fox Theater", "Lake Merritt", "UC Berkeley"] : ["Hyde Street"];
 const browser = await chromium.launch({
   args: ["--use-angle=metal", "--disable-background-timer-throttling", "--disable-renderer-backgrounding"],
 });
 const base = process.env.SF_URL || "http://127.0.0.1:8805/";
 const errors = [];
-const descent = process.argv.includes("--descent");
 
 // follow the surveyed bends with keyboard input. the car stays under normal
 // driving physics for the entire descent, including the approach from hyde.
@@ -95,7 +112,7 @@ async function drive(mobile) {
   await page.goto(base);
   await page.locator(".events").waitFor({ timeout: 90000 });
   await page.locator(".loading").waitFor({ state: "hidden", timeout: 60000 });
-  const { driveStarts, bends } = await page.evaluate(async () => {
+  const { driveStarts, bends } = await page.evaluate(async (descent) => {
     const res = await fetch("./deck/world.json.gz");
     const bytes = await res.blob();
     const magic = new Uint8Array(await bytes.slice(0, 2).arrayBuffer());
@@ -104,6 +121,7 @@ async function drive(mobile) {
         ? bytes.stream().pipeThrough(new DecompressionStream("gzip"))
         : bytes.stream();
     const { driveStarts, roads } = await new Response(stream).json();
+    if (!descent) return { driveStarts };
     const start = driveStarts["Lombard Street"].slice(0, 2);
     const [, width, , , line] = roads.find(
       ([name, , , one, p]) =>
@@ -113,18 +131,25 @@ async function drive(mobile) {
         Math.hypot(start[0] - p[0], start[1] - p[1]) < 35,
     );
     return { driveStarts, bends: { start, line, width } };
-  });
-  assert.equal(Object.keys(driveStarts).length, 6);
+  }, descent);
   if (!mobile) {
     await world.focus();
     await page.keyboard.press("h");
   }
-  for (const [name, [x, z, heading]] of Object.entries(driveStarts)) {
-    if (mobile && name !== "Hyde Street") continue;
+  for (const name of mobile ? touchStarts : starts) {
     if (descent && name !== "Lombard Street") continue;
-    const id = mobile ? "touch-hill" : name.split(" ")[0].toLowerCase();
-    if (mobile) await page.locator(".journey-open").tap();
-    else {
+    if (walk && name !== "UC Berkeley") continue;
+    assert.ok(driveStarts[name], "packaged survey is missing " + name);
+    const [x, z, heading] = driveStarts[name];
+    const id = eastBay
+      ? (mobile ? "touch-east-bay-" : "east-bay-") + name.toLowerCase().replaceAll(" ", "-")
+      : mobile
+        ? "touch-hill"
+        : name.split(" ")[0].toLowerCase();
+    if (mobile) {
+      await page.locator(".quick-menu").tap();
+      await page.locator('.city-menu [data-item="atlas"]').tap();
+    } else {
       await world.focus();
       await page.keyboard.press("o");
     }
@@ -139,6 +164,37 @@ async function drive(mobile) {
     await shot(id);
     if (mobile) continue;
     await world.focus();
+    if (walk) {
+      await page.keyboard.press("e");
+      await page.keyboard.down("w");
+      try {
+        // walk the full plaza in one straight line from the driver’s door.
+        for (const [target, key] of [
+          [-8375, "sproul"],
+          [-8440, "gate"],
+          [-8475, "through"],
+        ]) {
+          await page.waitForFunction(
+            (target) => {
+              const [x, , , , , , walking] = document
+                .querySelector('[data-testid="city-pose"]')
+                .textContent.split(",")
+                .map(Number);
+              return walking === 1 && x < target;
+            },
+            target,
+            { timeout: 55000 },
+          );
+          const [x, z] = await pose();
+          assert.ok(Math.abs(z + 12110.2 + (x + 8462.7) * 0.1667) < 4, "off the plaza at " + key);
+          await shot("campus-" + key);
+          console.log(key, x, z);
+        }
+      } finally {
+        await page.keyboard.up("w");
+      }
+      continue;
+    }
     if (descent) {
       const { elapsed, worst } = await world.evaluate(descend, bends);
       await shot("lombard-finish");
@@ -161,7 +217,7 @@ async function drive(mobile) {
             .map(Number);
           return Math.hypot(a - x, b - z) > d;
         },
-        { x, z, d: name === "Lombard Street" ? 10 : 38 },
+        { x, z, d: name === "Lombard Street" ? 10 : name === "UC Berkeley" ? 18 : 38 },
         { timeout: 12000 },
       );
     } finally {
@@ -176,7 +232,7 @@ async function drive(mobile) {
 }
 try {
   await drive(false);
-  if (!descent) await drive(true);
+  if (!descent && !walk) await drive(true);
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
