@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { packMedia } from "./pack-media.mjs";
 import { packShared } from "./shared-pack.mjs";
 import { serveShared } from "./shared-store.js";
-import { prepareShared } from "./upload-shared.mjs";
+import { bucketAssets, prepareShared } from "./upload-shared.mjs";
 import { worldPages } from "./worlds.js";
 
 let root, assets;
@@ -160,6 +160,22 @@ for (const storage of ["assets", "r2"]) {
     expect(await (await request(model, { Range: "bytes=2-4" })).text()).toBe("345");
   });
 }
+
+test("a bucket release omits duplicate files and preserves parts used outside the bucket", async () => {
+  const { media, shared } = await withAudio();
+  const song = shared.aliases["/deck/radio/song.mp3"];
+  const [omitted, retained] = media[song].parts;
+  media["/media/local.mp3"] = { parts: [retained] };
+  await Bun.write(join(root, "media.json"), JSON.stringify(media));
+  await put("/deck/scenery/1.glb.gz", "detail");
+  await bucketAssets(root);
+  const published = path => Bun.file(join(root, "bucket-assets", path));
+  expect(await published(omitted).exists()).toBe(false);
+  expect(await published(shared.aliases["/deck/model.glb"]).exists()).toBe(false);
+  expect(await published("/deck/scenery/1.glb.gz").text()).toBe("detail");
+  expect(await published(retained).bytes()).toEqual(await file(retained).bytes());
+  expect(await file(omitted).exists()).toBe(true);
+});
 
 test("a missing object in a bound bucket fails closed", async () => {
   const build = await withAudio();

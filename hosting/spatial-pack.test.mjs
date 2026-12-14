@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { GLTFLoader } from "../deck/three.js";
 import { packScenery } from "./spatial-pack.mjs";
+import { stageScenery } from "./stage-scenery.mjs";
 
 let deck;
 const staged = name => Bun.file(join(deck, "scenery", name));
@@ -86,6 +87,23 @@ function triangles(scene) {
   }
   return records.sort();
 }
+
+test("a staged build provides independent compressed files without the monolith", async () => {
+  const file = Bun.file(join(deck, "bremner.glb"));
+  await Bun.write(file, fixture());
+  const before = triangles(await load(file));
+  await stageScenery(deck);
+  const index = await staged("index.json").json();
+  expect(await file.exists()).toBe(false);
+  const after = [];
+  for (const item of [{ file: index.core }, ...index.tiles]) {
+    expect(item.file).toMatch(/\.[a-f0-9]{20}\.glb\.gz$/);
+    const bytes = Bun.gunzipSync(await staged(item.file).bytes());
+    if (item.bytes) expect(bytes.length).toBe(item.bytes);
+    after.push(...triangles(await load(new Blob([bytes]))));
+  }
+  expect(after.sort()).toEqual(before);
+});
 
 test("the game loader sees the same triangles, material names and lookup geometry after streaming", async () => {
   const file = Bun.file(join(deck, "bremner.glb"));

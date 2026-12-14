@@ -69,7 +69,10 @@ for (const prefix of ["", ...Object.keys(regions).map(slug => "worlds/" + slug)]
 }
 const shared = await packShared(assets);
 const media = await packMedia(assets);
-// keep the unchunked model and trailer outside the directory watched by wrangler dev.
+// a bucket release is valid only after uploading this build's exact manifest.
+for (const mode of ["local", "remote"]) {
+  await rm(join(import.meta.dir, ".wrangler-r2-" + mode + ".jsonc"), { force: true });
+}
 await rm(published, { recursive: true, force: true });
 await rename(assets, published);
 await Bun.write(join(build, "media.json"), JSON.stringify(media));

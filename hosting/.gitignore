@@ -1,4 +1,5 @@
 .build/
 .wrangler/
+.wrangler-r2-*.jsonc
 .dev.vars*
 *.secret*
