@@ -33,7 +33,7 @@ test("account screens stay private and use only first-party scripts", async () =
 test("sign-in remembers each map start without preselecting a mode", async () => {
   for (const scene of [
     "flight", "yonge", "union", "drift", "bitondos", "uoft", "tmu", "lake-devo",
-    "allan-gardens", "queens-park", "berczy", "harbourfront", "hto",
+    "allan-gardens", "queens-park", "berczy", "harbourfront", "hto", "front", "st-george", "city-hall", "kensington",
   ]) {
     const next = "/play/?start=" + scene;
     const redirect = await visit("/play?start=" + scene);

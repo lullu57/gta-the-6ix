@@ -199,6 +199,55 @@ function driverIdentity(player, draft, callbackURL, edition, memberSince) {
   else remember("");
 }
 
+function startingPoints({ next, spawns }) {
+  const picker = el("start-picker");
+  const trigger = el("spawn");
+  const list = el("start-list");
+  function choose(path) {
+    const target = path + (path.includes("?") ? "&" : "?") + "online=";
+    el("drive").href = target + "0";
+    el("join").href = target + "1";
+    if (!spawns) return;
+    const spot = spawns.find(s => s.path === path);
+    el("spawn-title").textContent = spot.title;
+    trigger.hidden = false;
+    for (const button of list.children)
+      button.setAttribute("aria-pressed", String(button.value === path));
+  }
+  choose(next);
+  if (!spawns) return;
+  trigger.onclick = () => {
+    // load the small game views only if the player opens the picker.
+    if (!list.childElementCount) {
+      for (const spot of spawns) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.value = spot.path;
+        if (spot.id !== undefined) {
+          const image = document.createElement("img");
+          image.alt = "";
+          image.src = "/media/starts/" + (spot.id || "bremner") + ".jpg";
+          button.append(image);
+        }
+        const title = document.createElement("strong");
+        title.textContent = spot.title;
+        const street = document.createElement("small");
+        street.textContent = spot.street;
+        button.append(title, street);
+        button.onclick = () => {
+          choose(spot.path);
+          picker.close();
+        };
+        list.append(button);
+      }
+      choose(next);
+    }
+    picker.showModal();
+    list.querySelector('[aria-pressed="true"]').focus();
+  };
+  el("start-close").onclick = () => picker.close();
+}
+
 function account(state) {
   const next = state.next;
   const callbackURL = "/account/?next=" + encodeURIComponent(next);
@@ -236,9 +285,7 @@ function account(state) {
     document.title = "Choose how to play | The 6ix";
     el("member").hidden = false;
     driverIdentity(state.player, draft, callbackURL, state.edition, state.memberSince);
-    const target = next + (next.includes("?") ? "&" : "?") + "online=";
-    el("drive").href = target + "0";
-    el("join").href = target + "1";
+    startingPoints(state);
     el("signout").onclick = async () => {
       if (await request("sign-out", {}, "Couldn’t sign out. Try again.")) {
         remember("");

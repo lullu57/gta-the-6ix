@@ -832,7 +832,7 @@ function mount(world) {
     function visit(site, onFoot = Boolean(site.walk)) {
       const road = localArrival(site.road);
       if (!road) return;
-      if (!onFoot) return teleport(site.walk ? road : { ...road, site });
+      if (!onFoot) return teleport(site.walk || !site.facade ? road : { ...road, site });
       const [x, z] = site.walk;
       const [tx, tz] = site.facade;
       teleport({ ...road, site, visit: { x, z, heading: Math.atan2(tx - x, z - tz) } });

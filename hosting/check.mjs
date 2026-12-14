@@ -141,6 +141,23 @@ async function check() {
   await signInLocally(game, { next: start });
   await checkProjectLinks(game, true);
   await shot(game, "choices");
+  stage = "choose a Toronto start for both solo and online";
+  const picker = game.locator("#start-picker");
+  await game.locator("#spawn").click();
+  await game.waitForFunction(() => {
+    const images = [...document.querySelectorAll("#start-list img")];
+    return images.length === 9 && images.every(image => image.naturalWidth > 0);
+  });
+  await shot(game, "starting-points");
+  await picker.locator('button[value="/play/?start=city-hall"]').click();
+  await expectChoices(game, "/play/?start=city-hall");
+  await game.locator("#spawn").click();
+  await game.keyboard.press("Escape");
+  await expectChoices(game, "/play/?start=city-hall");
+  await game.locator("#spawn").click();
+  await picker.locator('button[value="/play/?start=yonge"]').click();
+  await expectChoices(game, start);
+  stage = "launch solo at Yonge and Dundas";
   await game.locator("#drive").click();
   try {
     stage = "initialize the game interface";

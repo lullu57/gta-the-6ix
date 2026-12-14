@@ -137,7 +137,7 @@ export function eventBoard(root, scene, state, profile, controls) {
       <div class="detail-copy"><button type="button" class="all-events">‹ All places</button>
       <div class="event-tag">${icon(symbols.place)} ${site.subtitle}</div>
       <h2>${site.title}</h2>
-      <p>${site.walk ? "Explore on foot with your car parked nearby, or start on the street." : "Start in the car facing the landmark."} Set GPS to drive there from your current location.</p></div>
+      <p>${site.walk ? "Explore on foot with your car parked nearby, or start on the street." : "Start in the car on a nearby street."} Set GPS to drive there from your current location.</p></div>
       <div class="detail-actions place-actions">
       ${site.walk ? '<button type="button" class="play-event walk-here">On foot</button>' : ""}
       <button type="button" class="drive-here ${site.walk ? "" : "play-event"}">Drive here</button>

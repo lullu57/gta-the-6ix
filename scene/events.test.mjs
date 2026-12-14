@@ -60,6 +60,26 @@ test("every event has a distinct road grid facing forward and ordered checkpoint
   expect(() => cityEvents(() => null)).toThrow(/disconnected event/i);
 });
 
+test("the starting grid offers nine distinct drivable locations with preview images", async () => {
+  const arrive = districtArrivals(district);
+  const positions = new Set();
+  expect(place.spawns[0].id).toBe("");
+  for (const { id } of place.spawns) {
+    const start = place.starts.find(s => s.id === id);
+    if (id) {
+      expect(start.road).toBeDefined();
+      expect(start.station || start.departure || start.site?.walk).toBeUndefined();
+    }
+    const [x, z] = place.start;
+    const road = id ? arrive(start.road) : { x, z };
+    positions.add([road.x, road.z].join());
+    const image = new URL("../launch/public/media/starts/" + (id || "bremner") + ".jpg", import.meta.url);
+    expect(await Bun.file(image).exists()).toBeTrue();
+  }
+  expect(positions.size).toBe(9);
+  expect(positions.size).toBe(place.spawns.length);
+});
+
 test("every place has a connected road, with clear walking viewpoints near the parked car", () => {
   const arrive = districtArrivals(district);
   const clear = districtClearance(district);

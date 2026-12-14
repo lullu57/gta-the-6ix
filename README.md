@@ -129,6 +129,8 @@ Touch works over local HTTP. Use a trusted network because HTTP traffic is unenc
 
 ## Exploring Toronto
 
+After signing in, select **Change** beside **Start at** to preview nine starting points. Choose a location, then **Play solo** or **Play online**. The default is the CN Tower on Bremner Boulevard. The other street starts are Yonge & Dundas, Nathan Phillips Square, Harbourfront, the Distillery District, Union Station, Kensington Market, U of T and TMU. Shared links to a flight, subway or walking spot keep that start unless you choose another.
+
 Press **M** or tap the minimap, then choose **Places**. Use **Set GPS** to drive the route or **Drive here** to start nearby. **On foot** puts you at a viewpoint and leaves the car on the nearest selected street. Choose **Drive here** at the same place to get back in the car.
 
 Visit [Front Campus](https://playthe6ix.com/play/?start=uoft), [TMU’s Student Learning Centre](https://playthe6ix.com/play/?start=tmu), [Lake Devo and Kerr Hall](https://playthe6ix.com/play/?start=lake-devo), [Queen’s Park](https://playthe6ix.com/play/?start=queens-park), [Allan Gardens](https://playthe6ix.com/play/?start=allan-gardens), [Berczy Park](https://playthe6ix.com/play/?start=berczy), [Harbourfront Centre](https://playthe6ix.com/play/?start=harbourfront) and [HTO Park](https://playthe6ix.com/play/?start=hto). These are modelled exteriors. Campus paths and gardens are approximations.

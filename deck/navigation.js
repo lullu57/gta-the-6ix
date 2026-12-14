@@ -6,15 +6,12 @@ import { mobile } from "./mobile.js";
 import { eventColor } from "./events.js";
 import { spatialGrid } from "./spatial.js";
 import { flightChart } from "./flight-deck.js";
-import { shortName as abbreviate, eaton } from "./routes.js";
+import { shortName as abbreviate } from "./routes.js";
 const landmarks = place.landmarks ?? [
-  [...eaton, "Eaton Centre"],
   [-209, -357, "CN Tower"],
   [-92, -192, "Rogers Centre"],
   [-53.11, -1179.74, "Island ferry"],
   ...approaches.map(({ x, z, name }) => [x, z, name]),
-  [-1118.77, -2557.4, "Distillery"],
-  [-1568.6, 854.67, "Kensington"],
   ...place.sights.map(({ road, label, title }) => [road.x, road.z, label ?? title]),
   [-3020.84, 183.1, "ROM"],
   [-897.44, -1640.67, "St. Lawrence"],
