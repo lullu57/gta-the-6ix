@@ -64,6 +64,7 @@ test("the hub serves its own files, keeps conditional requests and drops private
   ]) {
     const response = await visit(path + "?tracking=example", { headers }, env);
     expect(await response.text()).toBe(path === "/" ? "/index.html" : path);
+    expect(response.headers.get("Cache-Control")).toBe("public, no-cache");
     const policy = response.headers.get("Content-Security-Policy");
     expect(policy).toContain("script-src 'self';");
     expect(policy).toContain("media-src 'self' https://playthe6ix.com;");
@@ -71,6 +72,36 @@ test("the hub serves its own files, keeps conditional requests and drops private
     expect(policy).not.toContain("unsafe-inline");
   }
   expect(await (await visit("/", { method: "HEAD", headers }, env)).text()).toBe("");
+});
+
+test("only existing fingerprinted files are immutable, never the page, profile or arbitrary query versions", async () => {
+  const hash = "a35fb90f9cdaf57cf42db31a";
+  const paths = ["/globe.js", "/app.js", "/cities.js", "/styles.css", "/favicon.svg", "/media/planet.webp", "/fonts/fredoka.woff2", "/media/trailer.vtt"];
+  const hashed = paths.map(path => path.replace(".", "." + hash + "."));
+  const env = { ASSETS: { fetch: async (url, { headers }) => {
+    if (!hashed.includes(url.pathname) && !paths.includes(url.pathname)) return new Response(null, { status: 404 });
+    return headers.has("If-None-Match") ? new Response(null, { status: 304 }) : new Response(url.pathname);
+  } } };
+  for (const [i, path] of hashed.entries()) {
+    const response = await visit(path, {}, env);
+    expect(await response.text()).toBe(path);
+    const cache = "public, max-age=31536000, immutable";
+    expect(response.headers.get("Cache-Control")).toBe(cache);
+    const conditional = await visit(path, { headers: { "If-None-Match": "same" } }, env);
+    expect(conditional.status).toBe(304);
+    expect(conditional.headers.get("Cache-Control")).toBe(cache);
+    const mutable = await visit(paths[i] + "?v=" + hash, {}, env);
+    expect(mutable.headers.get("Cache-Control")).toBe("public, no-cache");
+    const missing = await visit(path.replace(hash, "0".repeat(24)), {}, env);
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get("Cache-Control")).toContain("no-store");
+  }
+  for (const path of ["/index." + hash + ".html", "/worker." + hash + ".js", "/globe.abcd.js"]) {
+    expect((await visit(path)).status).toBe(404);
+  }
+  const profile = await visit("/api/player", {}, env);
+  expect(await profile.json()).toEqual({ player: null });
+  expect(profile.headers.get("Cache-Control")).toBe("private, no-store");
 });
 
 test("unlisted files, encoded paths, account and game routes never reach storage", async () => {

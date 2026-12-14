@@ -10,6 +10,21 @@ const heading = document.querySelector("#title");
 const description = document.querySelector("#description");
 const opening = { title: heading.innerHTML, text: description.textContent };
 const stops = [...document.querySelectorAll(".destinations a")];
+// keep the artwork on direct links, in dialogs and when scripting is off.
+const grid = document.querySelector(".destinations");
+if (location.hash === "#next" || !window.IntersectionObserver) {
+  grid.classList.add("illustrated");
+} else {
+  const artwork = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    grid.classList.add("illustrated");
+    artwork.disconnect();
+  }, { rootMargin: "0px 0px 480px" });
+  // the shorter static tour would otherwise fetch every card on first paint.
+  if (scrollY) artwork.observe(grid);
+  else window.addEventListener("scroll", () => artwork.observe(grid), { once: true });
+}
+
 const cities = [
   opening,
   {title:"New <em>York.</em>", text:"Trace the edge of Manhattan, weave through Midtown or take in the skyline from the air."},
@@ -106,12 +121,17 @@ function fallback() {
   canvas.hidden = true;
   resize();
 }
-import("./globe.js").then(({mount}) => {
-  world = mount(canvas, marker, motion, go);
+async function loadGlobe() {
+  // use the actual canvas so devices without webgl keep the poster and
+  // skip downloading three.js, without allocating a second gpu context.
+  const context = canvas.getContext("webgl2", {alpha:true, antialias:true, powerPreference:"low-power"});
+  if (!context) return fallback();
+  const {mount} = await import("./globe.js");
+  world = mount(canvas, marker, motion, go, context);
   world.night(document.body.classList.contains("night"));
   world.turn(progress);
   canvas.addEventListener("webglcontextlost", fallback, {once:true});
-}).catch(fallback);
+}
 
 const account = document.querySelector("#account");
 if (account) {
@@ -180,3 +200,4 @@ followBookmark();
 setupCities(() => {
   if (trailer.open) trailer.close();
 }, destinations);
+loadGlobe().catch(fallback);

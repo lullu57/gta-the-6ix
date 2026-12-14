@@ -1,6 +1,7 @@
 import { copyFile, mkdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { stageMusicCaptions } from "../trailer.mjs";
+import { fingerprint } from "./fingerprint.mjs";
 
 const root = import.meta.dir;
 const out = join(root, ".build/assets");
@@ -65,3 +66,4 @@ if (!Bun.argv.includes("--waitlist")) {
     .transform(new Response(await page.text()));
   await Bun.write(page, await html.text());
 }
+await fingerprint(out);

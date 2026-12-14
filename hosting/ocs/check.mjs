@@ -19,6 +19,14 @@ async function check(browser, device, width, height) {
   const email = "ocs-" + device + "@example.org";
   const problems = [];
   const submissions = [];
+  const artwork = new Set();
+  let globeRequests = 0;
+  page.on("request", request => {
+    const { pathname } = new URL(request.url());
+    const image = pathname.match(/^\/media\/(cities|calgary|toronto-day)\./);
+    if (image) artwork.add(image[1]);
+    if (/^\/globe\..*js$/.test(pathname)) globeRequests++;
+  });
   page.on("pageerror", error => problems.push(error.message));
   page.on("response", response => {
     if (response.status() >= 400 && ["document", "script", "stylesheet", "font", "image"].includes(response.request().resourceType())) {
@@ -79,11 +87,26 @@ async function check(browser, device, width, height) {
     await page.keyboard.press("Escape");
     await target.waitFor({ state: "hidden" });
   }
+  async function expectCards() {
+    await page.waitForFunction(() => [...document.querySelectorAll(".destinations .city-art")]
+      .every(card => getComputedStyle(card).backgroundImage.startsWith("url(")));
+    await page.evaluate(() => {
+      const urls = new Set([...document.querySelectorAll(".destinations .city-art")]
+        .map(card => getComputedStyle(card).backgroundImage.slice(4, -1).replace(/^["']|["']$/g, "")));
+      return Promise.all([...urls].map(src => {
+        const image = new Image();
+        image.src = src;
+        return image.decode();
+      }));
+    });
+    assert.deepEqual([...artwork].sort(), ["calgary", "cities", "toronto-day"]);
+  }
 
   await page.goto(origin);
   await page.evaluate(() => Promise.all([...document.images].map(image => image.decode())));
   const globe = page.locator("#globe");
   await page.locator(".model.ready").waitFor();
+  assert.equal(artwork.size, 0, "offscreen cards downloaded on first paint");
   const lighting = page.locator("#lighting");
   const action = page.locator("#action");
   const regional = (await page.locator("#account").count()) > 0;
@@ -125,6 +148,7 @@ async function check(browser, device, width, height) {
   await page.waitForSelector('.stage[data-city="Beirut"]');
   await page.locator(".marker").waitFor();
   await inspect("beirut");
+  await expectCards();
   await page.locator("#forward").click();
 
   await page.locator("#watch").click();
@@ -168,6 +192,40 @@ async function check(browser, device, width, height) {
 
   const expected = { city: requestCity, email, consent: true, website: "" };
   assert.deepEqual(submissions, [expected, expected]);
+
+  // check a direct link on a fresh document, without relying on tour scroll.
+  await page.goto("about:blank");
+  artwork.clear();
+  await page.goto(origin + "/#next");
+  await expectCards();
+  await inspect("cards");
+
+  await page.goto("about:blank");
+  await page.emulateMedia({ reducedMotion:"reduce" });
+  artwork.clear();
+  await page.goto(origin);
+  await page.locator(".model.ready").waitFor();
+  await globe.press("ArrowRight");
+  await page.waitForSelector('.stage[data-city="New York"]');
+  assert.equal(artwork.size, 0);
+  await inspect("reduced");
+
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function(type, ...args) {
+      return type === "webgl2" ? null : getContext.call(this, type, ...args);
+    };
+  });
+  const before = globeRequests;
+  await page.emulateMedia({ reducedMotion:"no-preference" });
+  await page.reload();
+  await page.locator(".stage.still").waitFor();
+  assert.equal(globeRequests, before);
+  assert.equal(await globe.isVisible(), false);
+  assert.equal(artwork.size, 0);
+  await inspect("poster");
+  await page.locator('nav [href="#next"]').click();
+  await expectCards();
   await page.close();
   console.log(device + " passed with " + (origin === local ? "local" : "simulated") + " submissions");
 }

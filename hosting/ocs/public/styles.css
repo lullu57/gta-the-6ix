@@ -108,7 +108,7 @@ h1 em::after {
   right: 0;
   bottom: -.02em;
   height: .12em;
-  background: url("media/swoosh.svg") center / 100% 100% no-repeat;
+  background: url(/media/swoosh.svg) center / 100% 100% no-repeat;
   z-index: -1;
 }
 .stage[data-city="San Francisco"] h1 { font-size: min(7.35vw, 13svh, 136px) }
@@ -152,6 +152,19 @@ h1 em::after {
 }
 #globe { width: 100%; height: 100%; display: block; touch-action: pan-y pinch-zoom; pointer-events: auto; cursor: grab; border-radius: 50% }
 #globe:active { cursor: grabbing }
+/* follow the planet, keeping the focus ring clear of the header and pager. */
+@supports selector(:has(*)) {
+  #globe:focus-visible { outline: none }
+  .model:has(#globe:focus-visible)::before {
+    content: "";
+    position: absolute;
+    inset: 12%;
+    z-index: -1;
+    border: 3px solid var(--blue);
+    border-radius: 50%;
+  }
+  .night .model:has(#globe:focus-visible)::before { border-color: var(--gold) }
+}
 .float-shadow {
   position: absolute;
   top: 50%;
@@ -256,6 +269,9 @@ h2 { font-size: clamp(42px, 4.8vw, 78px); line-height: 1.04 }
 [data-city="Calgary"] .city-art { background: url(/media/calgary.webp) center / cover }
 [data-city="other"] .city-art { background: url(/media/driver-river.webp) 80% 50% / cover }
 [data-city="Toronto"] .city-art { background: url(/media/toronto-day.webp) 75% 50% / cover; height: 101cqh }
+@media (scripting: enabled) {
+  #next:not(:target) .destinations:not(.illustrated) .city-art { background-image: none }
+}
 .destinations a::after, .city-postcard::after {
   content: "";
   position: absolute;

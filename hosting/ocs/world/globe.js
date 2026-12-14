@@ -114,8 +114,8 @@ function flightPath(points, color, dash, thickness) {
   return segments;
 }
 
-export function mount(canvas, marker, motion, go) {
-  const renderer = new THREE.WebGLRenderer({canvas, alpha:true, antialias:true, powerPreference:"low-power"});
+export function mount(canvas, marker, motion, go, context = null) {
+  const renderer = new THREE.WebGLRenderer({canvas, context, alpha:true, antialias:true, powerPreference:"low-power"});
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const scene = new THREE.Scene();
