@@ -8,6 +8,11 @@ mock.module("cloudflare:workers", () => ({ DurableObject: class {} }));
 mock.module("./gate.html", () => ({ default: gate }));
 mock.module("./.build/landing.json", () => ({ default: ["/index.html"] }));
 mock.module("./.build/media.json", () => ({ default: {} }));
+const canonical = "/_shared/" + "a".repeat(64) + ".glb";
+mock.module("./.build/shared.json", () => ({ default: {
+  aliases: { "/deck/car.glb": canonical },
+  objects: { [canonical]: { type: "model/gltf-binary", size: 32, etag: '"' + "a".repeat(64) + '"' } },
+} }));
 const { default: worker } = await import("./worker.js");
 
 const origin = "https://example.test";
@@ -68,7 +73,7 @@ test("regional games require sign-in and never expose their source or another ci
       expect(await entry(await visit(path))).toMatchObject({ player: null, next });
     }
     expect((await visit(next + "index.html")).status).toBe(404);
-    for (const file of ["app.wasm", "deck/bremner.glb", "flights"]) {
+    for (const file of ["app.wasm", "deck/bremner.glb", "deck/scenery/index.json", "flights"]) {
       expect((await visit(next + file)).status).toBe(403);
     }
   }
@@ -76,6 +81,20 @@ test("regional games require sign-in and never expose their source or another ci
   for (const next of ["/worlds/london/", "/worlds/dubai/?online=1", "/worlds/new-york/app.wasm"]) {
     expect((await entry(await visit("/account/?next=" + encodeURIComponent(next)))).next).toBe("/play/");
   }
+});
+
+test("protect shared redirects, canonical keys and scenery with the same play grant", async () => {
+  const login = "__Secure-six-player.session_token=fixture";
+  const auth = await session(new Request(origin, { headers: { Cookie: login } }), env);
+  const qr = (await auth.issue("qr", "q".repeat(32), 120)).split(";")[0];
+  const play = login + "; " + (await auth.issue("play", "verified", 120)).split(";")[0];
+  for (const path of ["/deck/car.glb", canonical, "/deck/scenery/index.json", "/worlds/beirut/deck/scenery/core.glb.gz"]) {
+    expect((await visit(path)).status).toBe(403);
+    expect((await visit(path, qr)).status).toBe(403);
+  }
+  expect((await visit("/deck/car.glb", play)).headers.get("Location")).toBe(canonical);
+  expect((await visit("/deck/scenery/index.json", play)).status).toBe(200);
+  expect((await visit("/_shared/unknown.glb", play)).status).toBe(404);
 });
 
 test("only a signed-in game launch can record a city start", async () => {

@@ -1,7 +1,9 @@
 import gate from "./gate.html";
 import landing from "./.build/landing.json";
 import media from "./.build/media.json";
+import shared from "./.build/shared.json";
 import { serveMedia } from "./media.js";
+import { serveShared } from "./shared-store.js";
 import { session } from "./session.js";
 import { accountOrigin, authenticate, currentPlayer, joinDrive, publicPlayer, usernameRequest } from "./accounts.js";
 import { cityWaitlist } from "./city-waitlist.js";
@@ -91,6 +93,10 @@ async function claim(request, env, auth) {
 }
 
 async function assets(request, env, url, isPublic = false) {
+  if (!isPublic) {
+    const result = await serveShared(request, env, url, shared, media);
+    if (result) return result;
+  }
   if (Object.hasOwn(media, url.pathname)) return serveMedia(request, env.ASSETS, media[url.pathname]);
   if (url.pathname.startsWith("/_parts/") || /%2f|%5c|%25/i.test(url.pathname)) return deny(404);
   if (pages.has(url.pathname)) url.pathname += "index.html";
