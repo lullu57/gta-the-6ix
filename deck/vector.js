@@ -55,14 +55,14 @@ function bake(source) {
     }
   }
   const paint = finish.get("Paint 1 Carmine");
-  paint.metalness = 0.64;
-  paint.roughness = 0.26;
+  paint.metalness = 0.56;
+  paint.roughness = 0.31;
   paint.clearcoat = 1;
-  paint.clearcoatRoughness = 0.09;
+  paint.clearcoatRoughness = 0.065;
   paint.envMapIntensity = 1.45;
   paint.normalScale.setScalar(0.12);
   const glass = finish.get("Glass");
-  glass.envMapIntensity = 1.1;
+  glass.envMapIntensity = 1.25;
   glass.depthWrite = false;
   const brake = finish.get("Brakelight");
   brake.emissive.setHex(0xff1420);

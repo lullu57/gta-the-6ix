@@ -177,6 +177,12 @@ function mount(world) {
     online?.(flight || transit.active || pose.room || replay ? null : pose, timestamp);
     garage?.update(pose, flight || transit.active || replay);
     const driver = replay ? { ...replay.pose, replay: true } : pose;
+    const sky = replay?.weather ?? conditions.kind;
+    driver.sky = sky;
+    driver.cold = replay ? sky === "snow" : conditions.cold;
+    driver.windX = replay ? undefined : conditions.wind?.x;
+    driver.windZ = replay ? undefined : conditions.wind?.z;
+    driver.ambient = Math.min(1, scene.environmentIntensity * 2);
     const damage = replay?.broken ?? broken;
     parking.sync(replay?.parked ?? parked);
     const subject = flight || driver;
@@ -236,7 +242,6 @@ function mount(world) {
       if (view.dataset.raccoons !== String(animals.length)) view.dataset.raccoons = String(animals.length);
     }
     regional?.light(camera, hour, flight);
-    const sky = replay?.weather ?? conditions.kind;
     const precipitation = weather.update(camera, dt, sky, hour, flight, eye);
     if (!flight) {
       const inside = rig.mode === "driver" && !driver.walking && !transit.active;
@@ -430,6 +435,7 @@ function mount(world) {
     label(el(".notice"), message);
     pose = {
       room,
+      sky: conditions.kind,
       damage,
       ...garage?.selection,
       carriageway,

@@ -214,6 +214,8 @@ Press **I** to drive from inside. The cars share an original 3D cockpit with a m
 
 Try a brisk turn under power on Bremner at about 45 to 55 km/h. As the car rotates, ease off the steering and throttle to catch the rear. The six-speed automatic, weight transfer and lateral grip respond to the road surface. A small steering correction stays composed, while a committed corner lets the rear slide. Space locks the rear for a much bigger slide. The gear readout and rev bar share their inputs with the engine sound.
 
+Steer briefly into a slide to help the rear regain grip. On dry pavement the rear tyres leave darker marks and thicker smoke as slip increases. Select **Rain** or **Snow** in the weather menu to see spray or powder instead. In snow or live weather at 6 °C and below, watch for exhaust vapour at idle. Live wind moves the plumes with an estimate of shelter at street level. These effects are local to your car. The renderer shares a 16-puff budget across both tyres and the exhaust.
+
 ### City events
 
 Press **M** to open the map. Select a numbered pin or a name under **Races** or **Jobs**. Choose **Set GPS** to drive there, or start from the event card. Slow down near a start and press **Enter** or tap the prompt to see its details. Hold **W** during the three-second countdown to launch on green.

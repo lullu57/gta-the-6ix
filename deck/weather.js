@@ -83,6 +83,11 @@ const grain = `
 `;
 
 const finish = `
+  #if defined(WHEEL_SNOW) && !defined(PAINT_SNOW)
+    // flecks in the existing aggregate map catch highlights. no extra texture lookup.
+    float stone = clamp((diffuseColor.g - .055) * 5., -.24, .26);
+    roughnessFactor = clamp(roughnessFactor - stone * .42, .4, .85);
+  #endif
   if (snow>.5 || rain>.5) {
     float up = max(0.,dot(normal,viewMatrix[1].xyz));
     vec2 surface = weatherWorld.xz;

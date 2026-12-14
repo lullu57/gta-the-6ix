@@ -10,7 +10,8 @@ const damp = (from, to, rate, dt) => to + (from - to) * Math.exp(-rate * dt);
 
 export function createCameraRig(scene, camera, cars, district, parking, gt, renderer, view) {
   const clearance = streetClearance(district, { parking });
-  const vehicle = createVehicle(scene, cars, camera, gt);
+  const vehicle = createVehicle(scene, cars, camera, gt, { renderer });
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const cockpit = driverView(scene, camera, renderer, view);
   let inSeat = false;
   const hood = driverHood();
@@ -229,8 +230,11 @@ export function createCameraRig(scene, camera, cars, district, parking, gt, rend
     hood.position.set(seatX, road, seatZ);
     hood.rotation.set(slope - suspension.x, -heading, -suspension.z, "YXZ");
     const feel = walking || cinematic || intro || tower || mode === "free" ? 0 : chase ? 0.38 : 0.82;
+    const chatter = !reducedMotion.matches && slip > 0.35 && pace > 4
+      ? Math.sin((pose.ticks ?? 0) * 1.17) * (slip - 0.35) * 0.003
+      : 0;
     const angle =
-      (mode === "free" ? tilt : tilt - close * 0.31 - impact * 0.035) - feel * (suspension.x + 0.009 * shift);
+      (mode === "free" ? tilt : tilt - close * 0.31 - impact * 0.035) - feel * (suspension.x + 0.009 * shift + chatter);
     camera.position.set(seatX + dx * arm, eye + road - incline * arm + impact * 0.055, seatZ + dz * arm);
     if (showcase) {
       const wide = view.clientWidth > 740 || view.clientHeight < 550;

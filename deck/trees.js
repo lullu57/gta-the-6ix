@@ -45,7 +45,9 @@ export function plantTrees(scene, positions, maps) {
         .normalize()
         .multiplyScalar(size);
       const normal = p.clone().sub(centre).normalize().addScaledVector(up, 0.65).normalize();
-      const brightness = 0.72 + random() * 0.75;
+      // bake a cooler underside and warmer sun-facing tips into the existing colours.
+      const exposure = Math.min(1, Math.max(0, (p.y - 3.6) * 0.22 + 0.14 * normal.y));
+      const brightness = (0.72 + random() * 0.75) * (0.64 + 0.54 * exposure);
       const k = points.length / 3;
       for (const [x, y] of [
         [-1, -1],
@@ -54,7 +56,7 @@ export function plantTrees(scene, positions, maps) {
         [-1, 1],
       ]) {
         points.push(...p.clone().addScaledVector(u, x).addScaledVector(v, y).toArray());
-        colours.push(brightness, brightness * 1.09, brightness * 0.86);
+        colours.push(brightness * (0.76 + 0.36 * exposure), brightness * 1.08, brightness * (1.02 - 0.25 * exposure));
         coords.push(x === -1 ? 0.005 : 0.46, y === -1 ? 0.94 : 0.02);
         normals.push(...normal.toArray());
       }
@@ -136,7 +138,9 @@ export function plantTrees(scene, positions, maps) {
     if (!cells.has(key)) cells.set(key, { u, v, items: [] });
     tree.position.set(x, -0.15, z);
     tree.rotation.y = random() * Math.PI * 2;
-    tree.scale.setScalar(0.82 + random() * 0.61);
+    const height = 0.82 + random() * 0.61;
+    const spread = height * (0.95 + 0.14 * Math.sin(x * 13 + z * 7));
+    tree.scale.set(spread, height, spread);
     tree.updateMatrix();
     const matrix = tree.matrix.clone();
     const colour = new T.Color(0.82 + random() * 0.6, 0.82 + random() * 0.26, 0.72 + random() * 0.25);

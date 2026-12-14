@@ -49,6 +49,19 @@ for (const dir of ["", "mobile/"]) {
       const peers = Array.from({ length: 7 }, () => createVehicle(scene, cars, undefined, gt, { remote: true }));
       const [blue, red] = peers;
       drive(local, {});
+      const rear = local.body.parent.children.find(node => node.userData.hub && node.position.z < 0);
+      const locked = rear.userData.hub.rotation.x;
+      drive(local, { speed: 12, slip: 0.8, brake: 1 });
+      expect(rear.userData.hub.rotation.x).toBe(locked);
+      expect(front(local).userData.hub.rotation.x).not.toBe(locked);
+      drive(local, { speed: 12, carHeading: 0.02, slip: 0.5, throttle: 1 });
+      expect(rear.userData.hub.rotation.x).not.toBe(locked);
+      expect(local.body.rotation.z).toBeLessThan(0);
+      local.reset();
+      expect(local.body.rotation.z).toBe(0);
+      drive(local, {});
+      expect(rear.userData.hub.rotation.x).toBe(0);
+      expect(scene.getObjectByName("tyre-mist")).toBeUndefined();
       local.setDriverNumber(1);
       blue.setDriverNumber(846);
       for (const peer of peers) {

@@ -8,6 +8,8 @@ export function createAudio(button, signal) {
     motor,
     exhaust,
     whine,
+    harmonics,
+    tyrePitch,
     metal,
     shatter,
     intake,
@@ -32,6 +34,7 @@ export function createAudio(button, signal) {
   let paused = false;
   let current,
     previous,
+    lastShift = -1,
     nextFoot = 0,
     left = false,
     lastHorn = -1;
@@ -79,16 +82,17 @@ export function createAudio(button, signal) {
     };
     engine = gain();
     exhaust = filter("lowpass", 360, engine);
-    function oscillator(type) {
+    function oscillator(type, target = exhaust) {
       const source = audio.createOscillator();
       source.type = type;
-      source.connect(exhaust);
+      source.connect(target);
       source.start();
       return source;
     }
     motor = oscillator("triangle");
     bass = oscillator("sine");
-    whine = oscillator("triangle");
+    harmonics = gain(exhaust);
+    whine = oscillator("triangle", harmonics);
     const firing = audio.createPeriodicWave(
       new Float32Array(9),
       Float32Array.from([0, 0.92, 0.24, 0.16, 0.08, 0.12, 0.06, 0.04, 0.02]),
@@ -108,7 +112,12 @@ export function createAudio(button, signal) {
       return volume.gain;
     }
     road = noiseBand("lowpass", 620, 0.5);
-    tyres = noiseBand("bandpass", 1440, 9);
+    const tyreVolume = gain();
+    const tyreBand = filter("bandpass", 1440, tyreVolume);
+    tyreBand.Q.value = 7;
+    noise.connect(tyreBand);
+    tyres = tyreVolume.gain;
+    tyrePitch = tyreBand.frequency;
     bump = noiseBand("lowpass", 195, 1.6);
     metal = noiseBand("bandpass", 1720, 2.4);
     shatter = noiseBand("highpass", 3600, 0.8);
@@ -189,6 +198,7 @@ export function createAudio(button, signal) {
       pulse(grit, left ? 0.023 : 0.019, 0.17);
       tone(left ? 94 : 87, 0.032, now, 0.12);
     } else if (inCar(previous) && previous.gear > 0 && p.gear > 0 && previous.gear !== p.gear && speed > 3) {
+      if (p.gear > previous.gear) lastShift = now;
       pulse(shoe, 0.3, 0.11);
       tone(83, 0.054, now, 0.16, "triangle");
     }
@@ -211,6 +221,7 @@ export function createAudio(button, signal) {
     if (p.verticalSpeed !== undefined) {
       previous = p;
       // two blade passes per revolution, a separate low engine note and rushing air.
+      harmonics.gain.setTargetAtTime(1, now, 0.05);
       const pitch = p.jet ? 62 + 115 * p.throttle : 40 + 60 * p.throttle + Math.min(1, speed / 90) * 5;
       motor.frequency.setTargetAtTime(pitch, now, 0.16);
       bass.frequency.setTargetAtTime(pitch * 0.5, now, 0.18);
@@ -232,7 +243,10 @@ export function createAudio(button, signal) {
     const sport = p.vehicle === "gt",
       suv = p.vehicle === "trail";
     const pitch = Math.max(28, (p.rpm * (sport ? 8 : suv ? 4 : 6)) / 120);
-    const load = p.throttle;
+    // unload the engine during an upshift and bring the higher harmonics back under power.
+    const load = p.throttle * Math.min(1, 0.18 + (now - lastShift) * 6);
+    const revs = Math.min(1, p.rpm / 7400);
+    harmonics.gain.setTargetAtTime(0.19 + 0.36 * revs + 0.28 * load, now, 0.04);
     motor.frequency.setTargetAtTime(pitch, now, 0.034);
     bass.frequency.setTargetAtTime(pitch * 0.5, now, 0.04);
     whine.frequency.setTargetAtTime(pitch * (sport ? 1.498 : suv ? 2.007 : 0.991), now, 0.055);
@@ -243,8 +257,12 @@ export function createAudio(button, signal) {
     );
     engine.gain.setTargetAtTime(p.walking ? 0 : 0.016 + 0.023 * load + (0.014 * p.rpm) / 7400, now, 0.065);
     intake.setTargetAtTime(p.walking ? 0 : load * (0.065 + 0.000016 * p.rpm), now, 0.06);
-    road.setTargetAtTime(p.walking ? 0 : Math.min(0.24, speed * 0.008), now, 0.15);
-    tyres.setTargetAtTime(!p.walking && p.slip > 0.18 && speed > 2 ? p.slip * 0.5 : 0, now, 0.045);
+    const wet = p.sky === "rain", powder = p.sky === "snow";
+    const scrub = Math.max(0, (p.slip - 0.12) / 0.88);
+    const squeal = powder ? 0.07 : wet ? 0.23 : 0.5;
+    road.setTargetAtTime(p.walking ? 0 : Math.min(0.24, speed * 0.008) * (wet ? 1.4 : powder ? 0.65 : 1), now, 0.15);
+    tyrePitch.setTargetAtTime((powder ? 480 : wet ? 800 : 1050) + 520 * scrub + Math.min(230, speed * 7), now, 0.06);
+    tyres.setTargetAtTime(!p.walking && speed > 2 ? scrub * squeal : 0, now, 0.045);
     if (p.impact > lastImpact + 0.12) {
       bump.cancelScheduledValues(now);
       bump.setValueAtTime(p.impact * 1.8, now);
