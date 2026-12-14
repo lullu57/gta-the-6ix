@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { checkRuntime } from "../scene/editions/runtime.mjs";
 import { stageWorlds } from "./stage-worlds.mjs";
 import { regions } from "./worlds.js";
 
+const runtime = (await readdir(join(import.meta.dir, "../deck"))).filter(name => /\.(js|css)$/.test(name));
 let folder;
 const source = build => join(folder, build, "target/web-dist");
 const fixture = (build, name, value) => Bun.write(join(source(build), name), value);
@@ -22,10 +24,9 @@ beforeEach(async () => {
       await fixture(build, name, build);
     }
     const assets = [];
-    for (const name of ["hosted.js", "live-air.js", "pause.js", "city.js", "location.js",
-      "bremner.glb", "world.json.gz", "world.bin", "world.webp", "map-sources.txt"]) {
+    for (const name of [...runtime, "bremner.glb", "world.json.gz", "world.bin", "world.webp", "map-sources.txt"]) {
       const path = name === "location.js" ? "../scene/" + id : "../deck";
-      const value = name.endsWith(".js") ? Bun.file(join(import.meta.dir, path, name)) : build;
+      const value = runtime.includes(name) ? Bun.file(join(import.meta.dir, path, name)) : build;
       const bytes = await fixture(build, "deck/" + name, value);
       assets.push({ name: "deck/" + name, bytes });
     }
@@ -59,4 +60,21 @@ test("refuse a different city's build before publishing", async () => {
 test("refuse a stale loopback-only service configuration", async () => {
   await fixture("midtown-drive", "deck/hosted.js", "export const hosted = false;");
   await expect(stage()).rejects.toThrow("stale deck/hosted.js");
+});
+
+for (const name of ["routes.js", "snow-tracks.js", "spatial.js"]) {
+  test("reject outdated " + name + " even when the file size matches", async () => {
+    const bytes = await Bun.file(join(import.meta.dir, "../deck", name)).bytes();
+    bytes[0] ^= 1;
+    await fixture("midtown-drive", "deck/" + name, bytes);
+    await expect(stage()).rejects.toThrow("stale deck/" + name);
+  });
+}
+
+test("toronto also checks the shared scripts against the current source", async () => {
+  const build = "midtown-drive";
+  await fixture(build, "deck/location.js", Bun.file(join(import.meta.dir, "../deck/location.js")));
+  await checkRuntime(source(build));
+  await fixture(build, "deck/routes.js", "old");
+  await expect(checkRuntime(source(build))).rejects.toThrow("stale deck/routes.js");
 });

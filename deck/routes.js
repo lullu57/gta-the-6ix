@@ -1,3 +1,4 @@
+import { spatialGrid } from "./spatial.js";
 import { place } from "./location.js";
 // all distances are metres. local x points south, and local z points west.
 export const start = place.start;
@@ -25,15 +26,18 @@ function projection(a, b, point) {
 }
 
 export function streetGraph(roads) {
-  const nodes = new Map();
+  const nodes = [];
+  const grid = spatialGrid(64);
   function node(point) {
-    const key = point.join(",");
-    if (!nodes.has(key)) nodes.set(key, { point, edges: [] });
-    return nodes.get(key);
-  }
-  function connect(a, b, name) {
-    const length = distance(a.point, b.point);
-    if (length > 0.01) a.edges.push({ next: b, name, length });
+    const [x, z] = point;
+    // Reuse the snap grid for exact point identity. Streets sharing one
+    // endpoint must connect, but nearby points in the same cell stay distinct.
+    for (const n of grid.at(x, z))
+      if (n.point[0] === x && n.point[1] === z) return n;
+    const n = { point, edges: [], order: nodes.length };
+    nodes.push(n);
+    grid.add(x, z, x, z, n);
+    return n;
   }
   for (const { points, name, one } of roads) {
     for (let i = 1; i < points.length; i++) {
@@ -43,8 +47,11 @@ export function streetGraph(roads) {
       const steps = Math.ceil(distance(a, b) / 16);
       for (let j = 1; j <= steps; j++) {
         const to = node(j === steps ? b : between(a, b, j / steps));
-        connect(from, to, name);
-        if (!one) connect(to, from, name);
+        const length = distance(from.point, to.point);
+        if (length > 0.01) {
+          from.edges.push({ next: to, name, length });
+          if (!one) to.edges.push({ next: from, name, length });
+        }
         from = to;
       }
     }
@@ -52,35 +59,45 @@ export function streetGraph(roads) {
   function nearest(point) {
     let best,
       limit = Infinity;
-    for (const n of nodes.values()) {
+    function check(n) {
       const d = distance(n.point, point);
-      if (d < limit) {
+      if (d < limit || (d === limit && n.order < best.order)) {
         best = n;
         limit = d;
       }
     }
+    const [x, z] = point;
+    for (const n of grid.overlap(x - 64, z - 64, x + 64, z + 64)) check(n);
+    // Beyond this radius an unvisited cell could have a closer node.
+    if (limit > 64) for (const n of nodes.values()) check(n);
     return best;
   }
   function leg(from, to) {
     const source = nearest(from),
       end = nearest(to);
+    if (!source || !end) return null;
     const cost = new Map([[source, 0]]),
       previous = new Map(),
-      open = [source],
-      queued = new Set(open);
-    // shortest route over shared street nodes, following one-way carriageways.
-    for (let i = 0; i < open.length; i++) {
-      const current = open[i];
-      queued.delete(current);
+      open = [{ node: source, score: 0, priority: 0 }];
+    // A* with straight-line distance, a lower bound on every street path.
+    // Keep the smallest estimate at the end. Skip superseded entries.
+    while (open.length) {
+      const { node: current, score } = open.pop();
+      if (current === end) break;
+      if (cost.get(current) !== score) continue;
       for (const { next, name, length } of current.edges) {
-        const score = cost.get(current) + length;
-        if (score >= (cost.get(next) ?? Infinity)) continue;
-        cost.set(next, score);
+        const candidate = score + length;
+        if (candidate >= (cost.get(next) ?? Infinity)) continue;
+        cost.set(next, candidate);
         previous.set(next, { node: current, name });
-        if (!queued.has(next)) {
-          open.push(next);
-          queued.add(next);
+        const priority = candidate + distance(next.point, end.point);
+        let lo = 0, hi = open.length;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (open[mid].priority > priority) lo = mid + 1;
+          else hi = mid;
         }
+        open.splice(lo, 0, { node: next, score: candidate, priority });
       }
     }
     if (!cost.has(end)) return null;

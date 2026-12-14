@@ -1,6 +1,7 @@
 import { copyFile, mkdir, readdir, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { packMedia } from "./pack-media.mjs";
+import { checkRuntime } from "../scene/editions/runtime.mjs";
 import { stageTrailer } from "./trailer.mjs";
 import { stageWorlds } from "./stage-worlds.mjs";
 
@@ -32,9 +33,8 @@ async function tree(source, prefix = "") {
 }
 
 // refuse stale local-only builds before replacing the disposable staging directory.
+await checkRuntime(game);
 for (const name of [
-  "hosted.js", "live-air.js", "controller-panel.js", "controllers.css", "location.js", "city.js", "transit.js",
-  "audio.js", "radio.js", "radio.css", "street-audio.js", "traffic.js", "subway.js", "subway-audio.js",
   "ambience/day.mp3", "ambience/night.mp3", "ambience/sidewalk.mp3",
   ...(await readdir(join(root, "deck/radio"))).filter(name => name.endsWith(".mp3")).map(name => "radio/" + name),
 ]) {

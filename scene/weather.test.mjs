@@ -58,6 +58,34 @@ function withCanvas(run) {
   }
 }
 
+test("snow tiles retain lanes crossing a boundary and clear on distant roads", () => {
+  withCanvas((ctx) => {
+    const streets = [
+      { ...road, points: [[-150, -20], [300, -20]] },
+      // Its centreline sits beyond the tile. The tyres on the near side
+      // extend back into the padded area used by the first cell.
+      { ...road, points: [[146, 0], [146, 20]] },
+    ];
+    const tile = snowTracks(streets, 512);
+    const camera = new T.PerspectiveCamera();
+    let submitted;
+    ctx.stroke = function () {
+      if (this.strokeStyle === "#290000") submitted = this.line;
+    };
+    for (const x of [0, 64, -0.5, 1000, 0]) {
+      camera.position.x = x;
+      tile.reset();
+      tile.update(camera, null, 1 / 60);
+      const left = Math.floor(x / 64) * 64;
+      const expected = streets.flatMap(wheelPaths)
+        .filter(([[a], [b]]) => Math.max(a, b) >= left - 80 && Math.min(a, b) < left + 144)
+        .flatMap(([start, end]) => [["move", ...start], ["line", ...end]]);
+      expect(submitted).toEqual(expected);
+    }
+    tile.map.dispose();
+  });
+});
+
 test("fresh tracks stop at teleports, stay put at rest and disappear after thaw", () => {
   withCanvas((ctx) => {
     const tile = snowTracks([road], 512);

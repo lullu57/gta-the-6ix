@@ -75,3 +75,24 @@ test("indexed curb heights match downward rays on overlapping and sloped paths",
       }
   }
 });
+
+test("non-indexed sidewalk tiles preserve heights across negative cells and coarse hash aliases", () => {
+  const geometry = new T.BufferGeometry();
+  const position = [];
+  for (const [centre, height] of [[-128, 0.15], [16256, 0.22]]) {
+    position.push(
+      centre - 65, height, -128, centre + 64, height, -128, centre, height, -64,
+      centre - 65, -1, -128, centre + 64, -1, -128, centre, -1, -64,
+    );
+  }
+  geometry.setAttribute("position", new T.Float32BufferAttribute(position, 3));
+  const path = new T.Mesh(geometry);
+  path.name = "path";
+  const height = surfaceHeight(path);
+  for (const dx of [-16, -0.01, 0, 0.01, 16]) {
+    expect(height(-128 + dx, -128)).toBeCloseTo(0.15);
+    expect(height(16256 + dx, -128)).toBe(0);
+    expect(height(16256 + dx, -128, 0.25)).toBeCloseTo(0.22);
+    expect(height(-128 + dx, -128.001)).toBe(0);
+  }
+});

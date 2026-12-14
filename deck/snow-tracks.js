@@ -1,6 +1,5 @@
 // each lane leaves two broad tracks. match the lane count in the street markings.
 import * as T from "./three.js";
-import { spatialGrid } from "./spatial.js";
 
 export function wheelPaths({ points, width, one }) {
   const lanes = one ? Math.max(1, Math.round(width / 3.6)) : width > 13 ? 4 : 2;
@@ -28,24 +27,44 @@ export function wheelPaths({ points, width, one }) {
 // grid so a stationary set of grooves will not swim beneath a moving car.
 const span = 128;
 function roadIndex(roads) {
-  const grid = spatialGrid(64);
+  // The first snowfall needs a single tile, not every lane in the city.
+  // Keep centreline bounds and expand a road only when a tile touches it.
+  const bounds = roads.map((road) => {
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (const [x, z] of road.points) {
+      x0 = Math.min(x0, x);
+      z0 = Math.min(z0, z);
+      x1 = Math.max(x1, x);
+      z1 = Math.max(z1, z);
+    }
+    const pad = road.width / 2 + 0.79;
+    return { road, x0: x0 - pad, z0: z0 - pad, x1: x1 + pad, z1: z1 + pad };
+  });
   const radius = span / 2 + 16;
-  for (const road of roads) {
-    for (const points of wheelPaths(road)) {
-      for (let i = 1; i < points.length; i++) {
-        const [x, z] = points[i - 1],
-          [u, v] = points[i];
-        grid.add(
-          Math.min(x, u) - radius,
-          Math.min(z, v) - radius,
-          Math.max(x, u) + radius,
-          Math.max(z, v) + radius,
-          [x, z, u, v],
-        );
+  let left, top;
+  const segments = [];
+  return (x, z) => {
+    const u = Math.floor(x / 64) * 64, v = Math.floor(z / 64) * 64;
+    if (left === u && top === v) return segments;
+    left = u;
+    top = v;
+    segments.length = 0;
+    // Include a segment when its padded bounds touch the half-open cell.
+    // Keep road and lane order identical as the camera crosses a boundary.
+    for (const b of bounds) {
+      if (b.x1 < u - radius || b.x0 >= u + 64 + radius ||
+          b.z1 < v - radius || b.z0 >= v + 64 + radius) continue;
+      for (const points of wheelPaths(b.road)) {
+        for (let i = 1; i < points.length; i++) {
+          const [a, c] = points[i - 1], [d, e] = points[i];
+          if (Math.max(a, d) + radius >= u && Math.min(a, d) - radius < u + 64 &&
+              Math.max(c, e) + radius >= v && Math.min(c, e) - radius < v + 64)
+            segments.push([a, c, d, e]);
+        }
       }
     }
-  }
-  return grid;
+    return segments;
+  };
 }
 
 export function snowTracks(roads, size) {
@@ -77,7 +96,7 @@ export function snowTracks(roads, size) {
     ctx.lineCap = "round";
     lanes ??= roadIndex(roads);
     ctx.beginPath();
-    for (const [a, b, c, d] of lanes.at(x, z)) {
+    for (const [a, b, c, d] of lanes(x, z)) {
       ctx.moveTo(a, b);
       ctx.lineTo(c, d);
     }
