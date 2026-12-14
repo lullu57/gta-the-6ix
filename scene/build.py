@@ -1129,15 +1129,24 @@ def lamp(p, angle, side, detailed=False):
     city.prop("lamp", p, angle, side, detailed)
 
 
+signal_sites = []
+
+
 def signals(base, angle, street):
     if not city.clear(base, 0.3) or not track_clear(base):
         return
+    detailed = (-245 < base.x < 95 and -60 < base.y < 640) or (
+        abs(base.y - 910) <= 120 and -1785 < base.x < -1230
+    )
+    if not city.midtown:
+        signal_sites.append((base, angle, street, detailed))
+        return
+
+    # other city exports use their own street label materials.
     add_obstacle(base, 0.2)
     across = -radial(angle)
     forward = radial(angle + tau / 4)
-    if not (-245 < base.x < 95 and -60 < base.y < 640) and (
-        abs(base.y - 910) > 120 or not -1785 < base.x < -1230
-    ):
+    if not detailed:
         tube("steel", base, base + up * 7.45, 0.145, 5, 0.08)
         tube("steel", base + up * 7.18, base + up * 7.1 + across * 7.3, 0.11, 4, 0.065)
         p = base + across * 6.6 + up * 6.25 - forward * 0.22
@@ -1820,6 +1829,10 @@ else:
     streets()
     promenade()
 
+
+# append after the other props to preserve their ids in saved replays.
+for base, angle, street, detailed in signal_sites:
+    city.prop("signal", base, angle, detailed=detailed, sign=street)
 
 for p, angle in city.cars:
     for d in (-1.27, 0, 1.27):

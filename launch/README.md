@@ -1,18 +1,56 @@
 # The 6ix launch page
 
-Double-click **Open The 6ix.command** on the Exact SSD. It opens the landing page on port 8790 and reuses the game on port 8765. If the game is offline, the launcher starts it with the existing play script. Leave the Terminal open during use. The game still works directly at its original address.
+[Play the 6ix](https://playthe6ix.com/) is Toronto’s landing page. Edit its cover, map, multiplayer preview and trailer player in [`launch/public/`](public/). For the globe and six-city picker on [Open City Streets](https://opencitystreets.com/), follow the [city hub guide](../hosting/ocs/README.md).
 
-For development with an existing game server, use the SSD environment and run `bun launch/serve.mjs` from the project root. Set `LAUNCH_PORT` to change the port or `GAME_URL` to point Play now to another running game. Run `bun launch/check.mjs` with the site and game running. Set `SHOTS` to an output folder for desktop and phone screenshots.
+## Run locally
 
-For private review, the loopback server uses `.exact/launch/preview/trailer.mp4` for **Watch trailer** and the download link when the file exists. Use a cut with the same timing as the captions. The static build and hosted site always use `launch/public/media/trailer.mp4`.
+You need only [Bun](https://bun.sh/) and a copy of this repository. Start the preview server from the repository root.
+
+```sh
+bun launch/serve.mjs
+```
+
+Open [the local site](http://127.0.0.1:8790/). Save an edit in `launch/public/` and refresh the browser. The [preview server](serve.mjs) reads the files directly, so you can work without installing game dependencies, building Exact or signing in. Stop it with **Ctrl+C**.
+
+**Play now** redirects to a separate game at `http://127.0.0.1:8765/`. If you want to play, [run the local game](../README.md#run-a-local-game) in a second terminal. Set `LAUNCH_PORT` to change the website port or `GAME_URL` to point at another running game. **More cities** opens the live Open City Streets website.
+
+## Try a first change
+
+In [index.html](public/index.html), find the Union Station button and change `data-action="Ride Line 1"` to `data-action="Board Line 1"`. Keep `data-scene="union"` intact. Open [the local map](http://127.0.0.1:8790/#map), choose **Union Station**, then **Expand preview**. The action on both views should read **Board Line 1** and still link to `/play/?start=union`. Press **Escape** to return to the same selection.
+
+## Where to edit
+
+| Feature | Source |
+| --- | --- |
+| Copy, buttons, dialogs and page layout | [index.html](public/index.html) and [style.css](public/style.css) |
+| Cover movement, sound, trailer playback and keyboard behavior | [page.js](public/page.js) and [parallax.js](public/parallax.js) |
+| Map stickers, postcard layout and scene changes | [tour.css](public/tour.css), [index.html](public/index.html) and [page.js](public/page.js) |
+| City request form | [cities.js](public/cities.js) handles both websites. [cities.css](public/cities.css) styles Toronto and [city-waitlist.js](../hosting/city-waitlist.js) handles submissions. |
+| Hosted sign-in and driver account | [gate.html](../hosting/gate.html), [entry.js](public/entry.js) and [entry.css](public/entry.css) |
+
+The [hub staging script](../hosting/ocs/stage.mjs) copies the shared form code, selected artwork and trailer captions. If you change a shared file, run `bun hosting/ocs/stage.mjs` from the repository root after [setting up the hub](../hosting/ocs/README.md#run-locally), then check both sites.
+
+## Check your changes
+
+Try the page at desktop and phone widths. Check keyboard focus, **Escape**, reduced motion and the placement of the map buttons. For visual changes, include before-and-after screenshots in your [pull request](../CONTRIBUTING.md#share-your-work).
+
+The optional [browser checks](check.mjs) require a running website and game, plus Playwright Chromium from the Exact checkout at `.exact/checkout`. Run `bun launch/check.mjs` from the repository root with the same `LAUNCH_PORT` and `GAME_URL` as the preview server. Set `SHOTS` to a directory to save desktop and phone screenshots. The checks simulate username availability and follow **Play now** to the game. For sign-in and saved requests, use the [local Worker](../hosting/README.md#build-and-deploy).
+
+## Trailer and local review
+
+On the preconfigured Exact SSD, double-click **Open The 6ix.command** to open the page on port 8790 and start or reuse the game on port 8765. Leave the Terminal open during use.
+
+For private review, the loopback server uses `.exact/launch/preview/trailer.mp4` for **Watch trailer** and the download link when the file exists. Use a cut with the same timing as the captions. The standalone static build uses the effects-only `launch/public/media/trailer.mp4`.
+
+The [hosted trailer](https://playthe6ix.com/media/trailer.mp4) plays Drake’s “Know Yourself” (explicit) with game effects on both Play the 6ix and Open City Streets. Both sites use the same 1080p60 picture and music credit. The approved release file lives outside Git at `.exact/launch/release/trailer.mp4`. Keep review cuts separate. See [hosting](../hosting/README.md#gameplay-trailer) for deployment.
 
 ## Hosting
 
-The public site includes an interactive multiplayer preview at `/#multiplayer`. Switch between Ace and River to see the two illustrated views of the Gardiner. **Watch trailer** opens the gameplay film without requiring sign-in.
+The [multiplayer preview](https://playthe6ix.com/#multiplayer) lets you switch between Ace and River to see two illustrated views of the Gardiner. **Watch trailer** opens the gameplay film without requiring sign-in.
 
-Share [the city waitlist](https://playthe6ix.com/#cities) to let visitors choose New York, San Francisco, Dubai or Beirut, or suggest a city. Signups require the same-origin Worker and its [private waitlist database](../hosting/README.md#city-waitlist). The standalone static preview only shows the form.
+Share [the city picker](https://opencitystreets.com/#next) to play any of the six cities. The [city request form](https://playthe6ix.com/#request) is for new destinations. Requests go to the same-origin Worker and its [private database](../hosting/README.md#city-waitlist). The standalone static preview only shows the form.
 
-Share [Claim your username](https://playthe6ix.com/#claim) to open the name checker directly. Availability is public. Claiming or changing a name requires a verified account and confirmation. Standalone previews link to the hosted site for claims. Use the local Worker in [the hosting guide](../hosting/README.md) to test real claims with simulated accounts.
+Share [Claim your username](https://playthe6ix.com/#claim) to open the name checker directly. Availability is public. Claiming or changing a name requires a verified account and confirmation. The standalone preview can validate the name format and links to the hosted site for availability. The [account checks](../hosting/README.md#verification) use simulated accounts.
 
 On the hosted site, **Play now** opens `/play/` with Google and email code sign-in on one screen. Signed-in players choose solo or online. Solo play skips the public session and still requires a connection to load the game. See [the hosting guide](../hosting/README.md) for account and phone pairing details.
 
@@ -39,6 +77,6 @@ Pick any sticker to change the scene in place. **Expand preview** opens a larger
 
 The cover's **Play now** button still starts at Bremner. To exercise these entry points and the ordinary and unknown defaults, run `bun scene/check-starts.mjs` against the running game.
 
-The public 27.65-second film uses the latest Distillery and Gardiner camera match and a blue-hour flight. It runs at 1080p60 with stereo effects and English captions. The four postcard clips use the same edit. To reproduce the public media on the Exact SSD, run `bash launch/render-media.sh` with FFmpeg and cwebp installed. Only the picture stream from the private master and the separate `know-fx.wav` effects stem go into the encodes. Keep the private music mixes outside the web root.
+The 27.65-second film uses the latest Distillery and Gardiner camera match and a blue-hour flight. The four postcard clips use the same edit. To reproduce the effects-only film and postcards on the Exact SSD, run `bash launch/render-media.sh` with FFmpeg and cwebp installed. Only the picture stream from the private master and the separate `know-fx.wav` effects stem go into those encodes.
 
 The cover, city postcards, multiplayer illustrations and map stickers were made with OpenAI ImageGen. The map was drawn from game data and OpenStreetMap shorelines. The dotted route is illustrative. See the page credits for map data, Toronto data and vehicle sources. The Archivo and Mr Dafoe font licenses are in `public/fonts/`.

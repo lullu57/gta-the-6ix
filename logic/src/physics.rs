@@ -417,12 +417,19 @@ impl Driver {
         // a full diagonal stick (including w + a or d) is 0.707 on each axis.
         let turn = ((self.steering.abs() - 0.23) / (0.70 - 0.23)).clamp(0., 1.);
         let at_speed = ((speed - 7.) / 6.).clamp(0., 1.);
+        let lateral = self.velocity.dot(right(facing));
+        // ease into breakaway and recover grip when steering into the slide.
+        let catch = ((lateral * self.steering - 0.25) / 1.75).clamp(0., 1.);
         let loosen = if paved {
-            turn * at_speed * (0.76 + 0.24 * self.throttle) * (1. - self.handbrake)
+            let commitment = turn * turn * (3. - 2. * turn);
+            commitment
+                * at_speed
+                * (0.62 + 0.48 * self.throttle)
+                * (1. - self.handbrake)
+                * (1. - 0.72 * catch)
         } else {
             0.
         };
-        let lateral = self.velocity.dot(right(facing));
         // when sliding outwards, stop adding yaw before a sustained turn
         // becomes a spin. leave countersteer and deliberate rear lock alone.
         let outward = (-lateral * self.steering - 2.6).clamp(0., 1.);
@@ -433,7 +440,7 @@ impl Driver {
             * curvature
             * (1. - 0.38 * (1. - self.traction) * at_speed)
             * (1. + 0.12 * self.front_load + 1.1 * self.handbrake + 0.10 * loosen - stability);
-        let response = 18. - 7. * self.handbrake - 4. * fast;
+        let response = 18. - 7. * self.handbrake - 4. * fast + 4. * catch;
         self.yaw_rate += (yaw - self.yaw_rate) * (response * dt);
         if speed.abs() < 0.1 {
             self.yaw_rate = 0.;
@@ -1219,6 +1226,25 @@ mod tests {
     }
 
     #[test]
+    fn countersteer_catches_a_power_slide_in_both_directions() {
+        for sign in [-1., 1.] {
+            let run = |counter: bool| {
+                let mut car = Driver::default();
+                car.velocity = car.forward() * 16.;
+                for _ in 0..32 {
+                    car.drive(Vec2::new(sign * 0.7, 0.7), false, true, 1. / 60.);
+                }
+                let steer = if counter { -sign * 0.55 } else { sign * 0.7 };
+                for _ in 0..12 {
+                    car.drive(Vec2::new(steer, 0.7), false, true, 1. / 60.);
+                }
+                car.velocity.dot(right(car.forward())).abs()
+            };
+            assert!(run(true) < run(false) * 0.5);
+        }
+    }
+
+    #[test]
     fn powered_corners_step_out_then_find_grip_without_requiring_rear_lock() {
         let slide = |d: &Driver| d.velocity.dot(right(d.forward())).abs();
         for sign in [-1., 1.] {
@@ -1266,6 +1292,36 @@ mod tests {
             contact(Vec2::new(x, z), WALK_RADIUS, &driver.knocked_down).and_then(|c| c.prop),
             Some(lamp)
         );
+    }
+
+    #[test]
+    fn a_signal_resists_a_tap_but_leaves_no_solid_pole_after_a_crash() {
+        if super::super::location::REGIONAL {
+            return;
+        }
+        let (id, &[x, z, r, _]) = PROPS
+            .iter()
+            .enumerate()
+            .find(|(_, p)| p[3] == 1.3 && p[0] == -16.14 && p[1] == -326.5)
+            .unwrap();
+        let pole = Vec2::new(x, z);
+        for speed in [2., 15.] {
+            let mut driver = Driver {
+                position: pole + Vec2::Y * (AXLE + CAR_RADIUS + r + 0.001),
+                heading: 0.,
+                velocity: -Vec2::Y * speed,
+                ..Driver::default()
+            };
+            driver.step(Vec2::Y, false, false, 1. / 60.);
+            if speed < 3. {
+                assert!(driver.broken.is_empty());
+                assert_eq!(driver.knocked_down[id], 0);
+            } else {
+                assert!(driver.broken.starts_with(&format!("{id},")));
+                assert!(driver.velocity.y < -10.);
+                assert!(contact(pole, CAR_RADIUS, &driver.knocked_down).is_none());
+            }
+        }
     }
 
     #[test]

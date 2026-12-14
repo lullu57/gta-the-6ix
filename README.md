@@ -1,30 +1,72 @@
-# GTA: The 6ix
+<a name="gta-the-6ix"></a>
+<p align="center">
+  <a href="https://opencitystreets.com/"><img src="hosting/ocs/public/media/planet.webp" width="120" alt="Open City Streets globe"></a>
+</p>
+<h1 align="center">Open City Streets</h1>
+<p align="center">An open-source browser game where you can drive, race and fly through real cities.</p>
+<p align="center">
+  <strong><a href="https://opencitystreets.com/">Play&nbsp;now</a></strong> ·
+  <a href="https://playthe6ix.com/media/trailer.mp4">Watch&nbsp;the&nbsp;28-second&nbsp;trailer</a> ·
+  <a href="#improve-the-websites">Improve&nbsp;the&nbsp;websites</a> ·
+  <a href="CONTRIBUTING.md#build-your-own-city">Build&nbsp;your&nbsp;own&nbsp;city</a> ·
+  <a href="#run-a-local-game">Run&nbsp;the&nbsp;game&nbsp;locally</a>
+</p>
 
-Drive, walk and fly through the Greater Toronto Area in your browser. Explore on your own or meet other drivers downtown.
+## Pick a city
 
-**[Play The 6ix](https://playthe6ix.com/play/)** · [Trailer and map](https://playthe6ix.com/) · [Support the project](https://github.com/sponsors/rami-maalouf?frequency=one-time) · [MIT license](LICENSE) · [Data and asset credits](NOTICES.md)
+One driver account takes you to all six cities. Play solo in any of them, or meet friends online in [The 6ix](https://playthe6ix.com/), the Toronto edition. Select a screenshot to open that city.
 
-![Illustration of two cars on the Gardiner Expressway at sunset with the CN Tower in the background](launch/public/media/driver-ace.webp)
+<table>
+  <tr>
+    <td valign="top" width="50%"><a href="https://opencitystreets.com/toronto"><img src="launch/public/media/flight.webp" alt="A jet banking past the CN Tower at dusk in the Toronto trailer"><br><strong>Toronto</strong></a> · Fly past the CN Tower</td>
+    <td valign="top" width="50%"><a href="https://opencitystreets.com/calgary"><img src="docs/screenshots/calgary.webp" alt="A red coupe on the Trans-Canada Highway with the Rockies in the distance"><br><strong>Calgary</strong></a> · Head west toward the Rockies</td>
+  </tr>
+  <tr>
+    <td valign="top"><a href="https://opencitystreets.com/new-york"><img src="docs/screenshots/new-york.jpg" alt="The neon billboards of Times Square from the driver's seat"><br><strong>New York</strong></a> · Cruise Times Square at night</td>
+    <td valign="top"><a href="https://opencitystreets.com/beirut"><img src="docs/screenshots/beirut.jpg" alt="A passenger jet over the Mediterranean on approach to Beirut"><br><strong>Beirut</strong></a> · Fly along the Corniche</td>
+  </tr>
+  <tr>
+    <td valign="top"><a href="https://opencitystreets.com/san-francisco"><img src="docs/screenshots/san-francisco.jpg" alt="The Golden Gate Bridge seen through the windshield"><br><strong>San Francisco</strong></a> · Cross the Golden Gate Bridge</td>
+    <td valign="top"><a href="https://opencitystreets.com/dubai"><img src="docs/screenshots/dubai.jpg" alt="Street view of the Burj Khalifa between downtown towers"><br><strong>Dubai</strong></a> · Drive toward the Burj Khalifa</td>
+  </tr>
+</table>
+
+## Improve the websites
+
+Both websites live in this repository. You can work on the design, copy or 3D globe without building the game or signing in to Cloudflare. Both previews use [Bun](https://bun.sh/). The city hub also needs [Node.js](https://nodejs.org/) 22.19 or newer for Wrangler.
+
+| Website | Source | Local preview |
+| --- | --- | --- |
+| [Open City Streets](https://opencitystreets.com/) | [Homepage and city picker](hosting/ocs/public/), [globe and landmarks](hosting/ocs/world/) | [Run the hub](hosting/ocs/README.md#run-locally) |
+| [Play the 6ix](https://playthe6ix.com/) | [Toronto cover, map and trailer player](launch/public/) | [Run Toronto’s site](launch/README.md#run-locally) |
+
+Try [editing the city picker heading](hosting/ocs/README.md#try-a-first-change) or [changing the Union Station button](launch/README.md#try-a-first-change). The [website contribution guide](CONTRIBUTING.md#improve-the-websites) explains how to check your work and share it.
+
+## Build your own city
+
+What’s the first drive you’d take a friend on in your hometown? Start with one intersection, a route to a landmark and a detail only a local would notice. The [city contribution guide](CONTRIBUTING.md#build-your-own-city) shows how to propose a city, find the right map files and make your first change to the Calgary skyline.
+
+[Request a city](https://opencitystreets.com/#request) · [Support the project](https://github.com/sponsors/rami-maalouf?frequency=one-time) · [MIT license](LICENSE) · [Data and asset credits](NOTICES.md)
 
 ## Run a local game
 
-The repository includes the Toronto scene and local renderer. The solo game runs without a sign-in, a Cloudflare account or a map API key. Use a browser with WebGPU, WebGL 2 and hardware acceleration enabled.
+Start with Toronto, then try the [other five cities](#new-york-beirut-dubai-san-francisco-and-calgary). Local solo play runs without a sign-in, a Cloudflare account or a map API key. Use a browser with WebGPU, WebGL 2 and hardware acceleration enabled.
 
-Install Git, [Bun](https://bun.sh/) and Rust via [rustup](https://rustup.rs/). Follow the [Exact prerequisites](https://github.com/expo/exact/tree/e1d19108811792027266e7184f8c1d5321cf5aea#quick-start) for your platform. This uses the public Exact revision tested with the web build. The generated launcher records an older revision, so it may print a version notice.
+Install Git, [Bun](https://bun.sh/) and Rust via [rustup](https://rustup.rs/). Follow the [Exact prerequisites](https://github.com/expo/exact/tree/e1d19108811792027266e7184f8c1d5321cf5aea#quick-start) for your platform. Use the revision below or a compatible newer checkout that includes the [fix for hiding a browser tab](https://github.com/expo/exact/commit/9379790956720025b4fce978691a28177a3ed494). Older builds can stop advancing the game when you switch tabs.
 
 ```sh
-git clone https://github.com/rami-maalouf/gta-the-6ix.git
+git clone https://github.com/rami-maalouf/open-city-streets.git
 git clone https://github.com/expo/exact.git expo-exact
 cd expo-exact
 git checkout --detach e1d19108811792027266e7184f8c1d5321cf5aea
 bun scripts/exact.mjs setup
-cd ../gta-the-6ix
+cd ../open-city-streets
 export EXACT="$PWD/../expo-exact"
 bun install --cwd scene --frozen-lockfile
 bun exact.mjs web --port 8765
 ```
 
-Open [the local game](http://127.0.0.1:8765/). To work on the public site, run `bun launch/serve.mjs` from the game folder in a second terminal and open [the landing page](http://127.0.0.1:8790/). See the [launch guide](launch/README.md) for the site tests and [hosting guide](hosting/README.md) for sign-in, multiplayer and local phone pairing.
+Open [the local game](http://127.0.0.1:8765/). To try Toronto’s **Play now** button with this game, run `bun launch/serve.mjs` from the repository root in a second terminal and open [the Toronto homepage](http://127.0.0.1:8790/). See the [hosting guide](hosting/README.md) for sign-in, multiplayer and local phone pairing.
 
 For a separate deployment, configure your own domain, database, email and credentials in [the hosting project](hosting/). Replace the Observe project ID in [app.json](app.json) with your own or remove the Observe launch and module settings. Keep secrets out of Git.
 
@@ -147,6 +189,8 @@ The default day starts at 15:00 and lasts 24 real minutes. Select a preset or dr
 
 As daylight fades, watch for the CN Tower’s blue and white lights and red beacon, lit windows, headlights, brake lights and pools of light under the streetlamps. Knocking down a lamp removes its light. Try looking back at the city during a flight at sunset.
 
+Toronto's traffic lights also break away on a hard hit. The arm, street sign and signal heads fall with the pole. Traffic ignores the dark heads while the other lights keep cycling. Restart restores the intersection.
+
 For a night flight, set the clock to 23:00. Distant lights follow mapped streets and settlements, and fade into the detailed lamps and windows as you descend. Lamp spacing, color, and which rooms are occupied are simulated. Toronto loads a compact street survey on the first night flight. The regional games reuse their own road networks and terrain heights. The lights have no dependency on a live service.
 
 Pedestrians walk along 1,708 sidewalk routes and 3,185 crossing paths. They walk alone or in pairs, pause at curbs and react to nearby cars. Crowd density changes by time of day and location. The game uses historical pedestrian counts at 557 intersections, weighted by survey age and proximity. Walkers run locally near the player. Crossings use individual timing, independent of signal phases.
@@ -214,6 +258,8 @@ Press **I** to drive from inside. The cars share an original 3D cockpit with a m
 
 Try a brisk turn under power on Bremner at about 45 to 55 km/h. As the car rotates, ease off the steering and throttle to catch the rear. The six-speed automatic, weight transfer and lateral grip respond to the road surface. A small steering correction stays composed, while a committed corner lets the rear slide. Space locks the rear for a much bigger slide. The gear readout and rev bar share their inputs with the engine sound.
 
+Steer briefly into a slide to help the rear regain grip. On dry pavement the rear tyres leave darker marks and thicker smoke as slip increases. Select **Rain** or **Snow** in the weather menu to see spray or powder instead. In snow or live weather at 6 °C and below, watch for exhaust vapour at idle. Live wind moves the plumes with an estimate of shelter at street level. These effects are local to your car. The renderer shares a 16-puff budget across both tyres and the exhaust.
+
 ### City events
 
 Press **M** to open the map. Select a numbered pin or a name under **Races** or **Jobs**. Choose **Set GPS** to drive there, or start from the event card. Slow down near a start and press **Enter** or tap the prompt to see its details. Hold **W** during the three-second countdown to launch on green.
@@ -247,7 +293,7 @@ In Street scramble, posts and cars score only once each. Drive fast enough to br
 
 ## How it works
 
-Exact runs the Rust simulation at 60 ticks per second. The driver in `logic/src/physics.rs` keeps position, velocity, heading and grip independent of the nearest street. Three overlapping discs approximate the vehicle body. All 24 parked cars can slide, rotate, hit solid obstacles and push one another. Hard impacts release 5,495 streetlights, 33 bollards and eight parking signs. Traffic signals, buildings and trees stay fixed. On foot you can return to the car where you left it.
+Exact runs the Rust simulation at 60 ticks per second. The driver in `logic/src/physics.rs` keeps position, velocity, heading and grip independent of the nearest street. Three overlapping discs approximate the vehicle body. All 24 parked cars can slide, rotate, hit solid obstacles and push one another. Hard impacts release 5,495 streetlights, 856 traffic signal poles, 33 bollards and eight parking signs. Buildings and trees stay fixed. On foot you can return to the car where you left it.
 
 The web renderer uses the impact velocity and angle to throw each broken object into the air. The base, shaft and lamp head can strike building edges and fixed obstacles. If a falling pole comes to rest on your car, it drops when you pull away. Poles that land on the ground stay there until restart. They no longer block driving, and debris can pass through other vehicles. A wheel can briefly intersect a curb because the car follows the surface height at its centre. The native fallback is the earlier simplified environment.
 

@@ -71,6 +71,30 @@ function quiet(page) {
   );
 }
 
+async function resumeDrive(page) {
+  // headless tabs stay visible. exercise the same visibility handlers as a tab switch.
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+  });
+  await quiet(page);
+  const ticks = Number(await page.getByTestId("ticks").textContent());
+  await page.evaluate(() => {
+    delete document.hidden;
+    delete document.visibilityState;
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+  });
+  await playing(page, "afterhours-1");
+  // a stationary vehicle can sleep until the next input.
+  await drive(page);
+  await page.waitForFunction(
+    before => Number(document.querySelector("[data-testid=ticks]").textContent) > before,
+    ticks,
+    { timeout: 5000 },
+  );
+}
+
 async function drive(page) {
   await page.getByTestId("world").focus();
   await page.keyboard.down("w");
@@ -114,6 +138,7 @@ async function desktop(browser) {
   const music = page.locator('.fm-panel input[name="music"]');
   await drive(page);
   await playing(page, "afterhours-1");
+  await resumeDrive(page);
   await page.locator(".fm-toggle").click();
   await effects.press("Home");
   await music.press("Home");
@@ -211,6 +236,7 @@ for (const engine of process.env.WEBKIT_ROOT ? [chromium, webkit] : [chromium]) 
     const { x, y, width } = await page.getByTestId("drive").boundingBox();
     await page.touchscreen.tap(x + width / 2, y + 10);
     await playing(page, "afterhours-1");
+    await resumeDrive(page);
     await page.waitForFunction(() => window.streetLoops === 1);
     await page.locator(".fm-toggle").tap();
     await page.locator('.fm-stations [data-station="2"]').tap();

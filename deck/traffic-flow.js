@@ -284,7 +284,7 @@ export function intersections(junctions, heads) {
   function signal(x, z, dx, dz) {
     let distance = Infinity;
     for (const h of signals.at(x, z)) {
-      if (h.color === "green" || h.dx * dx + h.dz * dz < 0.8) continue;
+      if (h.disabled || h.color === "green" || h.dx * dx + h.dz * dz < 0.8) continue;
       const u = h.x - x,
         v = h.z - z;
       if (Math.abs(u * dz - v * dx) > 8.9) continue;

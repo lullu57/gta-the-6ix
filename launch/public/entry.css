@@ -13,6 +13,19 @@ main{
   display:flex;align-items:center;padding:82px var(--edge) 64px;
 }
 .street-scene{z-index:-1;left:auto;width:min(100%,189svh)}
+.street-scene[data-world] .street-frame{
+  top:50%;left:50%;translate:-50% -50%;width:max(101cqw,81cqh);height:max(101cqh,126.2cqw);
+  background:url(/media/cities.webp) 0 0 / 200% 200% no-repeat
+}
+.street-scene[data-world] img{display:none}
+@media(min-aspect-ratio:11/10){
+  main .street-scene[data-world]{width:min(67%,110svh);mask-image:linear-gradient(90deg,transparent,#000 27%)}
+  main .street-scene[data-world]:after{background:linear-gradient(0deg,#080c20a0,transparent 20%)}
+}
+.street-scene[data-world="san-francisco"] .street-frame{background-position:100% 0}
+.street-scene[data-world="dubai"] .street-frame{background-position:0 100%}
+.street-scene[data-world="beirut"] .street-frame{background-position:100% 100%}
+.street-scene[data-world="calgary"] .street-frame{background:url(/media/calgary.webp) center / cover}
 .street-scene:after{
   content:"";position:absolute;inset:0;
   background:linear-gradient(90deg,var(--night),#0c1024f0 21%,#0c1024bd 32%,transparent 51%),
@@ -40,6 +53,13 @@ main:has(#member:not([hidden])) .support{display:flex}
 .back:hover,.support:hover,.link:hover,.privacy a:hover{color:var(--gold)}
 h1{width:83%;margin:0 0 1.65em -3%}
 h1 img{display:block;width:100%;height:auto;filter:drop-shadow(0 4px 1px #09163088)}
+#city-brand{display:block;font-weight:920;line-height:.91;letter-spacing:-.055em;font-size:clamp(38px,4.2vw,62px);text-transform:uppercase;transform:skew(-8deg);text-shadow:0 3px 8px #070e23;white-space:nowrap}
+#city-brand strong{display:block;color:var(--gold);font-weight:inherit}
+#world-detail{margin-top:-.5em}
+@media(max-aspect-ratio:11/10){
+  #city-brand{text-align:center;font-size:clamp(32px,9vw,44px)}
+  main:has(#world-detail:not([hidden])){--art:clamp(38vw,100svh - 525px,78vw)}
+}
 h2{font-size:clamp(30px,2.6vw,43px);letter-spacing:-.045em;font-weight:820;line-height:1.07;margin-bottom:.68em}
 #claim{font-size:20px;text-wrap:pretty}
 #google,input,form button[type=submit],.launch{

@@ -322,7 +322,7 @@ def add_obstacle(p, radius):
         obstacles.append([*local(p), radius])
 
 
-def prop(kind, p, angle, side=1, detailed=False):
+def prop(kind, p, angle, side=1, detailed=False, sign=None):
     x, z = local(p)
     props.append(
         {
@@ -332,6 +332,7 @@ def prop(kind, p, angle, side=1, detailed=False):
             "angle": round(angle, 6),
             "side": side,
             "detailed": detailed,
+            **({"sign": sign} if sign else {}),
         }
     )
 
