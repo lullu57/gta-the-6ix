@@ -96,3 +96,59 @@ test("a returning cross-street car cannot spring through a stopped player", () =
     assert.equal(car.x, (i - 60) * 0.02);
   }
 });
+
+test("a GT travelling 2.25 m in one frame hits the opposing bumper, not the side", () => {
+  for (const heading of [0, 0.73]) {
+    const dx = Math.sin(heading), dz = -Math.cos(heading);
+    const p = { ...driver, carHeading: heading, speed: 45 };
+    const car = { ...traffic, x: 4.3 * dx, z: 4.3 * dz, dx: -dx, dz: -dz, style: 3, speed: 0 };
+    transfer(p, [car], 0.05, assert.fail);
+    p.carX += dx * 2.25;
+    p.carZ += dz * 2.25;
+    const hits = [];
+    transfer(p, [car], 0.05, event => hits.push(event));
+    assert.equal(hits.length, 1);
+    const [x, z, nx, nz] = hits[0];
+    assert.ok(Math.hypot(nx - dx, nz - dz) < 1e-8);
+    assert.ok(Math.abs((x - p.carX) * dx + (z - p.carZ) * dz - 4.17) < 1e-5);
+    assert.equal(contact(p, car), undefined);
+  }
+});
+
+test("a crossing car hits on the last axis to enter, even after crossing the corner", () => {
+  const p = { ...driver, speed: 45 };
+  const car = { ...traffic, x: 3.3, z: -4.47, dx: -1, dz: 0, speed: 12 };
+  transfer(p, [car], 0.05, assert.fail);
+  // The side projections overlap at 30% of the step and the front at 60%.
+  // At the end the side overlap is smaller, but the front caused the impact.
+  p.carZ = -2.25;
+  car.x -= 0.6;
+  const hits = [];
+  transfer(p, [car], 0.05, event => hits.push(event));
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0][3], -1);
+  assert.equal(car.x, 3.3 - 0.6);
+  assert.equal(contact(p, car), undefined);
+});
+
+test("a reverse corner hit follows the rear face despite a narrower side overlap", () => {
+  const p = { ...driver, speed: -6 };
+  const car = { ...traffic, x: 1.8, z: 4.5, speed: 0 };
+  transfer(p, [car], 0.05, assert.fail);
+  p.carZ = 0.3;
+  const hits = [];
+  transfer(p, [car], 0.05, event => hits.push(event));
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0][3], 1);
+  assert.equal(car.x, 1.8);
+  assert.equal(contact(p, car), undefined);
+});
+
+test("relocating from behind traffic cannot reverse a new contact normal", () => {
+  const car = { ...traffic };
+  transfer({ ...driver, carZ: -24 }, [car], 0.05, assert.fail);
+  const hits = [];
+  transfer(driver, [car], 0.05, event => hits.push(event));
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0][3], -1);
+});
