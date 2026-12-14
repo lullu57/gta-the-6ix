@@ -155,6 +155,20 @@ landmark_parts = {
     },
 }
 part_ids = {key: name for name, ids in landmark_parts.items() for key in ids}
+# the tower modeller combines overlapping shafts at each change of height.
+# keep these separate from the civic roofs, which have their own extrusion rules.
+skyline_ids = {
+    289330446,  # first canadian place penthouse
+    141694075,  # scotia plaza
+    *range(951711673, 951711695),  # stepped recesses on both sides
+    *range(366234292, 366234295),  # original bank of nova scotia
+    367642827,  # td north tower
+    *range(340689673, 340689684),  # td canada trust tower
+    *range(340695621, 340695629),  # bay-wellington tower
+    205385072,  # allen lambert galleria
+    949547300,  # galleria roof
+}
+skyline = []
 details = []
 connectors = {5103833: "Bremner Boulevard", 41363028: "Bremner Boulevard"}
 for key, w in sorted(ways.items()):
@@ -167,22 +181,32 @@ for key, w in sorted(ways.items()):
         continue
     if not any(in_district(p, 360) for p in pts):
         continue
-    if key in part_ids and t.get("building:part") and pts[0] == pts[-1]:
+    if (
+        (key in part_ids or key in skyline_ids)
+        and t.get("building:part")
+        and pts[0] == pts[-1]
+    ):
         height = number(t.get("height"))
         if height:
-            details.append(
-                {
-                    "landmark": part_ids[key],
-                    "id": key,
-                    "points": pts[:-1],
-                    "height": height,
-                    "base": number(t.get("min_height")),
-                    "material": t.get("building:material"),
-                    "roof": t.get("roof:shape", "flat"),
-                    "rise": number(t.get("roof:height")),
-                    "direction": number(t.get("roof:direction")),
-                }
-            )
+            part = {
+                "id": key,
+                "points": pts[:-1],
+                "height": height,
+                "base": number(t.get("min_height")),
+            }
+            if key in skyline_ids:
+                skyline.append(part)
+            else:
+                details.append(
+                    {
+                        "landmark": part_ids[key],
+                        **part,
+                        "material": t.get("building:material"),
+                        "roof": t.get("roof:shape", "flat"),
+                        "rise": number(t.get("roof:height")),
+                        "direction": number(t.get("roof:direction")),
+                    }
+                )
     if key == 4321312:
         mall["outline"] = pts
         for node in w["nodes"][:-1]:
@@ -350,6 +374,8 @@ result = {
 }
 if retail:
     result["retail"] = retail
+if skyline:
+    result["skyline"] = skyline
 if not details and not any(f.endswith(".pbf") for f in sys.argv[1:]):
     result.pop("details")
 if not all(result.values()):

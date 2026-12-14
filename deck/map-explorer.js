@@ -83,7 +83,7 @@ export function mapExplorer(
     resize();
     fit();
   }
-  function choose(point, title) {
+  function choose(point, title, site) {
     const [n, e, s, w] = region?.bounds ?? bounds;
     const inside = (p) => p.x >= n && p.z >= e && p.x <= s && p.z <= w;
     const arrival = inside(point) ? pickRoad(point) : null;
@@ -92,7 +92,7 @@ export function mapExplorer(
     const player = position();
     const meters = Math.hypot(player.x - target.x, player.z - target.z);
     const enabled = available();
-    pin = { target, road, name: title || road?.name || "Waypoint" };
+    pin = { target, road, site, name: title || road?.name || "Waypoint" };
     card.querySelector("strong").textContent = title || road?.name || "No road nearby";
     card.querySelector("small").textContent = !enabled
       ? "Travel unavailable right now"
@@ -123,7 +123,7 @@ export function mapExplorer(
         select(goal.event);
         return;
       }
-      if (goal && goal.name !== "Waypoint") return choose({ x: goal.point[0], z: goal.point[1] }, goal.name);
+      if (goal && goal.name !== "Waypoint") return choose({ x: goal.point[0], z: goal.point[1] }, goal.name, goal.site);
       const town = labels.find((l) => Math.abs(l.u - u) < l.half && Math.abs(l.v - v) < 12);
       if (town) {
         clear();
@@ -151,7 +151,7 @@ export function mapExplorer(
         camera.center(p.x, p.z, Math.max(0.55, camera.scale));
       }
       if (op === "route" && pin) route(pin.target, pin.name);
-      if (op === "teleport" && pin?.road) teleport(pin.road);
+      if (op === "teleport" && pin?.road) teleport(pin.site ? { ...pin.road, site: pin.site } : pin.road);
     },
     { signal },
   );

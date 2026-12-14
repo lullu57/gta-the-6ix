@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { navigation } from "../deck/navigation.js";
+import { place } from "../deck/location.js";
 
 const dpr = globalThis.devicePixelRatio;
 beforeAll(() => {
@@ -45,16 +46,31 @@ function fixture() {
     if (document) globalThis.document = document;
     else delete globalThis.document;
   }
-  return (kmh, { dt = 1 / 60, expanded = false, walking = false, ticks = 30 } = {}) => {
+  return (kmh, { dt = 1 / 60, expanded = false, walking = false, ticks = 30, sight } = {}) => {
     full = expanded;
     const active = draw(
       { x: -240, z: -300, carX: -240, carZ: -300, heading: 0, walking, speed: kmh / 3.6, ticks },
-      {},
+      { sight },
       dt,
     );
-    return { span, active };
+    return { span, active, location: draw.location };
   };
 }
+
+test("a selected tower is pinned to the building and routes to its street viewpoint", () => {
+  const step = fixture();
+  const sites = place.sights.filter((s) => s.skyline);
+  expect(sites).toHaveLength(6);
+  // the fixture fits a 4,800 by 4,000 metre district into a 206 by 127 inset.
+  const scale = 107 / 4000;
+  for (const sight of sites) {
+    const { location } = step(0, { expanded: true, sight });
+    const [x, z] = sight.facade;
+    const goal = location(103 + (-600 - z) * scale, 63.5 + (x + 1600) * scale);
+    expect(goal.site).toBe(sight);
+    expect(goal.point).toEqual([sight.road.x, sight.road.z]);
+  }
+});
 
 test("the minimap stays close at low speed and caps its highway range", () => {
   const initial = (kmh) => fixture()(kmh).span;

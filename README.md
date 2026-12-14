@@ -181,6 +181,8 @@ After signing in, select **Change** beside **Start at** to preview nine starting
 
 Press **M** or tap the minimap, then choose **Places**. Use **Set GPS** to drive the route or **Drive here** to start nearby. **On foot** puts you at a viewpoint and leaves the car on the nearest selected street. Choose **Drive here** at the same place to get back in the car.
 
+For the Financial District skyline, choose **Brookfield Place** to see both towers from Bay Street. Try **Royal Bank Plaza** at sunset, or look up from Yonge Street at the V in **Scotia Plaza**. **First Canadian Place**, **Toronto-Dominion Centre** and **Commerce Court West** each have a street view too. Zoom in to tap a tower on the map. Its pin marks the building and the route ends on a nearby street with a view of it. Start driving to return to the chase camera.
+
 Visit [Front Campus](https://playthe6ix.com/play/?start=uoft), [TMU’s Student Learning Centre](https://playthe6ix.com/play/?start=tmu), [Lake Devo and Kerr Hall](https://playthe6ix.com/play/?start=lake-devo), [Queen’s Park](https://playthe6ix.com/play/?start=queens-park), [Allan Gardens](https://playthe6ix.com/play/?start=allan-gardens), [Berczy Park](https://playthe6ix.com/play/?start=berczy), [Harbourfront Centre](https://playthe6ix.com/play/?start=harbourfront) and [HTO Park](https://playthe6ix.com/play/?start=hto). These are modelled exteriors. Campus paths and gardens are approximations.
 
 From the Bremner start, press **J** to drive into P1. Stop near the lifts, use **E** to get out, then press **J** for the lobby and **J** again for the sky terrace. You can also enter the lobby on foot from Bremner. Go back down and choose **P1** to find your car where you parked it. These are original interiors with separate entrances and level transitions.
@@ -371,6 +373,8 @@ Set `SHOTS` to an existing directory to capture rendered states. The tests use k
 To refresh the starter ghosts, export `RECORDS` pointing to a scratch directory on the SSD, run the three race checks and run `bun scene/pace.mjs` in the same shell. It verifies the recorded gates before writing the bundled ghosts. Rebuild the web package after a change.
 
 ## Data and assets
+
+The [Financial District model](scene/skyline.py) combines the mapped footprints with 49 OpenStreetMap building parts. The [window patterns and roof signs](deck/skyline.js) are drawn in the game. Visual references include [First Canadian Place](https://www.skyscrapercenter.com/building/wd/543), [Scotia Plaza](https://torontosocietyofarchitects.ca/buildings/scotia-plaza/), [TD Bank Tower](https://assets.cadillacfairview.com/m/200ef1bdeb02696c/original/Technical-Specifications-TD-Bank-Tower.pdf), [Commerce Court](https://commercecourt.ca/building/history), [Royal Bank Plaza](https://royalbankplaza.com/wp-content/uploads/2026/05/RBP_TenantManual_R8.pdf) and [Brookfield Place](https://axiistenantapp.com/wp-content/uploads/2025/11/Brookfield-Place-Tenant-Design-and-Construction-Manual71514.11.pdf). The windows, rooftop equipment and lighting are approximations. No reference photographs are bundled.
 
 Contains information licensed under the [Open Government Licence - Toronto](https://open.toronto.ca/open-data-licence/). [Traffic volumes at intersections for all modes](https://open.toronto.ca/dataset/traffic-volumes-at-intersections-for-all-modes/) provides the historical pedestrian counts in `deck/activity.json` and vehicle counts in `deck/traffic.json`. The game uses a local snapshot.
 

@@ -2,8 +2,44 @@
 const pizzeria = { x: -1486, z: 1763.27, title: "Bitondo’s", facade: [-1490.28, 1754.35] };
 const stGeorge = { x: -2315.57, z: 470.03 };
 
+// stand back across a junction so the chase camera can frame the crown.
+// these viewpoints are a block away from the buildings marked on the map.
+const skyline = [
+  {
+    id: "first-canadian-place", title: "First Canadian Place", subtitle: "White glass · Bay St",
+    description: "Look for the dark corners between the white bands. From the air, you can pick out three antenna masts on the roof.",
+    road: { x: -821.08, z: -927.42 }, facade: [-895.5, -791.5], pitch: 0.78,
+  },
+  {
+    id: "scotia-plaza", title: "Scotia Plaza", subtitle: "Red granite · Yonge St",
+    description: "Look between the towers on Yonge Street. Near the top of Scotia Plaza, the red granite steps back to reveal a dark glass V.",
+    road: { x: -1035.67, z: -1062.17 }, facade: [-975, -963.5], pitch: 0.85,
+  },
+  {
+    id: "td-centre", title: "Toronto-Dominion Centre", label: "TD Centre", subtitle: "Black steel · Wellington St W",
+    description: "From Wellington, look up the black steel ribs of the TD Bank Tower. The same grid wraps its shorter neighbours.",
+    road: { x: -671.57, z: -755.45 }, facade: [-757.9, -841.4], pitch: 0.82,
+  },
+  {
+    id: "commerce-court-west", title: "Commerce Court West", label: "Commerce West", subtitle: "Stainless steel · King St W",
+    description: "The silver tower faces King Street. Look to the left for the stepped stone crown of Commerce Court North.",
+    road: { x: -869.25, z: -853.63 }, facade: [-830, -965], pitch: 0.82,
+  },
+  {
+    id: "royal-bank-plaza", title: "Royal Bank Plaza", subtitle: "Gold glass · Bay St",
+    description: "The gold glass folds around two triangular towers. Try this view at sunset to see the reflections shift across the folds.",
+    road: { x: -530.32, z: -1025.57 }, facade: [-623, -947], pitch: 0.7,
+  },
+  {
+    id: "brookfield-place", title: "Brookfield Place", subtitle: "Stepped crowns · Bay St",
+    description: "Look for the twin peaks of Bay Wellington Tower on the left and the taller spire of TD Canada Trust Tower on the right.",
+    road: { x: -797.09, z: -931.07 }, facade: [-692, -1044], pitch: 0.68,
+  },
+];
+
 // the gps ends on a street, even when the best view is across a lawn or a beach.
 const sights = [
+  ...skyline.map((site) => ({ ...site, skyline: true })),
   {
     id: "uoft", title: "University of Toronto", label: "U of T", subtitle: "University College · Front Campus",
     road: stGeorge, walk: [-2355, 300], facade: [-2425.3, 319.9], pitch: 0.17,
