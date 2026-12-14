@@ -131,7 +131,7 @@ export function controllerPanel(view, { signal, focus, onFrame, release }) {
             address.replaceChildren(url.origin, document.createElement("wbr"), url.pathname);
           } else address.textContent = msg.url;
           find(".phone-pair footer").textContent = msg.url.startsWith("https:")
-            ? "Keep the game in front on your Mac. Enable tilt in the phone’s controls."
+            ? "Keep the game in front on your Mac. For motion controls, hold your phone steady and tap Tilt."
             : "Touch controls work on trusted Wi-Fi. Tilt needs HTTPS.";
           find(".pair-code").textContent = msg.code.slice(0, 3) + " " + msg.code.slice(3);
           const count = () => {

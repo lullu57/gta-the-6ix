@@ -333,9 +333,11 @@ impl Driver {
         let pace = along.abs();
         let tune = self.motor.tune();
         let fast = (pace / 38.).min(1.);
-        let recenter = self.steering * axis.x <= 0.;
-        let steer_rate = if recenter { 6.5 } else { 4.8 - 2.2 * fast };
-        self.steering = approach(self.steering, axis.x, steer_rate * dt);
+        // soften small corrections and short key presses, keeping full lock and quick release.
+        let target = axis.x * (0.84 + 0.16 * axis.x.abs());
+        let recenter = target == 0. || self.steering * target < 0.;
+        let steer_rate = if recenter { 6.5 } else { 4.2 - 1.9 * fast };
+        self.steering = approach(self.steering, target, steer_rate * dt);
 
         // hold the opposite pedal to brake through zero and then change direction.
         // space locks the rear independently and never selects reverse.
@@ -414,7 +416,7 @@ impl Driver {
         self.handbrake = approach(self.handbrake, lock, if handbrake { 10. } else { 3.6 } * dt);
         // let a committed corner loosen the rear. small corrections, parking
         // and reversing stay planted. lifting off progressively returns grip.
-        // a full diagonal stick (including w + a or d) is 0.707 on each axis.
+        // a full diagonal stick (including w + a or d) gives about 0.67 steering.
         let turn = ((self.steering.abs() - 0.23) / (0.70 - 0.23)).clamp(0., 1.);
         let at_speed = ((speed - 7.) / 6.).clamp(0., 1.);
         let lateral = self.velocity.dot(right(facing));
@@ -1200,6 +1202,24 @@ mod tests {
         }
         assert_eq!(shifts, 5);
         assert!((45.0..=54.).contains(&d.signed_speed()));
+    }
+
+    #[test]
+    fn steering_softens_taps_and_partial_input_but_keeps_full_lock() {
+        for sign in [-1., 1.] {
+            let mut car = Driver::default();
+            let mut steer = |input: f32, ticks| {
+                for _ in 0..ticks {
+                    car.drive(Vec2::new(sign * input, 0.), false, true, 1. / 60.);
+                }
+                sign * car.steering
+            };
+            assert!((0.38..0.45).contains(&steer(1., 6)));
+            assert_eq!(steer(0., 4), 0.);
+            assert!((0.21..0.23).contains(&steer(0.25, 6)));
+            assert_eq!(steer(1., 15), 1.);
+            assert_eq!(steer(0., 10), 0.);
+        }
     }
 
     #[test]

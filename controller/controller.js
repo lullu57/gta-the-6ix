@@ -103,10 +103,12 @@ $("#mac-menu").oncancel = (event) => {
   event.preventDefault();
   send("back");
 };
-// a second thumb gets no native click while the first holds the yoke or throttle.
-$("#flight-rate").onpointerdown = (event) => {
-  if (event.pointerType === "touch" && !event.isPrimary) event.target.closest("button")?.click();
-};
+// a second thumb gets no native click while the first holds a pedal or the yoke.
+for (const group of ["#flight-rate", "#steering"]) {
+  $(group).onpointerdown = (event) => {
+    if (event.pointerType === "touch" && !event.isPrimary) event.target.closest("button")?.click();
+  };
+}
 for (const button of document.querySelectorAll("[data-action]")) {
   button.onclick = () => {
     const action = button.dataset.action;
@@ -145,11 +147,11 @@ function onState(next) {
     document.body.dataset.flight = next.flightEnabled;
     document.body.dataset.rail = next.railEnabled;
     setText("#interact span", mode === "walk" ? "Get in" : "Get out");
-    setText("#tilt", mode === "fly" ? "Tilt to fly" : "Tilt steering");
+    showSteeringMode();
     setText(
       "#help",
       {
-        drive: "Drag the wheel sideways to steer. Hold Brake to reverse. Hold Handbrake to slide.",
+        drive: "Drag the wheel sideways or hold your phone steady and tap Tilt to steer. Hold Brake to reverse. Hold Handbrake to slide.",
         walk: "Use both sticks together to move and look. Stand beside the car to get in.",
         fly: "Slide the throttle up for takeoff. Pull the stick down to climb. Use + and − to change flight time and tap the multiplier for 1×. Hold Brake on final approach through touchdown.",
       }[mode],
@@ -268,7 +270,7 @@ function stopInput() {
 
 hold("#wheel", (event, start) => {
   if (tilt) disableTilt();
-  steer(event ? clamp((event.clientX - start.clientX) / ($("#wheel").clientWidth * 0.36)) : 0);
+  steer(event ? clamp((event.clientX - start.clientX) / ($("#wheel").clientWidth * 0.4)) : 0);
 });
 
 function stick(selector, move) {
@@ -307,34 +309,53 @@ hold("#lever", (event) => {
   power(controls.throttle);
 });
 
+function showSteeringMode() {
+  const flying = document.body.dataset.mode === "fly";
+  $("#touch").setAttribute("aria-pressed", String(!tilt));
+  $("#tilt").setAttribute("aria-pressed", String(!!tilt));
+  let hint = flying ? "Pull to climb" : "Drag to steer";
+  if (tilt) hint = tilt.x == null ? "Hold steady…" : flying ? "Tilt to fly" : "Tilt to steer";
+  setText("#steering-hint", hint);
+}
+
 function disableTilt() {
   tilt = null;
   clearTimeout(tiltTimer);
   window.removeEventListener("deviceorientation", orientation);
   $("#notice").hidden = true;
-  $("#tilt-off").hidden = true;
+  showSteeringMode();
   steer(0);
   repeat();
   send();
 }
-$("#tilt-off").onclick = disableTilt;
+$("#touch").onclick = () => {
+  if (tilt) disableTilt();
+};
 $("#tilt").onclick = async () => {
-  $("#settings").close();
-  if (!window.isSecureContext || !window.DeviceOrientationEvent)
-    return notice("Tilt needs HTTPS and motion sensors. Use touch here.");
-  const mode = state.mode;
+  if (tilt) return;
+  if ($("#wheel.active, #stick.active")) return notice("Lift your steering thumb to switch to tilt.");
+  if (!window.isSecureContext) return notice("Tilt needs HTTPS. Touch controls are still available.");
+  if (!window.DeviceOrientationEvent) return notice("This browser can’t read motion. Use Touch instead.");
+  $("#notice").hidden = true;
+  const calibration = {};
+  tilt = calibration;
+  showSteeringMode();
   try {
     const permission = await DeviceOrientationEvent.requestPermission?.();
-    if (permission && permission !== "granted") return notice("Motion access denied. Use touch here.");
+    if (tilt !== calibration) return;
+    if (permission && permission !== "granted") {
+      disableTilt();
+      return notice("Allow motion access to use Tilt. Touch is still on.");
+    }
   } catch {
-    return notice("Motion access unavailable. Use touch here.");
+    if (tilt !== calibration) return;
+    disableTilt();
+    return notice("Motion access unavailable. Touch is still on.");
   }
-  if (!connected || document.hidden || $("dialog[open]") || pointers.size || mode !== state?.mode) return;
-  tilt = {};
   window.addEventListener("deviceorientation", orientation);
   tiltTimer = setTimeout(() => {
     disableTilt();
-    notice("No motion readings. Use touch here.");
+    notice("No motion detected. Switched back to Touch.");
   }, 3000);
 };
 
@@ -350,11 +371,11 @@ function orientation(event) {
   if (tilt.x == null) {
     clearTimeout(tiltTimer);
     tilt = { x, y };
-    $("#tilt-off").hidden = false;
-    notice("Tilt calibrated. Touch the wheel or stick to stop.");
+    showSteeringMode();
     repeat();
   }
-  const axis = (delta) => Math.sign(delta) * clamp((Math.abs(delta) - 0.04) / 0.37, 0);
+  const range = state.mode === "drive" ? 0.42 : 0.37;
+  const axis = (delta) => Math.sign(delta) * clamp((Math.abs(delta) - 0.04) / range, 0);
   steer(axis(x - tilt.x), -axis(y - tilt.y));
   send();
 }

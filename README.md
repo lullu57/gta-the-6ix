@@ -167,7 +167,9 @@ Leave the game focused on the Mac. Rotate the phone sideways for two-thumb contr
 
 The launcher runs the pairing service separately from the game. During development, run `bun install --cwd scene --frozen-lockfile` once, then `bun scene/phone-relay.mjs` alongside the web game on port 8765. The Mac endpoint stays on loopback port 8768. The service hosts the controller page on one private network interface on port 8767 while running. Anyone who can reach that address can load the page. Pairing requires a live invitation and its QR token or six-digit code. Closing an unused invitation, disconnecting or closing the game ends that session. If the Mac changes networks, open **Connect phone** again and use the updated address. If the wrong adapter is selected, set `PHONE_IP` to the Mac's Wi-Fi IPv4 address before launch.
 
-Touch works over local HTTP. Use a trusted network because HTTP traffic is unencrypted. For tilt controls, use HTTPS with a certificate the phone trusts. Provide `PHONE_TLS_CERT` and `PHONE_TLS_KEY` file paths in the launch environment and set `PHONE_HOST` if the certificate uses a local DNS name. Hold the phone at a comfortable angle and enable tilt in the sliders menu. Allow motion access when asked. Touching the wheel or stick returns to manual control.
+Choose **Touch** or **Tilt** at the top left of the phone controller. With Touch, drag the wheel left or right to steer. For motion controls, hold the phone steady at a comfortable angle, tap **Tilt** and allow motion access when asked. That angle becomes your centre. Tap **Touch** or drag the wheel or flight stick to switch back.
+
+Touch works over local HTTP. Use a trusted network because HTTP traffic is unencrypted. For tilt controls, use HTTPS with a certificate the phone trusts. Provide `PHONE_TLS_CERT` and `PHONE_TLS_KEY` file paths in the launch environment and set `PHONE_HOST` if the certificate uses a local DNS name.
 
 ## Exploring Toronto
 
