@@ -134,36 +134,65 @@ export function surfaceHeight(scene) {
     index,
     attributes: { position: p },
   } = path.geometry;
-  const tiles = spatialGrid(16);
+  // Store triangle offsets at 128 m resolution to avoid expanding each
+  // diagonal face into potentially thousands of 16 m cells at startup.
+  // Hash the coarse cells into a fixed table. Outlying city blocks can
+  // share a bucket because the fine filter checks actual triangle bounds.
+  const cells = new Array(128 * 128);
+  const bucket = (i, j) => (i & 127) * 128 + (j & 127);
   const vertex = (i) => (index ? index.getX(i) : i);
   for (let n = 0; n < (index?.count ?? p.count); n += 3) {
-    const a = vertex(n),
-      b = vertex(n + 1),
-      c = vertex(n + 2);
-    const x = p.getX(a),
-      z = p.getZ(a),
-      y = p.getY(a);
-    const u = p.getX(b),
-      v = p.getZ(b),
-      s = p.getX(c),
-      t = p.getZ(c);
-    const det = (u - x) * (t - z) - (s - x) * (v - z);
-    if (Math.abs(det) < 1e-10) continue;
-    tiles.add(Math.min(x, u, s), Math.min(z, v, t), Math.max(x, u, s), Math.max(z, v, t), {
-      x,
-      y,
-      z,
-      ux: (t - z) / det,
-      uz: (x - s) / det,
-      vx: (z - v) / det,
-      vz: (u - x) / det,
-      dy: p.getY(b) - y,
-      ey: p.getY(c) - y,
-    });
+    const a = vertex(n), b = vertex(n + 1), c = vertex(n + 2);
+    if (p.getY(a) <= 0 && p.getY(b) <= 0 && p.getY(c) <= 0) continue;
+    const x = p.getX(a), z = p.getZ(a);
+    const u = p.getX(b), v = p.getZ(b);
+    const s = p.getX(c), t = p.getZ(c);
+    const right = Math.floor(Math.max(x, u, s) / 128);
+    const bottom = Math.floor(Math.max(z, v, t) / 128);
+    for (let i = Math.floor(Math.min(x, u, s) / 128); i <= right; i++)
+      for (let j = Math.floor(Math.min(z, v, t) / 128); j <= bottom; j++)
+        (cells[bucket(i, j)] ??= []).push(n);
+  }
+  // Cache the same barycentric equations as the original fine index, but
+  // only for the 16 m cells actually sampled during this session.
+  const fine = new Map();
+  const coefficients = new Map();
+  function tile(x, z) {
+    const left = Math.floor(x / 16) * 16, top = Math.floor(z / 16) * 16;
+    const key = left * 65536 + top;
+    const cached = fine.get(key);
+    if (cached) return cached;
+    const triangles = [];
+    for (const n of cells[bucket(Math.floor(x / 128), Math.floor(z / 128))] ?? []) {
+      const a = vertex(n), b = vertex(n + 1), c = vertex(n + 2);
+      const ax = p.getX(a), az = p.getZ(a);
+      const bx = p.getX(b), bz = p.getZ(b);
+      const cx = p.getX(c), cz = p.getZ(c);
+      if (Math.max(ax, bx, cx) < left || Math.min(ax, bx, cx) >= left + 16 ||
+          Math.max(az, bz, cz) < top || Math.min(az, bz, cz) >= top + 16) continue;
+      const existing = coefficients.get(n);
+      if (existing) {
+        triangles.push(existing);
+        continue;
+      }
+      const det = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
+      if (Math.abs(det) < 1e-10) continue;
+      const y = p.getY(a);
+      const equation = {
+        x: ax, y, z: az,
+        ux: (cz - az) / det, uz: (ax - cx) / det,
+        vx: (az - bz) / det, vz: (bx - ax) / det,
+        dy: p.getY(b) - y, ey: p.getY(c) - y,
+      };
+      coefficients.set(n, equation);
+      triangles.push(equation);
+    }
+    fine.set(key, triangles);
+    return triangles;
   }
   function height(x, z, top = 0.2) {
     let floor = 0;
-    for (const t of tiles.at(x, z)) {
+    for (const t of tile(x, z)) {
       const dx = x - t.x,
         dz = z - t.z;
       const u = t.ux * dx + t.uz * dz,
