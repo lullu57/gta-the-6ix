@@ -18,10 +18,11 @@ try {
     assert(await world.evaluate(el => el === document.activeElement));
   };
   await page.goto(process.argv[2] || "http://127.0.0.1:8765/");
-  await page.locator(".events").waitFor();
+  await page.locator(".quick-menu").waitFor();
   await page.locator(".loading").waitFor({ state: "detached" });
   await world.focus();
-  await page.locator(".daylight").click();
+  await key.press("/");
+  await page.locator('.city-menu [data-item="weather"]').click();
   await page.locator(".time-panel").getByRole("button", { name: "Day", exact: true }).click();
   await key.press("Escape");
   assert(!await page.locator(".time-panel").isVisible());
@@ -54,7 +55,23 @@ try {
   console.log("escape respects panels, freezes motion and releases the throttle");
 
   await key.press("Shift+p");
-  await menu.getByRole("button", { name: "Restart drive" }).click();
+  await menu.getByRole("heading", { name: "Driving controls" }).waitFor();
+  assert.equal(await menu.locator(".pause-guide kbd").first().textContent(), "W");
+  assert.equal(await menu.locator(".pause-guide kbd").last().textContent(), "/");
+  const beforeReset = await pose();
+  const restart = menu.getByRole("button", { name: "Restart drive" });
+  const focused = control => control.evaluate(el => document.activeElement === el);
+  await key.press("ArrowDown");
+  assert(await focused(restart));
+  await key.press("Enter");
+  await menu.getByRole("heading", { name: "Restart drive?" }).waitFor();
+  assert(await focused(menu.getByRole("button", { name: "Cancel" })));
+  await key.press("Escape");
+  assert(await focused(restart));
+  assert.equal(await pose(), beforeReset);
+  await restart.click();
+  await menu.locator(".pause-accept").click();
+  await menu.waitFor({ state: "hidden" });
   await page.waitForFunction(() => Number(document.querySelector("[data-testid=speed]").textContent) === 0);
   assert.equal(await flight(), "");
   await key.press("p");
@@ -63,14 +80,22 @@ try {
   await page.waitForFunction(() => Number(document.querySelector("[data-testid=flight]").textContent.split(",")[1]) > 10);
   await page.getByRole("button", { name: "Pause game" }).click();
   await menu.waitFor();
+  await menu.getByRole("heading", { name: "Flight controls" }).waitFor();
+  await menu.getByRole("button", { name: "Reset flight" }).click();
+  await menu.getByRole("button", { name: "Cancel" }).click();
   const airborne = await flight();
   await page.waitForTimeout(400);
   assert.equal(await flight(), airborne);
   await menu.getByRole("button", { name: "Resume" }).click();
   await page.waitForFunction(old => document.querySelector("[data-testid=flight]").textContent !== old, airborne);
+  await key.press("Shift+p");
+  await menu.getByRole("button", { name: "Reset flight" }).click();
+  await menu.locator(".pause-accept").click();
+  await menu.waitFor({ state: "hidden" });
+  await page.waitForFunction(() => document.querySelector("[data-testid=flight]").textContent.split(",")[9] === "0");
   await key.press("f");
   await page.locator('[data-flight="false"]').waitFor();
-  console.log("shift+p pauses, p launches pearson and airborne resume preserves the approach");
+  console.log("driving and flight resets require confirmation, while resume preserves the approach");
 
   await key.press("m");
   await page.locator('.series-panel [data-event="queen"]').click();
@@ -112,11 +137,45 @@ try {
   await touch("touchEnd");
   await phone.waitForTimeout(300);
   assert.equal(await phone.getByTestId("city-pose").textContent(), frozen);
+  assert.equal(await phone.locator(".pause-guide kbd").count(), 0);
+  for (const [width, height] of [[320, 568], [600, 760], [568, 320], [393, 852]]) {
+    await phone.setViewportSize({ width, height });
+    const fits = await phone.locator(".game-pause").evaluate(dialog => {
+      const header = dialog.querySelector("header");
+      const guide = dialog.querySelector(".pause-guide");
+      const coverage = header.offsetTop === guide.offsetTop ? header.offsetWidth + guide.offsetWidth : header.offsetWidth;
+      return coverage >= dialog.clientWidth - 1 && header.scrollHeight <= header.clientHeight &&
+        dialog.scrollHeight <= dialog.clientHeight && dialog.scrollWidth <= dialog.clientWidth;
+    });
+    assert(fits, `pause menu cropped at ${width}x${height}`);
+  }
+  await phone.locator(".pause-restart").tap();
+  await phone.locator(".pause-cancel").tap();
+  assert.equal(await phone.getByTestId("city-pose").textContent(), frozen);
   await phone.getByRole("button", { name: "Resume" }).tap();
   await phone.waitForFunction(old => document.querySelector("[data-testid=city-pose]").textContent !== old, frozen);
   assert.equal(Number((await phone.getByTestId("city-pose").textContent()).split(",")[13]), 0);
+  const grid = await contact(phone.locator(".quick-menu"), 2);
+  first.y += 44;
+  await touch("touchStart", first);
+  first.y -= 44;
+  await touch("touchMove", first);
+  await phone.waitForFunction(() => Number(document.querySelector("[data-testid=speed]").textContent) > 10);
+  await touch("touchStart", first, grid);
+  await phone.locator(".city-menu[open]").waitFor({ timeout: 3000 });
+  await touch("touchEnd");
+  assert(await phone.locator('.city-menu [data-item="garage"]').isDisabled());
+  assert.equal(await phone.locator('.city-menu [data-item="car"]').count(), 0);
+  const parked = await phone.getByTestId("city-pose").textContent();
+  await phone.waitForTimeout(300);
+  assert.equal(await phone.getByTestId("city-pose").textContent(), parked);
+  await phone.locator('.city-menu [data-item="pause"]').tap();
+  await phone.locator(".pause-restart").tap();
+  await phone.locator(".pause-accept").tap();
+  await phone.locator(".game-pause").waitFor({ state: "hidden" });
+  await phone.waitForFunction(() => Number(document.querySelector("[data-testid=speed]").textContent) === 0);
   assert.deepEqual(errors, []);
-  console.log("a second finger can pause while steering without sticking the throttle");
+  console.log("touch pause releases the throttle and a narrow screen can restart from the menu");
 } finally {
   await browser.close();
 }

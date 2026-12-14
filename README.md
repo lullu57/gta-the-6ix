@@ -113,6 +113,10 @@ All six games use the same map controls. Use the crosshair to find your position
 
 ## Controls
 
+In every city, tap the mint grid at the top left or press `/` while driving or walking. The menu pauses local play and shows your current street. Use the arrow keys to move between actions, Enter to select and Escape to return to the road. Other online drivers keep playing.
+
+On small screens, open Menu for actions such as getting out, changing the camera or connecting a controller. To start over, open Pause, choose Restart drive or Reset flight, then confirm.
+
 | Control | What it does |
 | --- | --- |
 | Esc / Shift+P / pause button | Pause or resume. Esc first closes an active panel or recenters a free camera. Shift+P pauses directly. Online, you disappear from the road while other players continue. Exit to main menu returns to the game's website. |
@@ -341,6 +345,8 @@ bun exact.mjs test web
 # run against the local game with the checkout's playwright chromium installed
 bun scene/check.mjs
 bun scene/check-radio.mjs
+bun scene/check-dashboard.mjs
+bun scene/check-pause.mjs
 bun scene/check-world.mjs
 bun scene/check-transit.mjs
 bun scene/check-plane.mjs

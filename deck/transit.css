@@ -40,37 +40,60 @@
   display: none !important;
 }
 [data-transit] .tools {
-  right: 20px;
+  top: var(--hud-top);
+  right: var(--hud-right);
+  gap: 0;
+  padding: 0 3px;
+  border-radius: 15px;
+  background: #0b1726eb;
+  box-shadow: var(--rim);
 }
-[data-transit] .time-panel {
-  right: 20px;
+[data-transit] .road-view .tools button {
+  position: relative;
+  inset: auto;
+  height: 44px;
+  min-width: 44px;
+  background: transparent !important;
+  box-shadow: none;
+  border-radius: 12px;
+}
+[data-transit] .road-view .tools :is([aria-expanded="true"], .sound[aria-pressed="true"]) {
+  background: #73ffdc1a !important;
+  color: #87ffe0;
+}
+[data-transit] .road-view .time-panel {
+  right: var(--panel-edge);
 }
 .rail-switch {
   display: flex;
   align-items: center;
   position: absolute;
   gap: 10px;
-  top: 20px;
-  left: 20px;
+  top: var(--hud-top);
+  left: var(--hud-left);
+}
+.rail-switch .back-street {
+  height: 44px;
+  border-radius: 14px;
 }
 .rail-switch > div {
   display: flex;
   align-items: center;
   background: #0a1526ef;
   box-shadow: var(--rim);
-  border-radius: 26px;
+  border-radius: 15px;
   padding: 4px;
 }
 [data-testid="world"] .rail-switch > div button {
-  height: 34px;
+  height: 36px;
   background: transparent !important;
-  border-radius: 19px;
+  border-radius: 11px;
   box-shadow: none;
   color: #c3d0dc;
 }
 [data-testid="world"] .rail-switch button[aria-pressed="true"] {
-  background: #f6f8fa !important;
-  color: #0c1b2a;
+  background: #86f5d8 !important;
+  color: #092534;
   font-weight: 600;
 }
 .rail-ticket {
@@ -94,9 +117,9 @@
 .rail-info {
   flex: 1;
   min-width: 0;
+  position: relative;
 }
 .rail-info label {
-  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -166,22 +189,11 @@
     top: 72px;
     transition: none;
   }
-  [data-transit] .tools {
-    right: 12px;
-  }
 }
 @media (pointer: coarse), (max-width: 800px), (max-height: 520px) {
   .road-view .transit {
     left: 10px;
     top: 59px;
-  }
-  .rail-switch {
-    top: 12px;
-    left: 10px;
-    gap: 5px;
-  }
-  [data-testid="world"] .rail-switch > div button {
-    height: 30px;
   }
   .rail-ticket {
     padding: 11px;
@@ -218,19 +230,30 @@
     padding: 0 9px !important;
   }
 }
-@media (max-width: 378px) {
-  [data-testid="world"] .rail-switch button {
-    font-size: 12px !important;
-    padding: 0 8px !important;
+@media (max-width: 500px) {
+  .rail-switch > div {
+    position: absolute;
+    top: 52px;
+    left: 0;
   }
-  .back-street svg {
-    display: none;
+  .road-view:has(.time-panel:not([hidden])) .rail-switch > div {
+    visibility: hidden;
   }
+}
+@media (max-height: 710px) {
+  .road-view:has(.time-panel:not([hidden])) .rail-ticket {
+    visibility: hidden;
+  }
+}
+@media (max-width: 460px) {
   .rail-ticket {
     flex-wrap: wrap;
   }
   .rail-info {
     min-width: calc(100% - 60px);
+  }
+  .rail-status {
+    white-space: normal;
   }
   .rail-ticket .rail-angle {
     width: 100%;
@@ -238,7 +261,7 @@
 }
 @media (max-height: 480px) {
   .rail-ticket {
-    bottom: 19px;
+    bottom: max(26px, env(safe-area-inset-bottom));
     padding: 6px 12px;
   }
   .rail-status {

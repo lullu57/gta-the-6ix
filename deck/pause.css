@@ -4,12 +4,13 @@
   flex: none;
 }
 .game-pause {
-  width: min(380px, calc(100vw - 36px));
+  box-sizing: border-box;
+  width: min(672px, calc(100vw - 32px));
   max-width: none;
-  max-height: calc(100dvh - 30px);
+  max-height: calc(100dvh - 24px);
   margin: auto;
   padding: 0;
-  border: 1px solid #aacafa44;
+  border: 1px solid #aacafa38;
   border-radius: 22px;
   color: #f5faff;
   background: #0c192b;
@@ -20,22 +21,31 @@
   -webkit-user-select: none;
   color-scheme: dark;
 }
+.game-pause[open] {
+  display: grid;
+  grid-template-columns: 54% 46%;
+  grid-template-rows: max-content 1fr;
+  overflow: auto;
+}
 .game-pause::backdrop {
-  background: #020c1d8c;
+  background: #020c1da6;
   backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
 }
 .game-pause header {
+  grid-column: 1;
+  grid-row: 1;
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  padding: 24px 24px 16px;
+  padding: 24px 24px 18px;
   background: radial-gradient(ellipse at 80% 60%, #ad5c65 0%, #304468 34%, transparent 68%),
     linear-gradient(#142741, #0c192b);
 }
 .game-pause .pause-skyline {
   position: absolute;
   height: 100%;
+  max-width: 62%;
   right: 0;
   bottom: 0;
   z-index: -2;
@@ -61,7 +71,7 @@
   content: "";
   width: 20px;
   height: 3px;
-  background: #ff6350;
+  background: #84f5d5;
   transform: skew(-23deg);
 }
 .game-pause h2 {
@@ -83,13 +93,71 @@
   max-width: 70%;
   text-shadow: 0 1px 5px #091326;
 }
-.game-pause .pause-actions {
+.game-pause :is(.pause-actions, .pause-confirm) {
+  grid-column: 1;
+  grid-row: 2;
   display: grid;
-  gap: 8px;
-  padding: 8px 18px 18px;
+  align-content: start;
+  gap: 9px;
+  padding: 7px 20px 20px;
 }
 .game-pause .pause-online {
   margin: 0 6px 8px;
+}
+.game-pause h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -.02em;
+}
+.game-pause .pause-confirm h3,
+.game-pause .pause-confirm p {
+  margin-inline: 4px;
+}
+.game-pause .pause-confirm p {
+  margin-bottom: 4px;
+}
+.game-pause .pause-guide {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  padding: 25px 23px 18px;
+  background: linear-gradient(165deg,#15293e,#102033 70%);
+  border-left: 1px solid #acc9ed21;
+}
+.game-pause .pause-guide h3 {
+  margin-bottom: 12px;
+  color: #a1f5df;
+}
+.game-pause dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: stretch;
+  margin: 0;
+  color: #dae5f2;
+  font-size: 14px;
+  font-weight: 480;
+  line-height: 1.26;
+}
+.game-pause :is(dt, dd) {
+  display: flex;
+  align-items: center;
+  min-height: 35px;
+  margin: 0;
+  padding-block: 1px;
+}
+.game-pause dt:not(:first-child),
+.game-pause dd:not(:first-of-type) {
+  border-top: 1px solid #a0c8f017;
+}
+.game-pause dd {
+  justify-content: end;
+  padding-left: 10px;
+  gap: 4px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: right;
 }
 .game-pause :is(button,a) {
   display: flex;
@@ -104,12 +172,9 @@
   border-radius: 12px;
   text-decoration: none;
   font: inherit;
-  font-weight: 590;
+  font-weight: 550;
   cursor: pointer;
   touch-action: manipulation;
-}
-.game-pause [hidden] {
-  display: none;
 }
 .game-pause .pause-actions svg {
   width: 21px;
@@ -125,13 +190,36 @@
   color: #052631;
   font-weight: 700;
 }
+.game-pause .pause-exit {
+  color: #c8d8ed;
+}
+.game-pause .pause-accept {
+  justify-content: center;
+  color: #ffb89b;
+  background: #3b2930;
+  border-color: #ff9d7359;
+}
+.game-pause [hidden] {
+  display: none;
+}
 .game-pause kbd {
-  margin-left: auto;
-  color: #134337;
-  border: 1px solid #082f3952;
-  border-radius: 5px;
-  padding: 2px 6px;
+  box-sizing: border-box;
+  min-width: 24px;
+  padding: 2px 5px;
+  text-align: center;
+  color: #eef6ff;
+  background: #25405a;
+  border: 1px solid #c7ddff30;
+  border-bottom-width: 2px;
+  border-radius: 6px;
   font: 600 12px system-ui;
+}
+.game-pause button kbd {
+  margin-left: auto;
+  background: transparent;
+  color: inherit;
+  border: 1px solid currentColor;
+  opacity: .7;
 }
 .game-pause :is(button,a):hover {
   filter: brightness(1.15);
@@ -144,18 +232,34 @@
   .road-view .tools .pause-game { width: 38px; }
 }
 @media (pointer: coarse) {
-  .game-pause kbd { display: none; }
+  .game-pause button kbd { display: none; }
 }
-@media (max-width: 357px) {
-  [data-testid="world"]:not([data-flight="true"], [data-transit]) .tools .sound {
-    position: fixed;
-    right: 53px;
-    top: 59px;
+@media (max-width: 670px) and (min-height: 636px), (max-width: 527px) {
+  .game-pause { width: min(400px, calc(100vw - 24px)); }
+  .game-pause[open] { grid-template-columns: 1fr; grid-template-rows: repeat(3, max-content); }
+  .game-pause .pause-guide {
+    grid-column: 1;
+    grid-row: 3;
+    padding: 17px 21px 13px;
+    border-left: none;
+    border-top: 1px solid #acc9ed21;
   }
+  .game-pause .pause-guide h3 { font-size: 16px; margin-bottom: 6px; }
+  .game-pause :is(dt, dd) { min-height: 29px; }
 }
-@media (max-height: 410px) {
-  .game-pause header { padding-block: 14px 9px; }
+@media (max-height: 520px), (max-width: 670px) and (max-height: 635px) {
+  .game-pause header { padding: 14px 18px 9px; }
   .game-pause h2 { font-size: 30px; margin-top: 4px; }
-  .game-pause :is(button,a) { height: 44px; }
-  .game-pause .pause-actions { padding: 4px 14px 14px; gap: 6px; }
+  .game-pause :is(button,a) { height: 44px; font-size: 15px; }
+  .game-pause :is(.pause-actions, .pause-confirm) { padding: 4px 14px 14px; gap: 6px; }
+  .game-pause .pause-guide { padding: 14px 16px; }
+  .game-pause .pause-guide h3 { font-size: 16px; margin-bottom: 7px; }
+  .game-pause :is(dt, dd) { min-height: 29px; font-size: 13px; }
+  .game-pause kbd { font-size: 11px; }
+  .game-pause :is(.pause-online, .pause-confirm p) { font-size: 13px; margin-bottom: 0; }
+}
+@media (min-width: 528px) and (max-width: 625px) and (max-height: 635px) {
+  .game-pause[open] { grid-template-columns: 49% 51%; }
+  .game-pause .pause-guide { padding-inline: 13px; }
+  .game-pause .pause-city { font-size: 10px; letter-spacing: .09em; }
 }

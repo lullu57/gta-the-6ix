@@ -15,13 +15,14 @@ const presets = [
   ["Night", 23],
 ];
 const wrap = (h) => ((h % 24) + 24) % 24;
+const minuteOfDay = (hour) => Math.floor(wrap(hour) * 60 + 1e-8) % 1440;
 export function torontoHour(date) {
   const [hour, minute, second] = localClock.format(date).split(":").map(Number);
   return hour + minute / 60 + second / 3600;
 }
 
 export function timeText(hour) {
-  const minute = Math.floor(wrap(hour) * 60 + 1e-8) % 1440;
+  const minute = minuteOfDay(hour);
   return String(Math.floor(minute / 60)).padStart(2, "0") + ":" + String(minute % 60).padStart(2, "0");
 }
 export function simulationTime(setting, elapsed, now) {
@@ -43,25 +44,45 @@ const day =
   '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4L19 5"/></svg>';
 const night =
   '<svg viewBox="0 0 24 24"><path d="M21 13.7a9 9 0 0 1-10.7-10.7 9.1 9.1 0 1 0 10.7 10.7Z"/></svg>';
+const horizon = '<path d="M2 17h20M5 21h14M6 17a6 6 0 0 1 12 0M3 10l1.5 1.5M21 10l-1.5 1.5"/>';
+const icons = [
+  '<svg viewBox="0 0 24 24">' + horizon + '<path d="M12 8V2m-3 3 3-3 3 3"/></svg>',
+  day,
+  '<svg viewBox="0 0 24 24">' + horizon + '<path d="M12 2v6m-3-3 3 3 3-3"/></svg>',
+  night,
+];
+
 export function cityClock(view, { schedule, focus, signal, gameTime }) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "daylight";
-  button.title = "Time of day (N)";
+  button.title = "Time and weather";
   button.setAttribute("aria-expanded", "false");
-  button.setAttribute("aria-label", "Time of day");
+  button.setAttribute("aria-label", "Time and weather");
+  button.setAttribute("aria-controls", "time-panel");
   button.innerHTML = day + night + "<span></span>";
   view.querySelector(".tools").prepend(button);
   const panel = document.createElement("section");
   panel.className = "time-panel";
+  panel.id = "time-panel";
   panel.hidden = true;
-  panel.setAttribute("aria-label", "Time of day");
+  panel.setAttribute("aria-label", "Time and weather");
   panel.innerHTML = `
-    <header><strong>Time of day</strong><time></time></header>
-    <input type="range" min="0" max="1439" step="1" aria-label="Time in ${place.city}" />
-    <div class="time-presets">${presets.map(([name]) => '<button type="button">' + name + "</button>").join("")}</div>
-    <div class="clock-modes"><button type="button">Fixed</button><button type="button">Cycle</button><button type="button">${place.city}</button></div>
-    <small></small>`;
+    <button class="time-close" type="button" title="Close (Esc)" aria-label="Close time and weather">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+    </button>
+    <div class="clock-settings">
+      <header><strong>Time of day</strong><time></time></header>
+      <input type="range" min="0" max="1439" step="1" aria-label="Time in ${place.city}" />
+      <div class="time-presets" role="group" aria-label="Time presets">${presets.map(([name], i) =>
+        '<button type="button" aria-label="' + name + '">' + icons[i] + name + '</button>').join("")}</div>
+      <div class="clock-modes" role="group" aria-label="Clock mode">
+        <button type="button">Fixed</button>
+        <button type="button">Cycle</button>
+        <button type="button" title="Follow the local clock in ${place.city}">${place.city}</button>
+      </div>
+      <small></small>
+    </div>`;
   view.append(panel);
   const slider = panel.querySelector("input"),
     display = panel.querySelector("time"),
@@ -76,10 +97,13 @@ export function cityClock(view, { schedule, focus, signal, gameTime }) {
     lastText,
     lastWall = -1,
     wallHour;
-  function show(open) {
+  function show(open, keyboard = false) {
     panel.hidden = !open;
     button.setAttribute("aria-expanded", String(open));
-    if (!open) focus();
+    if (open) {
+      panel.scrollTop = 0;
+      if (keyboard) slider.focus({ preventScroll: true });
+    } else focus();
     schedule();
   }
   function update(now) {
@@ -105,7 +129,7 @@ export function cityClock(view, { schedule, focus, signal, gameTime }) {
     if (lastText !== text) {
       badge.textContent = display.textContent = text;
       button.classList.toggle("moon", hour < 5.7 || hour >= 21);
-      slider.value = String(Math.floor(hour * 60));
+      slider.valueAsNumber = minuteOfDay(hour);
       slider.setAttribute("aria-valuetext", text);
       choices.forEach((b, i) =>
         b.setAttribute("aria-pressed", String(setting.mode === "fixed" && text === timeText(presets[i][1]))),
@@ -132,12 +156,24 @@ export function cityClock(view, { schedule, focus, signal, gameTime }) {
     }
     schedule();
   }
-  button.onclick = () => show(panel.hidden);
+  button.onclick = (event) => show(panel.hidden, event.detail === 0);
+  button.onkeydown = (e) => {
+    if (e.key === " " || e.key === "Enter") e.stopPropagation();
+  };
+  panel.querySelector(".time-close").onclick = () => show(false);
   choices.forEach((b, i) => (b.onclick = () => select("fixed", presets[i][1])));
   modes.forEach((b, i) => (b.onclick = () => select(names[i])));
   slider.oninput = () => select("fixed", slider.valueAsNumber / 60);
-  slider.onkeydown = (e) => {
-    if (e.key.startsWith("Arrow")) e.stopPropagation();
+  panel.onkeydown = (e) => {
+    // keep button activation and range adjustments out of the car controls.
+    if (e.key === " " || e.key === "Enter" || e.key.startsWith("Arrow")) e.stopPropagation();
+    if (e.target === slider || e.altKey || e.ctrlKey || e.metaKey) return;
+    const group = e.target.closest('[role="group"]');
+    if (!group || !["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+    e.preventDefault();
+    const row = [...group.querySelectorAll("button")];
+    const step = e.key === "ArrowLeft" ? -1 : 1;
+    row[(row.indexOf(e.target) + row.length + step) % row.length].focus();
   };
   window.addEventListener(
     "pointerdown",
