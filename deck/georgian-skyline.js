@@ -1,5 +1,51 @@
 import * as T from "./three.js";
 
+// From 2 St Clair W (43.68828, -79.39452) the CN Tower (43.64256,
+// -79.38708) is 5.12 km away at bearing 173°. Southbound Yonge runs
+// roughly 163° here. The panorama is viewed from inside, so west is lower U.
+const radius = 270,
+  height = 106,
+  centre = 72,
+  eye = 50,
+  towerU = 0.5 - (173 - 163) / 360,
+  compression = radius / 5120;
+
+function cnTower(c, w, h) {
+  const groundDrop = 70; // Approximate descent from the St Clair ridge to Bremner.
+  const y = ((centre + height / 2 - eye + (eye + groundDrop) * compression) * h) / height;
+  c.save();
+  c.translate(w * towerU, y);
+  c.scale((w * compression) / (2 * Math.PI * radius), (-h * compression) / height);
+  // Heights follow scene/cn_tower.py. Broaden the deck rims for distance and
+  // keep a one-texel minimum on the mast so it survives minification.
+  function band(bottom, top, base, crown, color) {
+    c.fillStyle = color;
+    c.beginPath();
+    c.moveTo(-base, bottom);
+    c.lineTo(base, bottom);
+    c.lineTo(crown, top);
+    c.lineTo(-crown, top);
+    c.closePath();
+    c.fill();
+  }
+  const concrete = c.createLinearGradient(-12, 0, 12, 0);
+  concrete.addColorStop(0, "#adb2b7");
+  concrete.addColorStop(0.42, "#758193");
+  concrete.addColorStop(1, "#505d72");
+  band(0, 170, 28, 17, concrete);
+  band(170, 330, 17, 12, concrete);
+  band(322, 341, 12, 34, "#727f91");
+  band(340, 355, 34, 38, "#38475e");
+  band(354, 362, 38, 32, "#647285");
+  band(361, 369, 32, 10, "#96a0ab");
+  band(367, 442, 10, 8, "#5f6d81");
+  band(438, 448, 16, 17, "#435168");
+  band(447, 457, 17, 6, "#808a98");
+  band(455, 553.33, 6, 4, "#606e84");
+  for (const level of [459, 485, 511, 537]) band(level, level + 12, 5, 5, "#ac6666");
+  c.restore();
+}
+
 // The last few kilometres read as silhouettes through the cloud. Only that
 // horizon is painted. The nearby roofs, street canyon and towers have depth.
 function horizon(paint, random) {
@@ -26,10 +72,14 @@ function horizon(paint, random) {
       c.restore();
     }
     // +Y is up. The middle of the cylinder faces south, down the avenue.
+    cnTower(c, w, h);
     for (let layer = 0; layer < 3; layer++) {
       for (let x = 0; x < w; ) {
-        const cluster = Math.exp(-Math.pow((x - 1980) / 118, 2));
         const width = 4 + random() * 13;
+        // Keep the deck clear of nearby random roofs. The lower shaft
+        // fades behind all three layers of buildings.
+        const nearTower = Math.exp(-Math.pow((x + width / 2 - towerU * w) / 23, 2));
+        const cluster = Math.exp(-Math.pow((x - 1980) / 118, 2)) * (1 - 0.78 * nearTower);
         const top = 192 + layer * 7 - (3 + random() * 20) * (0.45 + 1.8 * cluster);
         c.fillStyle = ["#9aa3b64a", "#727f9457", "#6370856b"][layer];
         c.fillRect(x, top, width, h - top);
@@ -50,10 +100,19 @@ function horizon(paint, random) {
     c.fillRect(0, 172, w, 84);
   });
   const sky = new T.Mesh(
-    new T.CylinderGeometry(270, 270, 106, 128, 1, true),
+    new T.CylinderGeometry(radius, radius, height, 128, 1, true),
     new T.MeshBasicMaterial({ map, fog: false, side: T.BackSide, toneMapped: false }),
   );
-  sky.position.y = 72;
+  // The backdrop fits inside the 360 m far plane. Offset it per camera so
+  // it has the parallax of downtown, including in the floor reflection.
+  sky.onBeforeRender = (_renderer, _scene, camera) => {
+    sky.position.setFromMatrixPosition(camera.matrixWorld);
+    sky.parent.worldToLocal(sky.position);
+    sky.position.y -= eye;
+    sky.position.multiplyScalar(1 - compression);
+    sky.position.y += centre;
+    sky.updateMatrixWorld();
+  };
   return sky;
 }
 

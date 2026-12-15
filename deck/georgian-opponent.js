@@ -4,10 +4,7 @@ import * as T from "./three.js";
 // This is a fictional match. Measurements are in metres, with
 // the positive Z axis pointing towards the other end of the table.
 const skin = 0xc48668,
-  cotton = 0xd1d0d3,
-  seam = 0xb7b4bb,
-  navy = 0x232a38,
-  white = 0xe5e3e4;
+  navy = 0x232a38;
 const vec = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const sat = (x) => Math.max(0, Math.min(1, x));
 const ease = (x) => sat(x) ** 2 * (3 - 2 * sat(x));
@@ -82,61 +79,152 @@ const headPivot = 1.552;
 const shoulderAnchor = vec(0, 0.601, 0.021);
 
 // The stored RGB values are indexed by vertex, in linear color space.
-function matchHead(parent, anatomy) {
+function matchHead(parent, anatomy, profile) {
   const material = anatomy ? portraitMaterial() : new T.MeshStandardMaterial({ color: 0xc18668 });
-  const geometry = headGeometry(anatomy);
+  const geometry = headGeometry(anatomy, profile);
   geometry.translate(0, -headPivot, 0);
   const head = new T.Mesh(geometry, material);
-  head.name = "Madalin Mihailescu";
   head.castShadow = head.receiveShadow = true;
   parent.add(head);
   return head;
 }
 
-// Skin the throat between the moving head and the shoulder frame. Both
-// rotations share a pivot, so spherical interpolation preserves neck volume.
-// Only the affected vertices move. The dense facial mesh stays rigid.
+// Both meshes terminate on the same 48-point ring, in opposite winding.
+// Blend the rotations over the throat, leaving the chin and lips rigid.
+// Linear blending lets the inside of the bend compress naturally.
 function bindNeck(head, torso, top) {
   const start = head.geometry.userData.neckStart;
   if (start == null) return () => {};
   const { position, normal, color } = head.geometry.attributes;
   const body = torso.geometry.attributes;
-  const joints = [];
+  const count = 48;
+  const rim = (k) => top + ((count * 1.5 - k) % count);
   torso.geometry.userData.neckStart = top;
-  const relative = new T.Quaternion(),
-    turn = new T.Quaternion(),
-    v = vec();
-  for (let i = 0; i < position.count; i++) {
+  const joints = [],
+    byIndex = [];
+  for (let i = 0; i < start + count; i++) {
     const y = position.getY(i),
       z = position.getZ(i);
-    // Spread the bend under the chin while keeping the mouth rigid.
-    const span = 0.015 + 0.016 * ease((-0.022 - y) / 0.02);
-    const atRim = i >= start && i < start + 48;
-    const weight = atRim ? 1 : ease((0.008 - y) / 0.062) * ease(1 + (0.051 - z) / span);
+    const weight =
+      i >= start ? 1 : ease((0.014 - y) / (0.014 + headPivot - neckSection.y)) * ease((0.062 - z) / 0.03);
     if (!weight) continue;
     const p = vec().fromBufferAttribute(position, i);
-    const n = vec().fromBufferAttribute(normal, i);
-    joints.push({ i, p, n, weight });
-    if (atRim) {
-      // The torso rings run in the opposite direction to the head.
-      const j = top + ((24 - (i - start) + 48) % 48);
-      body.normal.setXYZ(j, n.x, n.y, n.z);
-      v.fromBufferAttribute(color, i);
-      body.color.setXYZ(j, v.x, v.y, v.z);
+    const original = vec().fromBufferAttribute(normal, i);
+    const smooth = i >= start ? 0 : ease((0.004 - y) / 0.024) * ease((0.058 - z) / 0.018);
+    const joint = {
+      i,
+      weight,
+      smooth,
+      original,
+      fixed: p.clone().multiplyScalar(1 - weight),
+      moving: p.multiplyScalar(weight),
+      sum: vec(),
+      neighbors: new Set(),
+    };
+    joints.push(joint);
+    byIndex[i] = joint;
+  }
+  // Use only the close-up mesh, so triangles shared with the distant
+  // draw range don't bias the surface normals below the jaw.
+  const faces = [];
+  const indices = head.geometry.index.array;
+  const end = head.geometry.userData.closeCount ?? indices.length;
+  for (let i = 0; i < end; i += 3) {
+    const a = indices[i],
+      b = indices[i + 1],
+      c = indices[i + 2];
+    if (!byIndex[a] && !byIndex[b] && !byIndex[c]) continue;
+    faces.push(a, b, c);
+    byIndex[a]?.neighbors.add(b).add(c);
+    byIndex[b]?.neighbors.add(c).add(a);
+    byIndex[c]?.neighbors.add(a).add(b);
+  }
+  // Relax irregular scan edges near the bend. Smoothing is linear, so
+  // we can do it once on each contribution before applying the rotation.
+  const v = vec(),
+    origin = vec(),
+    edge = vec();
+  for (const key of ["fixed", "moving"]) {
+    for (let pass = 0; pass < 4; pass++) {
+      for (const joint of joints) {
+        const { neighbors, smooth, sum } = joint;
+        if (!smooth) continue;
+        sum.set(0, 0, 0);
+        for (const j of neighbors) {
+          if (byIndex[j]) sum.add(byIndex[j][key]);
+          else if (key === "fixed") sum.add(v.fromBufferAttribute(position, j));
+        }
+        sum.multiplyScalar(1 / neighbors.size).lerp(joint[key], 1 - 0.56 * smooth);
+      }
+      for (const joint of joints) if (joint.smooth) joint[key].copy(joint.sum);
     }
   }
+  for (const joint of joints) joint.neighbors = null;
+  const relative = new T.Quaternion(),
+    inverse = new T.Quaternion(),
+    turn = new T.Quaternion(),
+    previous = new T.Quaternion(0, 0, 0, 0);
+  const blendRows = 5;
+  const first = top - (blendRows - 1) * count;
+  const neckColor = body.color.array.slice(3 * first, 3 * (top + count));
+  let version = -1;
   return () => {
-    relative.copy(head.quaternion).invert().multiply(torso.quaternion);
-    for (const { i, p, n, weight } of joints) {
-      turn.identity().slerp(relative, weight);
-      v.copy(p).applyQuaternion(turn);
-      position.setXYZ(i, v.x, v.y, v.z);
-      v.copy(n).applyQuaternion(turn);
-      normal.setXYZ(i, v.x, v.y, v.z);
+    // Both portrait streams arrive after construction. Fade their baked
+    // tones into the shirt's exposed skin over the next five rows.
+    if (version !== color.version) {
+      version = color.version;
+      for (let k = 0; k < count; k++) {
+        const j = rim(k);
+        origin.fromBufferAttribute(color, start + k);
+        for (let row = 0; row < blendRows; row++) {
+          const index = j - row * count;
+          v.fromArray(neckColor, 3 * (index - first)).lerp(origin, 1 - ease(row / blendRows));
+          body.color.setXYZ(index, v.x, v.y, v.z);
+        }
+      }
+      body.color.needsUpdate = true;
     }
+    relative.copy(head.quaternion).invert().multiply(torso.quaternion);
+    if (relative.equals(previous)) return;
+    previous.copy(relative);
+    inverse.copy(relative).invert();
+    for (const { i, fixed, moving, sum } of joints) {
+      v.copy(moving).applyQuaternion(relative).add(fixed);
+      position.setXYZ(i, v.x, v.y, v.z);
+      sum.set(0, 0, 0);
+    }
+    // Normals from the bent surface include the changing tangent between
+    // the two bones. Blend back to the sculpted normals near the face.
+    for (let i = 0; i < faces.length; i += 3) {
+      const a = faces[i],
+        b = faces[i + 1],
+        c = faces[i + 2];
+      origin.fromBufferAttribute(position, a);
+      v.fromBufferAttribute(position, b).sub(origin);
+      edge.fromBufferAttribute(position, c).sub(origin);
+      v.cross(edge);
+      byIndex[a]?.sum.add(v);
+      byIndex[b]?.sum.add(v);
+      byIndex[c]?.sum.add(v);
+    }
+    for (const { i, original, weight, sum, smooth } of joints) {
+      turn.identity().slerp(relative, weight);
+      v.copy(original)
+        .applyQuaternion(turn)
+        .lerp(sum.normalize(), i >= start ? 0.45 : smooth * 0.76)
+        .normalize();
+      normal.setXYZ(i, v.x, v.y, v.z);
+      if (i >= start) {
+        v.applyQuaternion(inverse);
+        body.normal.setXYZ(rim(i - start), v.x, v.y, v.z);
+      }
+    }
+    body.normal.clearUpdateRanges();
+    body.normal.addUpdateRange(3 * top, 3 * count);
+    body.normal.needsUpdate = true;
     for (const attr of [position, normal]) {
       attr.clearUpdateRanges();
-      attr.addUpdateRange(joints[0].i * 3, (joints.at(-1).i - joints[0].i + 1) * 3);
+      attr.addUpdateRange(3 * joints[0].i, 3 * (joints.at(-1).i - joints[0].i + 1));
       attr.needsUpdate = true;
     }
   };
@@ -144,7 +232,7 @@ function bindNeck(head, torso, top) {
 
 // Geometric two-link solve. Project the bend direction onto the plane
 // perpendicular to the chord to keep elbows and knees on the same side.
-function hinge(a, b, pole, upper, lower) {
+export function hinge(a, b, pole, upper, lower) {
   const axis = b.clone().sub(a);
   const distance = axis.length();
   axis.normalize();
@@ -154,25 +242,77 @@ function hinge(a, b, pole, upper, lower) {
   return a.clone().addScaledVector(axis, along).addScaledVector(bend, lift);
 }
 const up = vec(0, 1, 0);
-function place(mesh, a, b, length) {
+export function place(mesh, a, b, length) {
   const axis = b.clone().sub(a);
   mesh.position.copy(a);
   mesh.scale.y = axis.length() / length;
   mesh.quaternion.setFromUnitVectors(up, axis.normalize());
 }
 
-export function createOpponent(paddle, anatomy) {
+export function createPlayerRig(anatomy, profile) {
   const group = new T.Group();
-  group.position.y = -0.754;
+  const [cotton, seam, white, pocketColor] = profile?.shirt ?? [0xd1d0d3, 0xb7b4bb, 0xe5e3e4, 0xdad9dd];
+  const polo = !!profile?.shirt;
+  const complexion = polo ? 0xd39679 : skin;
+  const skinRed = new T.Color(complexion).r;
   const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.79 });
   const piece = (shape) => part(group, material, shape);
+  // One repeating swatch for the polo and both sleeves. Mipmaps resolve
+  // the small knit into an even tone at normal playing distance.
+  let knit;
+  if (polo && typeof document !== "undefined") {
+    const tile = document.createElement("canvas");
+    tile.width = tile.height = 128;
+    const ctx = tile.getContext("2d");
+    const pixels = ctx.createImageData(128, 128);
+    for (let y = 0; y < 128; y++) {
+      for (let x = 0; x < 128; x++) {
+        const loop = Math.cos((Math.PI * (x + (y % 4 < 2 ? 0 : 1))) / 2);
+        const thread = 204 + 24 * loop + 10 * Math.sin((y * Math.PI) / 2) + 15 * Math.sin(x * 77 + y * 39);
+        pixels.data.set([thread, thread, thread, 255], (128 * y + x) * 4);
+      }
+    }
+    pixels.data.fill(255, 0, 4);
+    ctx.putImageData(pixels, 0, 0);
+    const map = new T.CanvasTexture(tile);
+    map.wrapS = map.wrapT = T.RepeatWrapping;
+    map.flipY = false;
+    knit = new T.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.95 });
+  }
   // Bake soft occlusion into the cloth and below the chin.
   // The shoulder and cuff move with the same bones throughout the swing.
   function shadeShirt(mesh, sleeve = false) {
     const { position, color } = mesh.geometry.attributes;
+    const uv = knit && new Float32Array(2 * position.count);
     for (let i = 0; i < position.count; i++) {
       const x = position.getX(i),
         y = position.getY(i);
+      if (polo) {
+        // Sample the white texel on skin, leaving the shared throat rim
+        // an exact colour match to the moving head.
+        const exposed = Math.abs(color.getX(i) - skinRed) < 1e-6;
+        let light;
+        if (exposed) {
+          if (uv) uv[2 * i] = uv[2 * i + 1] = 0.5 / 128;
+          light = sleeve
+            ? 0.89 - 0.32 * ease((y - 0.042) / 0.047)
+            : 0.69 + 0.2 * ease(Math.abs(x) / 0.055) - 0.1 * ease((y - 0.49) / 0.052);
+        } else {
+          if (uv) {
+            const z = position.getZ(i);
+            uv[2 * i] = (sleeve ? 0.55 : 1.4) * Math.atan2(Math.abs(x), -z);
+            uv[2 * i + 1] = y * 8;
+          }
+          const edge = Math.abs(x) / (sleeve ? 0.085 : 0.214);
+          const fold = Math.sin(x * 83 + y * 17) * Math.cos(x * 22 - y * 14);
+          const occlusion = sleeve
+            ? 0.1 * edge ** 2
+            : 0.26 * edge ** 3 + 0.22 * ease((y - 0.38) / 0.1) * (1 - ease(edge * 1.65));
+          light = (knit ? 1.25 : 1) * (1 + 0.105 * fold - occlusion);
+        }
+        color.setXYZ(i, color.getX(i) * light, color.getY(i) * light, color.getZ(i) * light);
+        continue;
+      }
       const crease = sleeve
         ? 0.12 * Math.cos(x * 118 + y * 17) * Math.sin(y * 8)
         : 0.064 * Math.sin(x * 75 + y * 14) * Math.cos(x * 19 - y * 9);
@@ -185,6 +325,10 @@ export function createOpponent(paddle, anatomy) {
           0.032 * Math.cos(151 * x + (0.544 - y) * 68 * Math.sign(x))
         : 0.96 + crease - 0.29 * edge ** 3 * (sleeve ? 1 : 1 - 0.67 * ease((y - 0.335) / 0.145));
       color.setXYZ(i, color.getX(i) * shade, color.getY(i) * shade, color.getZ(i) * shade);
+    }
+    if (uv) {
+      mesh.geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+      mesh.material = knit;
     }
   }
   let neckTop;
@@ -222,43 +366,70 @@ export function createOpponent(paddle, anatomy) {
       oval(0x9597a3, x, y, z, 0.006, 0.006, 0.002);
       oval(white, x, y, z + 0.0014, 0.0048, 0.0048, 0.002);
     };
-    form(
-      white,
-      [0.036, 0.055, 0.075, 0.135, 0.224, 0.3, 0.355, 0.425, 0.473].map((h) => [h, 0.014, 0.002, 0.002]),
-      12,
-      0,
-      front,
-    );
-    for (const y of [0.119, 0.204, 0.289, 0.374, 0.459]) button(0, y, front(0, y) + 0.005);
-    const pocket = (x, y) => front(x + 0.094, y);
-    form(
-      0xdad9dd,
-      [
-        [0.229, 0.022, 0.002, 0.003, 0.094],
-        [0.239, 0.049, 0.003, 0.004, 0.094],
-        [0.315, 0.051, 0.003, 0.004, 0.094],
-        [0.344, 0.051, 0.003, 0.005, 0.094],
-      ],
-      24,
-      -0.12,
-      pocket,
-    );
-    form(
-      white,
-      [
-        [0.332, 0.052, 0.003, 0.006, 0.094],
-        [0.346, 0.052, 0.003, 0.006, 0.094],
-      ],
-      24,
-      -0.12,
-      pocket,
-    );
+    if (polo) {
+      const placket = [0.357, 0.36, 0.38, 0.425, 0.47, 0.487];
+      form(
+        pocketColor,
+        placket.map((h) => [h, 0.015, 0.0016, 0.002]),
+        12,
+        0,
+        front,
+      );
+      form(
+        white,
+        placket.map((h) => [h, 0.012, 0.0015, 0.003]),
+        12,
+        0,
+        front,
+      );
+      for (const y of [0.386, 0.44]) {
+        oval(seam, 0, y, front(0, y) + 0.005, 0.0055, 0.0055, 0.002);
+        oval(cotton, 0, y, front(0, y) + 0.006, 0.004, 0.004, 0.0017);
+      }
+    } else {
+      form(
+        white,
+        [0.036, 0.055, 0.075, 0.135, 0.224, 0.3, 0.355, 0.425, 0.473, 0.487].map((h) => [
+          h,
+          0.014,
+          0.002,
+          0.002,
+        ]),
+        12,
+        0,
+        front,
+      );
+      for (const y of [0.119, 0.204, 0.289, 0.374, 0.459]) button(0, y, front(0, y) + 0.005);
+      const pocket = (x, y) => front(x + 0.094, y);
+      form(
+        pocketColor,
+        [
+          [0.229, 0.022, 0.002, 0.003, 0.094],
+          [0.239, 0.049, 0.003, 0.004, 0.094],
+          [0.315, 0.051, 0.003, 0.004, 0.094],
+          [0.344, 0.051, 0.003, 0.005, 0.094],
+        ],
+        24,
+        -0.12,
+        pocket,
+      );
+      form(
+        white,
+        [
+          [0.332, 0.052, 0.003, 0.006, 0.094],
+          [0.346, 0.052, 0.003, 0.006, 0.094],
+        ],
+        24,
+        -0.12,
+        pocket,
+      );
+    }
     // Follow the slope of the trapezius up to the jaw. The narrow front
     // extends down the small V, clear of the first fastened button.
     const rim = neckSection,
       width = rim.radius;
     neckTop = form(
-      skin,
+      complexion,
       [
         [0.489, 0.002, 0.002, 0.114],
         [0.499, 0.012, 0.012, 0.099],
@@ -298,8 +469,20 @@ export function createOpponent(paddle, anatomy) {
       [0.031, 0.514, 0.093, 0.056, 0.483, 0.108],
       [0.021, 0.503, 0.109, 0.036, 0.474, 0.116],
       [0.011, 0.488, 0.115, 0.022, 0.471, 0.117],
-      [0.006, 0.48, 0.115, 0.008, 0.47, 0.116],
+      [0.006, 0.48, 0.113, 0.008, 0.47, 0.116],
+      [0.004, 0.477, 0.101, 0.005, 0.47, 0.102],
     );
+    if (polo) {
+      half.splice(
+        -5,
+        5,
+        [0.031, 0.515, 0.091, 0.068, 0.479, 0.108],
+        [0.022, 0.502, 0.106, 0.058, 0.455, 0.117],
+        [0.015, 0.491, 0.112, 0.052, 0.444, 0.12],
+        [0.009, 0.479, 0.115, 0.012, 0.478, 0.117],
+        [0.007, 0.477, 0.101, 0.009, 0.475, 0.102],
+      );
+    }
     const back = half
       .slice(1)
       .reverse()
@@ -323,7 +506,7 @@ export function createOpponent(paddle, anatomy) {
         ];
       }),
     );
-    for (const side of [-1, 1]) button(0.035 * side, 0.488, 0.116);
+    if (!polo) for (const side of [-1, 1]) button(0.035 * side, 0.488, 0.116);
     form(
       0x3a302e,
       [
@@ -338,7 +521,7 @@ export function createOpponent(paddle, anatomy) {
     ]);
   });
   shadeShirt(torso);
-  const head = matchHead(group, anatomy);
+  const head = matchHead(group, anatomy, profile);
   const bendNeck = bindNeck(head, torso, neckTop);
   const shorts = piece((form) =>
     form(navy, [
@@ -376,7 +559,7 @@ export function createOpponent(paddle, anatomy) {
       ]);
     });
     const shoe = piece((form, oval) => {
-      form(white, [
+      form(0xe5e3e4, [
         [0, 0.052, 0.137, 0.057],
         [0.022, 0.058, 0.142, 0.057],
         [0.044, 0.055, 0.14, 0.057],
@@ -391,20 +574,36 @@ export function createOpponent(paddle, anatomy) {
     });
     shoe.rotation.y = s * 0.27;
     const arm = piece((form) => {
-      form(skin, [
-        [-0.04, 0.028],
-        [-0.015, 0.046],
-        [0.023, 0.05],
-        [0.115, 0.059, 0.064],
-      ]);
+      form(
+        complexion,
+        polo
+          ? [
+              [-0.045, 0.005],
+              [-0.042, 0.017],
+              [-0.032, 0.032],
+              [-0.018, 0.042],
+              [0, 0.046],
+              [0.024, 0.0465, 0.048],
+              [0.053, 0.048, 0.052],
+              [0.088, 0.052, 0.056],
+              [0.12, 0.056, 0.06],
+            ]
+          : [
+              [-0.04, 0.028],
+              [-0.015, 0.046],
+              [0.023, 0.05],
+              [0.115, 0.059, 0.064],
+            ],
+        polo ? 32 : 16,
+      );
       const pleat = (x, y) =>
         (1 - 0.85 * ease((y - 0.22) / 0.08)) *
         (0.003 * Math.sin(118 * x + s * y * 18) + 0.002 * Math.sin(55 * x - y * 14));
       form(
         cotton,
         [
-          [0.055, 0.065, 0.069],
-          [0.092, 0.069, 0.072],
+          [polo ? 0.093 : 0.055, 0.065, 0.069],
+          [polo ? 0.1 : 0.092, 0.069, 0.072],
           [0.107, 0.072, 0.075],
           [0.121, 0.069, 0.071],
           [0.145, 0.073, 0.078],
@@ -421,6 +620,23 @@ export function createOpponent(paddle, anatomy) {
         0,
         pleat,
       );
+      if (polo) {
+        // The ribbed hem turns back inside the sleeve above the elbow.
+        form(
+          white,
+          [
+            [0.078, 0.052, 0.055],
+            [0.078, 0.059, 0.063],
+            [0.08, 0.063, 0.066],
+            [0.089, 0.065, 0.069],
+            [0.097, 0.066, 0.071],
+            [0.099, 0.065, 0.069],
+          ],
+          32,
+          0.025 * s,
+        );
+        return;
+      }
       // Both rolls stay just above the elbow, clear of the moving forearm.
       form(
         seam,
@@ -455,19 +671,69 @@ export function createOpponent(paddle, anatomy) {
     });
     shadeShirt(arm, true);
     const forearm = piece((form) => {
-      form(skin, [
-        [-0.022, 0.027],
-        [0, 0.029],
-        [0.077, 0.033],
-        [0.182, 0.046],
-        [0.22, 0.048],
-        [0.281, 0.044],
-        [0.313, 0.024],
-      ]);
+      form(
+        complexion,
+        polo
+          ? [
+              [-0.024, 0.025, 0.022],
+              [-0.006, 0.029, 0.024],
+              [0.009, 0.031, 0.03],
+              [0.026, 0.032, 0.032],
+              [0.045, 0.032, 0.032],
+              [0.077, 0.034, 0.032],
+              [0.126, 0.04, 0.039, 0.002],
+              [0.173, 0.047, 0.045, 0.003],
+              [0.205, 0.049, 0.048, 0.003],
+              [0.231, 0.048, 0.047, 0.002],
+              [0.258, 0.045, 0.044],
+              [0.281, 0.044],
+              [0.3, 0.04],
+              [0.314, 0.029],
+              [0.322, 0.016],
+              [0.325, 0.004],
+            ]
+          : [
+              [-0.022, 0.027],
+              [0, 0.029],
+              [0.077, 0.033],
+              [0.182, 0.046],
+              [0.22, 0.048],
+              [0.281, 0.044],
+              [0.313, 0.024],
+            ],
+        polo ? 32 : 16,
+      );
     });
+    if (polo) {
+      const { position, color } = forearm.geometry.attributes;
+      for (let i = 0; i < position.count; i++) {
+        const x = position.getX(i),
+          y = position.getY(i);
+        const joint = ease((y - 0.182) / 0.069);
+        const tendon = Math.cos(163 * x + s * y * 16) * (1 - ease(y / 0.168));
+        const watch = s > 0 ? 0.24 * (1 - ease(Math.abs(y - 0.036) / 0.032)) : 0;
+        const light = 1 - 0.11 * joint + 0.052 * tendon - watch;
+        color.setXYZ(
+          i,
+          color.getX(i) * light,
+          color.getY(i) * (light - 0.018 * joint),
+          color.getZ(i) * light,
+        );
+      }
+    }
     const footShadow = piece((form, oval) => oval(0x343527, 0, 0.001, 0.056, 0.066, 0.002, 0.152));
     return { s, thigh, calf, shoe, arm, forearm, footShadow };
   });
+  return { group, piece, head, torso, bendNeck, shorts, limbs, shoulderAnchor };
+}
+
+export function createOpponent(paddle, anatomy) {
+  const { group, piece, head, torso, bendNeck, shorts, limbs } = createPlayerRig(anatomy);
+  group.position.y = -0.754;
+  head.name = "Madalin Mihailescu";
+  const fixation = vec(0, 77, 2000);
+  head.material.gaze = fixation;
+  const inverseHead = new T.Quaternion();
   const grip = piece((form, oval) => {
     oval(skin, 0.028, -0.158, -0.008, 0.042, 0.055, 0.035);
     for (let i = 0; i < 4; i++) oval(skin, -0.002, -0.124 - i * 0.021, 0.014, 0.029, 0.011, 0.016, -0.15);
@@ -583,6 +849,12 @@ export function createOpponent(paddle, anatomy) {
     gaze = mix(gaze, Math.atan2(toBall.x, Math.max(0.67, toBall.z)) * 0.78, k);
     nod = mix(nod, Math.min(0.56, Math.atan2(-toBall.y, toBall.z) * 0.69), k);
     head.rotation.set(nod, gaze, -0.08 * center, "YXZ");
+    // Keep the eyes on the ball within the range left by the head turn.
+    fixation.copy(toBall).applyQuaternion(inverseHead.copy(head.quaternion).invert()).multiplyScalar(1000);
+    fixation.z = Math.max(350, fixation.z);
+    const limit = 0.21 * fixation.z;
+    fixation.x = Math.max(-limit, Math.min(limit, fixation.x));
+    fixation.y = 77 + Math.max(-limit * 0.78, Math.min(limit * 0.56, fixation.y - 77));
     bendNeck();
 
     for (const { s, thigh, calf, shoe, footShadow, arm, forearm } of limbs) {

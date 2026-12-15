@@ -1,5 +1,7 @@
 import { pingTable, poolTable, officeBounds } from "./georgian-layout.js";
 import { createPingPong } from "./georgian-pingpong.js";
+import { createPoolMatch } from "./georgian-pool-match.js";
+import { createPoolPlayer, poolCamera } from "./georgian-pool-player.js";
 import { createEntry, openOfficeSources } from "./georgian-entry.js";
 import { playVenture } from "./georgian-venture.js";
 import { finishVenture, ventureCredits, ventureReward } from "./venture-reward.js";
@@ -31,12 +33,12 @@ export function walk(position, dx, dz, floor, obstacles) {
 }
 
 export async function visitGeorgian(signal, back = "Bremner") {
-  // Fetch the table tennis opponent’s head mesh only on entering this optional scene.
+  // The two games share an anatomy mesh, fetched only inside the office.
   if (signal.aborted || document.querySelector(".georgian-tour")) return;
   let anatomy;
   try {
     const result = await fetch(new URL("georgian-head.bin", import.meta.url), { signal });
-    if (!result.ok) throw new Error("Could not load the table tennis opponent");
+    if (!result.ok) throw new Error("Could not load the player mesh");
     const data = await result.arrayBuffer();
     const header = new DataView(data);
     const vertices = header.getUint16(0, true);
@@ -80,7 +82,11 @@ export async function visitGeorgian(signal, back = "Bremner") {
     <div class="guide" role="status"></div>
     <div class="touch"><button data-key="KeyW" aria-label="Forward">↑</button><button data-key="KeyA" aria-label="Left">←</button><button data-key="KeyS" aria-label="Back">↓</button><button data-key="KeyD" aria-label="Right">→</button></div>
     <div class="interact"><button class="use"></button><small>WASD to walk　/　Drag or arrows to look</small></div>
-    <div class="billiards" hidden><label>Power <input type="range" aria-label="Power" value="90" min="10" max="100"></label><span></span><button class="reset">Re-rack</button><button class="stand">Stand up</button></div>
+    <div class="billiards" hidden>
+      <div class="ping-score" role="status">You <b>0</b><i></i><b>0</b> David <small>First to 8 · Alternate shots</small></div>
+      <div class="pool-actions"><button class="reset">Re-rack</button><button class="stand">Stand up</button></div>
+      <label>Power <input type="range" aria-label="Power" value="90" min="10" max="100"><output>90%</output></label>
+    </div>
     <dialog class="georgian-entry"></dialog>
     <dialog class="georgian-sources"></dialog>
     <dialog class="georgian-directory" aria-label="Georgian portfolio"></dialog>
@@ -108,6 +114,12 @@ export async function visitGeorgian(signal, back = "Bremner") {
   canvas.addEventListener("webglcontextrestored", invalidate);
   const model = georgianModel(scene, invalidate);
   const { pool, directory } = model;
+  const match = createPoolMatch(pool);
+  const scoreboard = tray.querySelectorAll("b");
+  const powerInput = tray.querySelector("input");
+  const powerLabel = tray.querySelector("label");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let poolPlayer, loadingPlayer = false;
   const ping = createPingPong(tour, camera, () => pingMode(false), anatomy);
   model.floors[2].group.add(ping.group);
   let venture,
@@ -159,10 +171,9 @@ export async function visitGeorgian(signal, back = "Bremner") {
     const { clientWidth: w, clientHeight: h } = tour;
     if (!w || !h) return;
     camera.aspect = w / h;
-    camera.fov = playing
-      ? Math.max(58, (2 * Math.atan(1.65 / (2.35 * camera.aspect)) * 180) / Math.PI)
-      : clamp(67 / Math.min(1, camera.aspect), 67, 89);
-    camera.near = playing ? 1.33 : 0.035;
+    camera.fov = clamp(67 / Math.min(1, camera.aspect), 67, 89);
+    camera.near = 0.035;
+    if (playing) poolCamera(camera, pool, match, reduced.matches || !poolPlayer);
     if (ping.active) ping.resize();
     camera.updateProjectionMatrix();
     renderer.setSize(w, h, false);
@@ -183,14 +194,41 @@ export async function visitGeorgian(signal, back = "Bremner") {
     resize();
     canvas.focus();
   }
+  // Delay David's vertex colors and rig until the first visit to the table.
+  // If unavailable, keep the whole match playable from above.
+  async function loadPoolPlayer() {
+    if (poolPlayer || loadingPlayer || !anatomy) return;
+    loadingPlayer = true;
+    try {
+      const response = await fetch(new URL("georgian-david.bin", import.meta.url), { signal });
+      if (!response.ok) return;
+      const rgb = await response.arrayBuffer();
+      if (!tour.open || signal.aborted) return;
+      poolPlayer = createPoolPlayer(anatomy, rgb, pool.shadowMap);
+      if (poolPlayer) pool.group.add(poolPlayer.group);
+    } catch (error) {
+      if (!signal.aborted) console.warn(error);
+    } finally {
+      loadingPlayer = false;
+    }
+  }
   function poolMode(mode) {
     held.clear();
+    canvas.onpointermove = null;
     playing = mode;
     tray.hidden = !mode;
+    if (mode) loadPoolPlayer();
+    if (poolPlayer) poolPlayer.group.visible = false;
     resize();
     if (!mode) pool.aim(null);
     tour.classList.toggle("at-table", mode);
     canvas.focus();
+  }
+  function rack() {
+    match.reset();
+    angle = 0;
+    if (poolPlayer) poolPlayer.group.visible = false;
+    invalidate();
   }
   function inspectWall() {
     held.clear();
@@ -229,15 +267,22 @@ export async function visitGeorgian(signal, back = "Bremner") {
       action = fn;
     }
     if (playing) {
-      const power = +el("input").value / 100;
-      if (pool.remaining === 0) offer("New rack", pool.reset);
-      else if (pool.ready) {
+      const { phase, score, result } = match;
+      const power = +powerInput.value / 100;
+      scoreboard.forEach((el, i) => {
+        if (el.textContent !== String(score[i])) el.textContent = score[i];
+      });
+      if (powerLabel.hidden !== (phase !== "aim")) powerLabel.hidden = phase !== "aim";
+      if (phase === "over") {
+        offer("New rack", rack);
+        help = score[0] > score[1] ? "You win" : "David wins";
+      } else if (phase === "aim") {
         pool.aim(angle, power);
-        offer("Shoot", () => pool.shoot(angle, power));
-      }
-      el(".billiards span").textContent =
-        pool.remaining + " left   /   " + pool.shots + (pool.shots === 1 ? " shot" : " shots");
-      help = "Drag or use ← → to aim";
+        offer("Shoot", () => match.shoot(angle, power));
+        help = (result ? "Your turn" : "Your break") + " · Drag or use ← → to aim";
+      } else if (phase === "lineup") help = "David lines up a shot";
+      else help = phase === "rolling" ? "Your shot" : "David’s shot";
+      if (result?.scratch && phase !== "over") help = "Scratch · " + help;
     } else if (floor === 0) {
       if (near(0, -5.32, 2.95)) offer("Take lift to 14", () => travel(1));
       else help = z > 0.3 ? "Walk through the glass entrance" : "Georgian   /   Lift straight ahead";
@@ -265,7 +310,7 @@ export async function visitGeorgian(signal, back = "Bremner") {
           : "Reach AGI   /   Win " + ventureReward.toLocaleString("en-CA") + " garage credits";
     } else {
       if (near(pingTable.x, pingTable.z, 2.66)) offer("Play table tennis", () => pingMode(true));
-      else if (near(poolTable.x, poolTable.z, 2.8)) offer("Play pool", () => poolMode(true));
+      else if (near(poolTable.x, poolTable.z, 2.8)) offer("Play pool with David Tingle", () => poolMode(true));
       else if (x > -0.52 && x < 7.92 && z < -2.38) {
         offer("Inspect portfolio wall", inspectWall);
         help = "Search companies or select a logo to enlarge it";
@@ -314,16 +359,20 @@ export async function visitGeorgian(signal, back = "Bremner") {
         el(".lift").hidden = true;
       }
     }
-    if (!pool.ready && pool.remaining > 0) invalidate();
-    pool.update(dt);
     if (!pending && !entry.open && !wall.open && !sources.open && !venture) {
       const turn = down("ArrowRight") - down("ArrowLeft");
       if (ping.active) {
         if (ping.update(dt, Math.sign(turn + down("KeyD") - down("KeyA")))) invalidate();
       } else if (playing) {
-        angle += turn * dt * 1.55;
-        camera.position.set(poolTable.x, 3.13, poolTable.z + 0.87);
-        camera.lookAt(poolTable.x, 0.78, poolTable.z);
+        if (match.phase === "aim") angle += turn * dt * 1.55;
+        else if (match.phase !== "over") invalidate();
+        match.update(dt);
+        const closeUp = poolCamera(camera, pool, match, reduced.matches || !poolPlayer);
+        if (poolPlayer) poolPlayer.group.visible = closeUp;
+        if (closeUp) {
+          pool.aim(null);
+          poolPlayer.pose(match.shot, match.strokeTime);
+        } else if (match.phase === "lineup") pool.aim(match.shot.angle, match.shot.power);
       } else {
         yaw += turn * 1.66 * dt;
         pitch = clamp(pitch + (down("ArrowUp") - down("ArrowDown")) * dt * 1.28, -1.28, 1.28);
@@ -351,7 +400,7 @@ export async function visitGeorgian(signal, back = "Bremner") {
     }
     if (dirty && wall.open) directoryView.refresh();
     // Static interiors need no new depth, reflection or colour pass while idle.
-    if (!pending && (dirty || held.size || playing)) {
+    if (!pending && (dirty || held.size)) {
       model.reflect(renderer, camera, floor !== 0 && !playing && !ping.active && !sources.open);
       renderer.render(scene, camera);
       dirty = false;
@@ -368,9 +417,10 @@ export async function visitGeorgian(signal, back = "Bremner") {
   };
   el(".leave").onclick = () => tour.close();
   el(".stand").onclick = () => poolMode(false);
-  el(".reset").onclick = () => {
-    pool.reset();
-    angle = 0;
+  el(".reset").onclick = rack;
+  powerInput.oninput = () => {
+    tray.querySelector("output").textContent = powerInput.value + "%";
+    invalidate();
   };
   use.onclick = interact;
   tour.oncancel = (e) => {
@@ -428,8 +478,9 @@ export async function visitGeorgian(signal, back = "Bremner") {
       invalidate();
       const dx = m.clientX - x,
         dy = m.clientY - y;
-      if (playing) angle += dx * 0.006;
-      else {
+      if (playing) {
+        if (match.phase === "aim") angle += dx * 0.006;
+      } else {
         yaw += dx * 0.005;
         pitch = clamp(pitch - dy * 0.005, -1.28, 1.28);
       }

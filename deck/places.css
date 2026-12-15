@@ -130,7 +130,7 @@ dialog.georgian-tour {
 }
 .georgian-tour button,
 .georgian-tour .guide,
-.georgian-tour .billiards {
+.georgian-tour .billiards label {
   background: #142244eb;
   color: #fff;
   border: 1px solid #ffffff45;
@@ -153,7 +153,6 @@ dialog.georgian-tour {
   background: #162ead;
 }
 .georgian-tour .guide,
-.georgian-tour .billiards,
 .georgian-tour .interact {
   left: 50%;
   transform: translateX(-50%);
@@ -170,9 +169,35 @@ dialog.georgian-tour {
   flex-direction: column;
   justify-content: center;
 }
+.georgian-tour.at-table :is(.guide, .interact) {
+  z-index: 1;
+}
+.georgian-tour.at-table header {
+  display: none;
+}
 .georgian-tour .billiards {
-  top: 98px;
-  padding: 5px 8px 5px 16px;
+  inset: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: max(18px, env(safe-area-inset-top)) 3vw 0 0;
+  pointer-events: none;
+  background: linear-gradient(#111b3566, transparent 16%, transparent 80%, #07112caa);
+}
+.georgian-tour .pool-actions,
+.georgian-tour .billiards label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  pointer-events: auto;
+}
+.georgian-tour .billiards label {
+  position: absolute;
+  left: 3vw;
+  bottom: max(17px, env(safe-area-inset-bottom));
+}
+.georgian-tour .billiards output {
+  min-width: 4ch;
+  font-variant-numeric: tabular-nums;
 }
 .georgian-tour input {
   accent-color: #2746da;
@@ -474,18 +499,56 @@ dialog.georgian-tour {
     max-width: 90vw;
     box-sizing: border-box;
   }
-  .georgian-tour .billiards {
-    max-width: 95vw;
-    flex-wrap: wrap;
-    justify-content: center;
+  .georgian-tour .billiards label {
+    bottom: 66px;
+    font-size: 11px;
+    padding: 0 8px;
+  }
+  .georgian-tour .billiards input {
+    width: clamp(70px, 23vw, 120px);
+    margin: 0;
+  }
+  .georgian-tour .pool-actions button {
+    padding: 0 9px;
+  }
+  .georgian-tour .pool-actions {
     gap: 4px;
-    top: 72px;
   }
-  .georgian-tour.at-table header {
-    display: none;
+  .georgian-tour .billiards .ping-score {
+    gap: 7px;
+    padding-inline: 9px;
+    font-size: 12px;
   }
-  .georgian-tour.at-table .billiards {
-    top: 4px;
-    width: 92vw;
+}
+@media (max-width: 760px), (max-height: 520px) {
+  .georgian-tour.at-table .interact {
+    left: auto;
+    right: 3vw;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    transform: none;
+  }
+  .georgian-tour.at-table .billiards label {
+    bottom: max(14px, env(safe-area-inset-bottom));
+  }
+  .georgian-tour.at-table .guide {
+    bottom: max(69px, calc(env(safe-area-inset-bottom) + 58px));
+  }
+}
+@media (max-height: 520px) {
+  .georgian-tour.at-table .guide {
+    bottom: max(18px, env(safe-area-inset-bottom));
+    max-width: 34vw;
+    padding: 0 6px;
+    font-size: 10px;
+    white-space: normal;
+    text-align: center;
+  }
+  .georgian-tour.at-table .billiards label {
+    max-width: 25vw;
+    padding: 0 10px;
+    font-size: 11px;
+  }
+  .georgian-tour.at-table .billiards input {
+    min-width: 0;
   }
 }

@@ -8,7 +8,7 @@ export function createEntry(dialog, onContinue, onBack) {
   dialog.innerHTML = `
     <div class="entry-copy" tabindex="0" autofocus>
       <h2 id="entry-title">Unofficial fan project</h2>
-      <p id="entry-note">This independent game has no affiliation with or endorsement from Georgian, its portfolio companies or Madalin Mihailescu.</p>
+      <p id="entry-note">This independent game has no affiliation with or endorsement from Georgian, its portfolio companies, Madalin Mihailescu or David Tingle.</p>
       <p class="office-disclaimer" id="entry-disclaimer"></p>
     </div>
     <div class="entry-read">
@@ -108,15 +108,17 @@ export function openOfficeSources(dialog, onClose) {
     <button class="sources-close" aria-label="Close sources">×</button>
     <h2>About this visit</h2>
     <div class="sources-body">
-      <p><b>Independent fan game.</b> This project has no affiliation with or endorsement from Georgian, its portfolio companies or Madalin Mihailescu. The game does not speak for them.</p>
+      <p><b>Independent fan game.</b> This project has no affiliation with or endorsement from Georgian, its portfolio companies, Madalin Mihailescu or David Tingle. The game does not speak for them.</p>
       <h3>Disclaimer</h3>
       <p class="office-disclaimer">${disclaimer}</p>
       <h3>The office</h3>
-      The rooms and skyline are artistic interpretations of the Toronto office and its surroundings.
+      The rooms and skyline are artistic interpretations. Look south by the Fiix sign or upstairs café to see the ${link("https://www.cntower.ca/", "CN Tower")}.
       <div>${link("https://georgian.io/contact", "Address")} ${link("https://georgian.io/careers", "Office photos")} ${link("https://www.linebox.ca/work/georgian-partners", "Interiors")} ${link("https://georgian.io/transferred-learnings", "Events")}</div>
       <h3>Table tennis</h3>
       Your opponent is a fictional depiction of ${link("https://georgian.io/team/madalin-mihailescu", "Madalin Mihailescu")}. The match and movements are fictional. We adapted the head model from Blender Studio.
       <div>${link("https://download.blender.org/demo/asset-bundles/human-base-meshes/", "Blender Studio mesh")}</div>
+      <h3>Pool</h3>
+      The fictional match on floor 15 features a 3D player based on ${link("https://georgian.io/team/david-tingle", "David Tingle’s portrait")}. We estimated his side profile. The game calculates each shot and animates the player using the same Blender Studio base mesh as table tennis.
       <h3>Portfolio and Compute Rush</h3>
       The portfolio wall reflects the published directory. The startups, prices, returns and awards in Compute Rush are fictional.
       <div>${link("https://georgian.io/portfolio", "Portfolio")}</div>

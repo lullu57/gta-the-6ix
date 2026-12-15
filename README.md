@@ -390,7 +390,7 @@ The [sedan](https://mint.gg/free-3d-models/realistic-modern-car) and [crossover]
 
 ### Visit Georgian at 2 St Clair Avenue West
 
-**Independent fan project.** The office and games have no affiliation with or endorsement from Georgian, its portfolio companies or Madalin Mihailescu.
+**Independent fan project.** The office and games have no affiliation with or endorsement from Georgian, its portfolio companies, Madalin Mihailescu or David Tingle.
 
 At the glass entrance, read the disclaimer and scroll to the end if needed. After four visible seconds, choose **I acknowledge** or press **E** or **Enter** to continue. Press **Esc** to step back outside. **Fan project · Sources** reopens the notice and reference links throughout your visit.
 
@@ -401,8 +401,10 @@ Press **B**, choose **Subway**, then **St Clair · Georgian**. You can also stop
 Walk through the glass entrance to the lift. Use **WASD** to walk, drag or use the arrows to look, and press **E** or tap the prompt to interact. Check in at reception on 14. Head left past the spiral stairs and enter the glass meeting room to play **Compute Rush**. Take the spiral stairs to 15. **Esc** closes an activity or returns you to the lobby or subway.
 
 - **Table tennis** · Follow the windows to the yellow chairs, then turn right just before the tables. Press **E** beside the table at the floral mural to play a fictional match against [Madalin Mihailescu](https://georgian.io/team/madalin-mihailescu). You can serve during the introduction to skip the camera movement. Move the paddle with the mouse, **A/D**, **← →** or a drag. Line it up for a return. Use **Space** or tap to serve or time a smash. Service changes every two points. First to five wins.
-- **Pool** · Continue past the bench divider to the second table. Drag or use **← →** to aim, adjust the power slider, then press **E** to shoot.
+- **Pool** · On 15, continue past the bench divider to the second table. Press **E** to play a fictional match against a 3D version of [David Tingle](https://georgian.io/team/david-tingle). You break, then take turns. Drag or use **← →** to aim, set the power and press **E** or **Space** to shoot. Every numbered ball is worth one point. Sink the cue ball and the other player gets the points from that shot. First to eight wins. **Stand up** pauses the match and **Re-rack** starts over.
 - **Portfolio wall** · Follow the aisle beside the stairs to the directory. Choose Recent, Active, Exits or All, then select a company to enlarge its logo.
+
+Look south from the windows by the Fiix sign on 14 or the café on 15 to spot the CN Tower.
 
 **Compute Rush** gives you $45M and 10 compute clusters. Reach 100% AGI, close at least one profitable startup investment and stay solvent through the winning quarter. You have 12 quarters. Use **Show math** (M) to see how your allocations affect the price, costs, growth and exit proceeds before committing. Press **Ctrl+Enter** or **⌘+Enter** to run a quarter.
 

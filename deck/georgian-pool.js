@@ -7,6 +7,16 @@ const X = 1.27,
   R = 0.028575,
   step = 1 / 240;
 const pockets = [-X, 0, X].flatMap((x) => [-Z, Z].map((z) => ({ x, z })));
+export const poolDimensions = { X, Z, R, bed, pockets, pocketRadius: 0.074, maxSpeed: 4.4 };
+
+// Unit direction in the horizontal plane. Inset by the radius when
+// measuring ball travel, or use the full distance for the player's reach.
+export function railDistance(p, dx, dz, inset = 0) {
+  return Math.min(
+    dx ? (X - inset - Math.sign(dx) * p.x) / Math.abs(dx) : Infinity,
+    dz ? (Z - inset - Math.sign(dz) * p.z) / Math.abs(dz) : Infinity,
+  );
+}
 const colors = [
   "#fffbe8",
   "#f3b90c",
@@ -144,6 +154,7 @@ function table(group) {
     shadow.position.y = 0.004;
     group.add(shadow);
   }
+  return occlusion;
 }
 
 function collide(a, b) {
@@ -177,7 +188,7 @@ function advance(b) {
     b.vx *= drag;
     b.vz *= drag;
   }
-  if (pockets.some((p) => (p.x - b.x) ** 2 + (p.z - b.z) ** 2 < 0.074 ** 2)) {
+  if (pockets.some((p) => (p.x - b.x) ** 2 + (p.z - b.z) ** 2 < poolDimensions.pocketRadius ** 2)) {
     b.sunk = true;
     b.vx = b.vz = 0;
     return;
@@ -194,7 +205,7 @@ function advance(b) {
 
 export function createPool() {
   const group = new T.Group();
-  table(group);
+  const shadowMap = table(group);
   const sphere = new T.SphereGeometry(R, 24, 16);
   const shade = new T.CylinderGeometry(R * 1.04, R * 1.04, 0.001, 20);
   const tint = new T.MeshBasicMaterial({ color: 0x00140b, transparent: true, opacity: 0.47 });
@@ -217,6 +228,7 @@ export function createPool() {
   guide.add(line, ring, stick);
   group.add(guide);
   let moving,
+    scratch,
     shots,
     elapsed,
     angle = null,
@@ -231,10 +243,7 @@ export function createPool() {
     if (!guide.visible) return;
     const dx = Math.cos(a),
       dz = Math.sin(a);
-    let distance = Math.min(
-      dx ? (X - R - Math.sign(dx) * cue.x) / Math.abs(dx) : Infinity,
-      dz ? (Z - R - Math.sign(dz) * cue.z) / Math.abs(dz) : Infinity,
-    );
+    let distance = railDistance(cue, dx, dz, R);
     // Intersection with each expanded ball gives the cue centre at impact.
     for (const b of balls) {
       if (b.sunk || b === cue) continue;
@@ -262,7 +271,7 @@ export function createPool() {
   }
 
   function reset() {
-    moving = false;
+    moving = scratch = false;
     shots = elapsed = 0;
     let row = 0,
       column = 0;
@@ -283,7 +292,8 @@ export function createPool() {
 
   function shoot(a, power = 1) {
     if (!ready() || !Number.isFinite(a) || !Number.isFinite(power) || power <= 0) return false;
-    const speed = 4.4 * Math.min(1, power);
+    const speed = poolDimensions.maxSpeed * Math.min(1, power);
+    scratch = false;
     cue.vx = Math.cos(a) * speed;
     cue.vz = Math.sin(a) * speed;
     moving = true;
@@ -312,6 +322,7 @@ export function createPool() {
       if (!moving) {
         elapsed = 0;
         if (cue.sunk) {
+          scratch = true;
           // Sixteen disjoint candidates guarantee at least one free spot.
           for (let i = 0; i < 16; i++) {
             cue.x = -X / 2 - Math.floor(i / 4) * 0.13;
@@ -329,12 +340,19 @@ export function createPool() {
   reset();
   return {
     group,
+    shadowMap,
     balls,
     cue,
     update,
     aim,
     shoot,
     reset,
+    get moving() {
+      return moving;
+    },
+    get scratch() {
+      return scratch;
+    },
     get ready() {
       return ready();
     },
